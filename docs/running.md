@@ -73,6 +73,7 @@ The board is plain Markdown in your repo, so a run can stop anywhere and the nex
 | a retro before a minor release (`retro v<x.y.z>`) | do the `retro-v<x-y-z>` lead story's **You:** steps with the lead: pick the version, decide what becomes of each item `swarm.sh retro` lists, and land `retros/v<version>.md` by board PR. Then `next` offers `release v<version>` |
 | a `blocked` or `later` item | nothing, or set it `ready` / `active` to start it. For a `later` epic, say go and the lead sets it `active` with `agreed: <today>` |
 | an agent's login expired | run `/login`, then tell `/swarm-dev:swarm` it's done |
+| `<slug> was not started: the gh login has expired or is missing` (or `the Claude login`) | run the exit it names, `gh auth login` or `/login`. Each conductor tries its story again every 5 minutes, so its builds then go on by themselves. If you started the story by hand, start it again |
 | an agent says "Not logged in · run /login" on Bedrock or Foundry | close the pane and start a fresh session: `/login` does nothing there, and a resume keeps the dead token |
 | `swarm.sh review` refuses with "also has <url>" after a repo move | run `swarm.sh review <slug>` again with both PR URLs |
 | "API rate limit exceeded" (HTTP 403) | wait for the reset `gh api rate_limit` names; with REST spent, create the PR through the GraphQL budget |
@@ -174,6 +175,48 @@ Some things it cannot see:
 - A question an agent asked after the last `swarm.sh wait --lead` ended is in no record. You hear only that the lead has stopped.
 - A lead you resumed but have not yet told to run `/swarm-dev:swarm` still counts as ended.
 - When `gh`'s only login is a token set in a shell, the check has none. It then sends each PR as `(not checked)`.
+
+## The outside check
+
+When the lead's session ends, or stops watching, nothing inside Claude Code can tell you.
+The outside check can, as your system's scheduler runs it: launchd on macOS, systemd on Linux.
+It looks at all your projects every 5 minutes, starts no session and only ever shows you a desktop notification.
+
+The lead installs it once you say yes.
+It writes your words to a file and runs `swarm.sh outside-check --install --asked-file <file>` from a swarm project.
+You need it once for each machine: every run of the job looks up the installed version of the plugin, so an update needs no new install.
+If you switch to another install of the plugin, such as the prerelease, run it again from there, and the new job takes the old one's place.
+
+The install makes these files and prints each one:
+
+- `~/.swarm/outside-check/swarm`, a copy of the plugin's binary, which no plugin update removes.
+- On macOS, `~/Library/LaunchAgents/swarm-dev.outside-check.plist`.
+  When it is loaded, macOS shows a notice of its own about a background item, which is this job.
+- On Linux, `swarm-dev.outside-check.service` and `swarm-dev.outside-check.timer` in `~/.config/systemd/user`.
+  systemd adds its own link to the timer in `timers.target.wants` there.
+  The Linux job has been tested only against a stand-in for systemd, never with a real one.
+
+The job's runs keep one more file, `~/.swarm/outside-check/ran`, with when the last one began and what it could not check.
+
+To take it all out, run `swarm.sh outside-check --remove` from a swarm project.
+It unloads the job, then deletes those files and the `outside-check` folder.
+It works with any of them missing, and says so when nothing was installed.
+Do this before you uninstall the plugin: the command goes with the plugin, and the job would stay.
+
+When one of them stops, it prints one line that says why and exits 1:
+
+- `--install` changes nothing, and leaves a job that is already there loaded, when:
+  - the file is missing or holds no words;
+  - this is not the copy Claude Code's record names for your user: restart Claude Code after an update, and do not run it from a checkout;
+  - `SWARMDEV_BIN` names another binary than the plugin's own;
+  - this version's binary has no `_outside-run`, the command the job runs;
+  - no notification can be shown from here, such as over SSH;
+  - other users can write to a folder that one of the files goes in.
+- If the job cannot be written or loaded, `--install` takes out all it wrote.
+  The old job has gone by then, so nothing is installed.
+- If the scheduler still holds the old job after 70 seconds, or gives no answer, both keep every file. Run the command again.
+- `--remove` deletes nothing in a folder that other users can write to, and names what it left there. The job is unloaded all the same.
+- Neither runs in an agent's session.
 
 ## Workspace labels
 

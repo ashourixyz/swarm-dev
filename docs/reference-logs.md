@@ -127,6 +127,8 @@ The stall rule skips those lines, because none is a sign of life.
 - `outside-check`: `_outside-check` writes one line when it showed the user a notification, target `-` and outcome `ok (<what> <how many>, ...)`, such as `ok (lead-quiet 1, waits 12)`.
   `lead-gone` is a lead whose session has ended, `lead-quiet` a lead that does nothing, and `waits` the things that newly wait on the user.
   A run that showed none writes no line ([the outside check's reads](reference-lead.md#the-lead)).
+- `outside-check`: `swarm.sh outside-check` writes one line for each run, target `--install` or `--remove`, outcome `ok` or why it stopped ([The outside check](running.md#the-outside-check)).
+  The line of an `--install` that read the user's yes ends in `asked=<the user's words, query-escaped>`, whether or not the job then went in.
 - `pane-closed`: A `pane-closed` line records a pane `swarm.sh` closed.
   It is not a command of its own.
   Its target is the agent name the pane was closed under, or `-` when its tab record names none, and its outcome is `ok`.
@@ -216,7 +218,7 @@ The stall rule skips those lines, because none is a sign of life.
 
 The log is local to the machine and append-only, holds names and paths but never a brief's or a message's contents, and a write that fails never fails the command.
 The outcome field is the one place free text gets in: the reason given to a `reset` or `drop`, the answer given to `dialog`, the PR URLs a `review` names (`ok (<PR URLs>)`), and the first line of a failed command's error.
-`merge --asked-file` is the one exception to both: its `asked=` field holds the words the user typed, query-escaped.
+An `asked=` field is the one exception to both: it holds the words the user typed, query-escaped. The list below names each command that passes one.
 
 The outcome field can end in a tail of `key=value` fields, for example
 `ok (round 2) ~~ round=2 verdict=pass`. The separator is ` ~~ ` (a space, two tildes, a space),
@@ -233,6 +235,7 @@ Callers can pass fields of their own, which come before `version=`:
 - `intervene` passes `cause=`.
 - `merge` passes `hold=` on its held lines.
 - `merge` passes `asked=` on every `merge` line of a `--asked-file` run, after any `hold=`.
+- `outside-check` passes `asked=` on the line of an `--install` that read the user's yes.
 - `pane-closed` passes `pane=`, `slug=` and `role=`.
 - `pr-opened` passes `url=`.
 - The reap lines above pass `slug=` and `role=`.

@@ -73,6 +73,8 @@ claude plugin uninstall swarm-dev@swarm-dev
 swarm.sh version
 ```
 
+   If the outside check is installed on this machine, install it again now, as its job names the plugin it came from ([The outside check](running.md#the-outside-check)).
+
 5. At the stage's end, once stable has moved, go back. Install stable:
 
 ```bash
@@ -86,6 +88,7 @@ claude plugin uninstall swarm-dev@swarm-dev-pre
 ```
 
 7. Restart every session. `swarm.sh version` then prints stable's version, which also checks that stable updates.
+   If the outside check is installed on this machine, install it again now, as its job names the plugin it came from ([The outside check](running.md#the-outside-check)).
 
 **Issue.** [#1153](https://github.com/ashourixyz/swarm-dev/issues/1153).
 

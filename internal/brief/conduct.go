@@ -93,7 +93,7 @@ func conductStarts(in Input, epic, scope, watch string) string {
 		"file, or both name the bare file. On a refusal",
 		"that says the named story `is open`, start yours in a later wave, after the named story merges."+conductMergeCostsWait(in)+" On",
 		"one that says it `cannot tell` (herdr could not list its agents, or the board's touches could not",
-		"be read), nothing is known to be open: retry the story in a later wave."+conductMaxLoad(in)+" Without --strict, story only",
+		"be read), nothing is known to be open: retry the story in a later wave."+conductMaxLoad(in)+conductLogin+" Without --strict, story only",
 		"warns and starts it as the epic says.",
 		"",
 		"A `could not reach <name>:` refusal from `swarm.sh tell` is final: the agent has no pane, or its",
@@ -166,6 +166,10 @@ func conductMaxLoad(in Input) string {
 	}
 	return " On one that names `over max_load`, run `swarm.sh hold <slug> '<the load it names>'` once, and start the story again in a later wave, once the load has dropped. Builds already running go on. When nothing of yours is running to end a wave, wait 5 minutes (`sleep 300`, in the background) and try again."
 }
+
+// conductLogin is what a conductor does on story's login refusal: only the user can log in, so it tries the
+// same story until they have, and the builds then go on by themselves.
+const conductLogin = " On one that says a login `has expired or is missing`, start no other story: wait 5 minutes (`sleep 300`, in the background) and try the same story again, for as long as it takes, since only the user can log in. Builds already running go on."
 
 // conductStoryMode is conduct_story_mode <epic>: a PR per story of the epic.
 func conductStoryMode(in Input, epic string) string {
