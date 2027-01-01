@@ -117,6 +117,67 @@ It names a project whose folder has gone.
 The other commands are ones the lead runs. [reference.md § Commands](reference.md#commands)
 links to the Commands section at the end of each reference file.
 
+## Notifications
+
+While `swarm.sh wait --lead` runs, it shows you a desktop notification when something new waits on you, so you need not watch the lead's pane.
+Each thing is sent once, and everything new at one moment comes in one notification.
+One item gives its name and link, such as `shop: merge add-cart https://github.com/o/shop/pull/7`.
+Several give a count of each kind, such as `shop: 4 new: 4 merge. See swarm.sh waits`.
+
+These come at once:
+
+- a question an agent asks, with its pane
+- an expired login
+- a PR that is yours to merge, once `swarm.sh ready` would call it ready
+- a decision that holds up other work, such as a `kind: lead` story that blocks another
+
+A PR that could not be checked comes with `(not checked)`, so it may not be ready.
+A PR comes again when it is reviewed at a new head.
+
+These are grouped, and come at most once every `notify_minutes` (30 by default):
+
+- a `kind: lead` story that holds up nothing
+- a story or an epic set `later`
+- a draft epic or HLD that waits for you
+- an HLD that cannot be planned
+- a PR that closing its agent left open with no review
+
+Two settings in `.claude/swarm/config` change when they come:
+
+- `notify_minutes`: the least time between two grouped notifications.
+- `quiet_hours`: when none comes, such as `22:00-07:00` in local time. What is new then comes after the quiet hours end.
+
+To turn them off, set `SWARM_NOTIFY=off` in the environment of the session that runs `swarm.sh wait --lead`.
+None comes over SSH or from an agent's session either.
+
+On a Mac the sender's name is Script Editor, since macOS's own `osascript` shows them.
+If none shows, allow Script Editor in System Settings, under Notifications.
+On Linux they go through `notify-send`, which has not been tried on a real desktop.
+
+### What the outside check sends
+
+When the lead itself stops, no `swarm.sh wait --lead` is left to tell you anything. The outside check covers that case.
+It runs outside any Claude session, every 5 minutes, and looks at each project by itself.
+It only sends notifications. It starts no session or agent, and never merges, answers or stops anything.
+[The outside check](#the-outside-check) says how it is installed and removed.
+
+It sends these at once:
+
+- The lead's session has ended. It waits for a second run to find the same, so this takes up to 10 minutes.
+- The lead's session is open, but no `swarm.sh wait --lead` has run and the lead has done nothing for 15 minutes. A long turn looks the same from outside, so it says only that the lead is quiet.
+
+Each stop is sent once, and only when an agent is at work or something waits on you.
+The same notification counts what waits on you, such as `shop: the lead has been quiet for 20 min: in its session, run swarm.sh wait --lead. 12 waiting on you, 12 new: 12 merge. See swarm.sh waits`.
+
+While no `swarm.sh wait --lead` runs, it also sends what newly waits on you, by the rules and settings above.
+While one runs, it sends those things itself and the check leaves them out.
+
+Some things it cannot see:
+
+- A question an agent asked after the last `swarm.sh wait --lead` ended is in no record. You hear only that the lead has stopped.
+- A lead you resumed but have not yet told to run `/swarm-dev:swarm` still counts as ended.
+- When `gh`'s only login is a token set in a shell, the check has none. It then sends each PR as `(not checked)`.
+
 ## The outside check
 
 When the lead's session ends, or stops watching, nothing inside Claude Code can tell you.

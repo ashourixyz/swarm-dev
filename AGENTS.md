@@ -201,6 +201,7 @@ Watching:
 - `swarm.sh tidy --delete-origin`: the user or the lead types it, never the drive, to delete each `board/*` and `release/v*` branch on origin whose PR merged or closed at its tip and that no open PR is stacked on ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy --stop-old-lead`: the user or the lead types it, never the drive, to send TERM to each `wait --lead` and `watch` still running under a superseded lead; a running merge is left alone ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh wait --lead`: returns when the lead has something to do; [reference-lead.md](docs/reference-lead.md#the-lead) lists every line it prints.
+  It also shows the user a desktop notification of what newly waits on them ([Notifications](docs/running.md#notifications)).
 - `swarm.sh waits`: what waits on the user alone, as `status` lists it, each with its age and link.
 - `swarm.sh waits` also checks each PR on its list as `swarm.sh ready` checks it: the row ends `ready: <sha7>`, or starts `not ready:` and gives every reason.
 - `swarm.sh waits --decisions`: the decisions and questions alone, oldest first, each with what it holds up.

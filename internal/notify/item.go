@@ -33,7 +33,8 @@ const (
 //
 //   - Slug is what waits: a story, epic or HLD, a stage's version, the agent for a question or a login, or
 //     the lead's session.
-//   - Link is the PR's URL, the board file, the pane for a question or a login, or the lead's pid.
+//   - Link is the PR's URL, its branch when nothing names its URL, the board file, the pane for a question or a
+//     login, or the lead's pid.
 //   - Since is when it began to wait. Only a question's and a lead's are part of the key.
 //   - Decision and HoldsUp are next.WaitItem's.
 //   - Head is the head a PR's review or its hold names in the board's own records, "" when none does.

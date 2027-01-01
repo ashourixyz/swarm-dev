@@ -360,14 +360,14 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   [reference-lead.md § The lead](reference-lead.md#the-lead) says how a low budget slows the loops.
   `swarm.sh config gh_api` prints the value in force.
   Any other value stops `swarm.sh` with the file and line.
-- `notify_minutes` (default `30`): a whole number of minutes from 1: the least time between two grouped notifications.
-  Nothing reads it yet: it is for the notify watch, which is not in yet.
+- `notify_minutes` (default `30`): a whole number of minutes from 1: the least time between two grouped desktop notifications.
+  `swarm.sh wait --lead` reads it ([running.md § Notifications](running.md#notifications)).
   `swarm.sh config notify_minutes` prints the value in force.
   Any other value stops `swarm.sh` with the file and line.
 - `quiet_hours` (default empty, for none): `HH:MM-HH:MM` in 24 hour time, read in this machine's local time, such as `22:00-07:00`.
   The range may cross midnight.
   The start is inside the quiet hours and the end is not, so `22:00-07:00` is quiet at 22:00 and not at 07:00.
-  Nothing reads it yet: it is for the notify watch, which is not in yet.
+  `swarm.sh wait --lead` sends no desktop notification in them ([running.md § Notifications](running.md#notifications)).
   `swarm.sh config quiet_hours` prints the value in force.
   Any other value, equal ends among them, stops `swarm.sh` with the file and line and the form wanted.
 - `SWARM_FORBID_PROJECT` (not a `swarm.sh config` key, an environment variable of swarm-dev's own tests): a project `swarm.sh` refuses to act on, named directly or through a worktree of it.

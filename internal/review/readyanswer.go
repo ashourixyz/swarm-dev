@@ -59,16 +59,38 @@ type ReadyAnswerReads struct {
 // person's. A story's PR is not ready either while a fix is under way (readyAnswerFix). A read that failed
 // is a reason too, `not checked: <what>`, so no answer is ever taken as ready.
 func ReadyAnswer(r ReadyAnswerReads, url string) (string, bool) {
+	sha, whys := ReadyWhys(r, url)
+	if len(whys) == 0 {
+		return readyAnswerYes + url + " " + sha, true
+	}
+	return readyAnswerNo + url + " " + sha + " (" + strings.Join(whys, threadsSep) + ")", false
+}
+
+// ReadyWhys is ReadyAnswer's answer as data: the start of the PR's head, and each reason it is not ready, none
+// for a PR that is. Each reason is one line with no control character.
+func ReadyWhys(r ReadyAnswerReads, url string) (string, []string) {
+	sha, whys := readyAnswerWhys(r, url)
+	for i, why := range whys {
+		whys[i] = threadsText(why)
+	}
+	return sha, whys
+}
+
+// ReadyWhyUnread reports whether why, one of ReadyWhys' reasons, is a read that failed: the PR may be ready.
+func ReadyWhyUnread(why string) bool { return strings.HasPrefix(why, readyAnswerUnchecked) }
+
+// readyAnswerWhys is ReadyWhys' answer, its reasons as the reads worded them.
+func readyAnswerWhys(r ReadyAnswerReads, url string) (string, []string) {
 	read := r.Head()
 	f := read.Fields
 	head := waitpr.JudgeHead(read, waitpr.Args{URL: url}, waitpr.HeadPass{Stale: waitpr.NoStale})
 	switch {
 	case head.Kind == waitpr.HeadCut:
-		return readyAnswerLine(url, readyAnswerNoHead, readyAnswerUnchecked+"the PR: gh pr view ran out of time")
+		return readyAnswerNoHead, []string{readyAnswerUnchecked + "the PR: gh pr view ran out of time"}
 	case head.Kind == waitpr.HeadUnread:
-		return readyAnswerLine(url, readyAnswerNoHead, readyAnswerUnchecked+"the PR: "+head.Why)
+		return readyAnswerNoHead, []string{readyAnswerUnchecked + "the PR: " + head.Why}
 	case f.State == readyAnswerClosed || f.State == readyAnswerMerged:
-		return readyAnswerLine(url, f.Oid[:markShort], "it is "+strings.ToLower(f.State))
+		return f.Oid[:markShort], []string{"it is " + strings.ToLower(f.State)}
 	}
 	var whys []string
 	switch {
@@ -86,19 +108,7 @@ func ReadyAnswer(r ReadyAnswerReads, url string) (string, bool) {
 	}
 	whys = append(whys, readyAnswerThreads(r, f.Oid)...)
 	whys = append(whys, readyAnswerStory(r, f)...)
-	return readyAnswerLine(url, f.Oid[:markShort], whys...)
-}
-
-// readyAnswerLine is the line for url at sha, each of whys on one line with no control character, and
-// whether there are none.
-func readyAnswerLine(url, sha string, whys ...string) (string, bool) {
-	if len(whys) == 0 {
-		return readyAnswerYes + url + " " + sha, true
-	}
-	for i, why := range whys {
-		whys[i] = threadsText(why)
-	}
-	return readyAnswerNo + url + " " + sha + " (" + strings.Join(whys, threadsSep) + ")", false
+	return f.Oid[:markShort], whys
 }
 
 // readyAnswerThreads is the reasons the PR's review threads give: the open ones, or a read that failed

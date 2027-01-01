@@ -113,6 +113,10 @@ of life for that story's builder.
 Each row has five tab-separated fields: the kind (`claim`, or `take-back` from `swarm.sh lead --take-back`), the session id, the session's pid (0 when not recorded), that pid's start as `ps -o lstart=` prints it (`-` when not recorded), and the time in UTC.
 Rows are only ever appended, and the state is their replay in file order: a claim by any session but the lead, unless that session was superseded, makes it the lead and supersedes the one before.
 So a superseded session's later claims, such as its `/loop` ticks, take nothing back.
+A row by the lead itself changes only the lead's recorded pid and start: when it took the lead, which session it took it from and which sessions are superseded stay the same.
+`swarm.sh lead` adds one after `claude --resume`, which keeps the session id in a new process, so the file names the process that runs now.
+It does so only when `ps` shows that the recorded process has gone and gives the new one a start, so two live sessions with one id do not take turns adding rows.
+Until that run, the file still names the old process.
 A take-back by any session but the lead, superseded or not, makes it the lead and supersedes the one before.
 The file covers one machine and one project, since `.swarm/` is untracked.
 A session is the pair of its id (`CLAUDE_CODE_SESSION_ID`) and its process (`CLAUDE_PID` with that pid's start), and it is the session of a row when either half matches.
@@ -272,6 +276,46 @@ read), or a signal from anything else: a TERM, such as a tool's timeout (exit 14
 Ctrl-C (exit 130) or a HUP from a closed terminal (exit 129). Each of those removes its pid file. Its
 stderr says why. A failed read leaves `.swarm/lead/seen` as the last good read
 left it.
+
+**Each poll can send the user a desktop notification.**
+Once it has read the queue, a poll of `wait --lead` sends at most one, for what newly waits on the user ([running.md § Notifications](running.md#notifications) says what is sent and when).
+It does so also when the poll printed a line or its read of the queue failed, since the run then ends.
+`wait --lead 0` sends none.
+The list is the one `swarm.sh waits` prints, without the ages, and the questions and logins are the ones the poll itself has just found.
+So a question is sent at once, and `swarm.sh waits` lists it only after `question_minutes`.
+A PR the user has to merge is checked as `swarm.sh ready` checks it, just before it is sent.
+One that is ready is sent, and one that is not, or that merged or closed, is held back and checked again after 5 minutes.
+So is a release PR that an HLD's `release` grant makes the swarm's to merge.
+One whose check could not run is sent as `(not checked)`.
+A poll with nothing new asks GitHub nothing.
+A new PR costs 3 GraphQL calls once, and one that is not ready 3 more every 5 minutes: 36 an hour, and 360 with 10 such PRs.
+A row that has only a branch adds 1 `gh pr view` to each check, to find its PR.
+`TestNotifyReads` in `cmd/swarm/lead_notify_test.go` holds these numbers.
+The reads have 20 seconds in all, or what is left of the run's timeout when that is less, and the notification 5 seconds more.
+So a poll that sends one can end up to 25 seconds later, and a signal ends both at once.
+A notification that fails changes no line and no exit code: it prints one `warning: wait --lead: ...` line on stderr, and no other is tried for 5 minutes.
+
+**The outside check's reads.**
+`swarm.sh _outside-check` is one run of the check outside any session, over one project ([running.md § What the outside check sends](running.md#what-the-outside-check-sends) says what it sends and when).
+It sends through the same step as a poll and keeps its records in the same file, so what one has sent the other does not send again.
+What it reads depends on whether a `wait --lead` runs:
+
+- With one running and the lead's session alive, it reads the lead file, `ps` and the time of the last poll. It starts no herdr, git or `gh`.
+- With one running and the lead's session gone, it also makes the list, to tell whether anything waits. It asks GitHub nothing.
+- With none running, it makes the list and checks each new PR on GitHub.
+
+With none running, each new PR costs 3 GraphQL calls once, and each one that is not ready up to 3 in each run: 36 an hour, and 360 with 10 such PRs.
+Each check of a PR on a green head adds 3 REST calls, and the first on a merge commit 1 for the list of its workflow files and 1 for each file.
+Each more page of review threads adds 1 GraphQL call to a check, and a row that has only a branch 1 `gh pr view`.
+A run with nothing new asks GitHub nothing.
+These numbers are for a run every 5 minutes, as `TestOutsideReads` in `cmd/swarm/outside_check_test.go` measures them. They are no limit.
+The expired logins come from herdr and `claude agents`, as in `swarm.sh waits`, and the questions from `.swarm/lead/stuck`, for each agent herdr still shows stopped.
+What could not be read keeps its records, so it is not sent again once it can be.
+The reads have 30 seconds in all.
+A run that goes well prints nothing and exits 0.
+When the lead could not be read, the reads were cut or the notification failed, it says why in one line on stderr and exits 1. What it could read is sent all the same.
+A question's record that could not be read is a warning on stderr alone.
+
 A review item's line is `merge: <slug> <PR URL>...`. The PRs of an item that `swarm.sh merge` held
 because they change a protected path go on a line of their own, without the item's other PRs, with
 their paths and the exit: `merge: <slug> <PR URL>... (held: changes <path>[, <path>]...; exit: the user
@@ -1589,8 +1633,10 @@ It learns its session from `CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID`, which Clau
 An agent's session (`SWARM_AGENT` or `SWARM_GH_CALLER` set) is never the lead: it exits 1 with one line.
 With no board yet (neither `<board>/stories` nor `<board>/epics` is a folder, whether or not `stories/README.md` exists), no session id or one that is not a session id, or a lead file it cannot read, it prints why no lead is recorded and exits 0.
 A session that leads already prints `lead: this session is the lead already`, and a superseded one prints `superseded: another lead took over at <time>, exit: end this session`.
-Neither writes to the lead file or logs anything, and neither reads `ps`, so a `/loop` tick costs one read of that file, and for the lead one of the list of projects below.
-The one exception is a superseded id whose `CLAUDE_PID` is the lead's pid: one `ps` read tells whether it is an old id of the lead's own process, which is the lead already.
+Neither logs anything, and at the recorded pid neither writes to the lead file or reads `ps`, so a `/loop` tick costs one read of that file, and for the lead one of the list of projects below.
+A lead whose `CLAUDE_PID` is not the recorded pid, as after `claude --resume`, costs one `ps` read, and appends a row with its new process once the recorded one has gone (the lead file, § The lead).
+When that row cannot be written, stderr gets one line, and stdout and the exit stay the same.
+A superseded session reads `ps` only when its `CLAUDE_PID` is the lead's pid: one read tells whether its id is an old id of the lead's own process, which is the lead already.
 Otherwise it reads the session's start from one `ps` read and appends its claim.
 Before a claim that would take the lead from another session, a second `ps` read tells whether this session is in the background; one that is prints the `superseded: a background session takes no lead` line and writes nothing (the lead file, § The lead).
 It then reads the file again and prints what the replay now says: `lead: this session took the lead`, `lead: this session took the lead from session <id> (pid <pid>)` (`pid not recorded` for a pid of 0), or the superseded line when another claim landed after its own.
@@ -1885,7 +1931,7 @@ A session whose process has ended is only counted, and one whose pid or start wa
 A Claude process can serve more than one session, as a background daemon does, and stopping what runs under it would then hit the other session.
 So `tidy` calls the process shared, says why and lists nothing under it when any of these holds:
 
-- where the current lead runs is not known: its pid or start was not recorded, or that process is gone, as after a resume in a new process
+- where the current lead runs is not known: its pid or start was not recorded, or that process is gone, as after `claude --resume` until the resumed session next runs `swarm.sh lead`
 - the current lead has the same pid, or runs under that process or over it
 - another session was recorded with the same pid and start, or with the same pid and no start
 - another `claude` runs under it

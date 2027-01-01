@@ -84,14 +84,18 @@ func statusWaitsNoPanes() []waitsRow { return statusWaitsNotRead("herdr gave no 
 // statusWaitsLine is err on one line.
 func statusWaitsLine(err error) string { return strings.Join(strings.Fields(err.Error()), " ") }
 
-// boardPRRows is next.WaitBoardPRs' rows, given listed, WaitingOnUser's.
-func (s *statusWire) boardPRRows(listed []string) []string {
-	rows, err := next.WaitBoardPRs{
+// boardPRRows is next.WaitBoardPRs' rows, given listed, WaitingOnUser's, and whether every read worked.
+func (s *statusWire) boardPRRows(listed []string) ([]string, bool) {
+	d := next.WaitBoardPRs{
 		Repo: s.waitsRepo(), Store: s.w.base, Project: s.c.frame.project, Base: s.boardPRBase(), Listed: listed,
 		Human: s.c.frame.setting(mergeKey) == readerReleaseHuman, Granted: s.boardPRGranted,
-	}.Rows()
+	}
+	if s.polled {
+		d.History = func(r next.WaitBoardPRRef) bool { return s.boardPRRelease(r.Branch) }
+	}
+	rows, err := d.Rows()
 	s.waitsWarn(err)
-	return rows
+	return rows, err == nil
 }
 
 // boardPRBase is this clone's ref of the branch the lead's PRs go into: the first of base_branches, else
@@ -111,11 +115,7 @@ func (s *statusWire) boardPRGranted(r next.WaitBoardPRRef) bool {
 	if strings.HasPrefix(r.Branch, statusWaitsRelease) {
 		grant = statusWaitsGrantRelease
 	}
-	reader := readerHLDReader(s.w.c)
-	if !slices.ContainsFunc(s.w.files(grantsHLDDir), func(f string) bool {
-		g, _ := hld.Grants(reader, f) // one it cannot read grants nothing, as merge has it
-		return slices.Contains(g, grant)
-	}) {
+	if !s.boardPRHLD(grant) {
 		return false
 	}
 	h := statusWaitsHost{repo: s.waitsRepo(), dir: s.c.frame.project, base: s.boardPRBase(), tip: r.Tip}
@@ -132,6 +132,21 @@ func (s *statusWire) boardPRGranted(r next.WaitBoardPRRef) bool {
 	code := grantsRun(&sub, h, h.repo)
 	lines := nextLines(out.String())
 	return code == 0 && len(lines) > 1 && slices.Contains(lines[1:], statusWaitsGrantMerge)
+}
+
+// boardPRHLD reports whether an HLD on the board has grant.
+func (s *statusWire) boardPRHLD(grant string) bool {
+	reader := readerHLDReader(s.w.c)
+	return slices.ContainsFunc(s.w.files(grantsHLDDir), func(f string) bool {
+		g, _ := hld.Grants(reader, f) // one it cannot read grants nothing, as merge has it
+		return slices.Contains(g, grant)
+	})
+}
+
+// boardPRRelease reports whether branch is a release that an HLD's grant may make the swarm's to merge, which
+// only releaseGranted's read of the stories merged since the last tag can say.
+func (s *statusWire) boardPRRelease(branch string) bool {
+	return strings.HasPrefix(branch, statusWaitsRelease) && s.boardPRHLD(statusWaitsGrantRelease)
 }
 
 // releaseGranted is merge --release's own test under merge = human, release.Deps.Grant, from this clone's
