@@ -1,0 +1,3 @@
+safe: it only reads, and the project, its origin and its programs are the test's own
+args: s
+setup: printf 'escalate_ladder = sonnet,opus\n' >> .claude/swarm/config

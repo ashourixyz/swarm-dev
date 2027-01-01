@@ -1,0 +1,2 @@
+safe: the socket it opens is not there
+args: ${R}/none.sock w:1 s 10 10 0 - - 105 ${P}/.swarm/agents.tsv ${R}/projects ${R}/claude/sessions -

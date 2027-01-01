@@ -1,0 +1,2 @@
+safe: it reads git and gh; origin is a folder of the test's and gh a stub
+args: 5
