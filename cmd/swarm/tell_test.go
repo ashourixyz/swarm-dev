@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/tell"
 	"github.com/redscaresu/swarm-dev/internal/tells"
 )
 
@@ -777,5 +778,31 @@ func TestTellStateWaitBoundsTheWholeRead(t *testing.T) {
 	state, cut := tellState(c, nil, 3*time.Second, "conduct-e", "w:9")
 	if took := time.Since(start); took > 3600*time.Millisecond || !cut || state != "busy" {
 		t.Errorf("the state read gave %q, cut %v, after %s; want busy, cut, within the 3 s wait", state, cut, took)
+	}
+}
+
+// reconcile tells a stacked story's builder under its lock. If the read of Claude Code's sessions around the prompt
+// had no bound of its own, a claude that hangs would hold the lock, and every other reconcile with it: this goes
+// red. The prompt still goes, as with any failed read.
+func TestTellPromptBoundsAHungClaude(t *testing.T) {
+	f := reconcileTestSetup(t, "")
+	root := f.c.frame.home
+	writeExecutable(t, root+"/bin/herdr", reconcileArmsHerdr)
+	writeExecutable(t, root+"/bin/claude", "#!/bin/sh\n: > \"${0%/*}/asked\"\nexec sleep 60\n")
+	tellWrite(t, root+"/status", "idle")
+	tellWrite(t, root+"/hold", "")
+	f.c.frame.agentsLog = f.proj + "/.swarm/agents.tsv"
+	tellWrite(t, f.c.frame.agentsLog, "2026-12-01\tbuild\tc\tclaude\tsonnet\thigh\t11111111-1111-1111-1111-111111111111\n")
+	f.c.frame.env[frameEnvPromptTimeoutMs], f.c.frame.env[frameEnvSettleReads] = "5000", "1"
+	start := time.Now()
+	err := (&tellWire{c: f.c, wait: time.Second}).prompt(tell.Delivery{Name: "c", Kind: tell.KindNudge, Msg: []byte("merge main in\n")}, "w:1")
+	if took := time.Since(start); err != nil || took > 30*time.Second {
+		t.Errorf("the prompt gave %v after %s; want it sent, the claude read cut at its 1 s", err, took)
+	}
+	if _, err := os.Stat(root + "/bin/asked"); err != nil {
+		t.Errorf("claude was never asked, so nothing was bounded: %v", err)
+	}
+	if calls, _ := os.ReadFile(root + "/calls"); !strings.Contains(string(calls), "agent prompt\n") {
+		t.Errorf("herdr was asked %q; want the prompt sent", calls)
 	}
 }

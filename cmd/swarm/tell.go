@@ -280,7 +280,7 @@ func tellBetweenPast(c *call, lines []string, status string, runner iface.AgentR
 	return between
 }
 
-// listBound is the caller's bound on a herdr list, else tell's own.
+// listBound is the caller's bound on a herdr list, or on Claude Code's as a prompt is sent, else tell's own.
 func (w *tellWire) listBound() time.Duration {
 	if w.wait > 0 {
 		return w.wait
@@ -660,7 +660,10 @@ func (w *tellWire) prompt(d tell.Delivery, target string) error {
 		line = prompt.FirstLine(d.Msg)
 	}
 	dd := deliverPromptDeps{agents: w.runner, nap: clock.Nap, claude: func() ([]byte, error) {
-		return w.runner.ClaudeAgents(context.Background())
+		// Bounded: reconcile tells a stacked child under its lock, which a claude that hangs would hold.
+		ctx, cancel := context.WithTimeout(context.Background(), w.listBound())
+		defer cancel()
+		return w.runner.ClaudeAgents(ctx)
 	}}
 	text := strings.TrimRight(strings.ReplaceAll(string(d.Msg), "\x00", ""), "\n")
 	return prompt.Deliver(deliverPromptWith(c, dd, d.Name, line), prompt.DeliverArgs{Name: d.Name, Target: target, Text: text,
