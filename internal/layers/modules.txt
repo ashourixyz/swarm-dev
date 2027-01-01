@@ -1,0 +1,2 @@
+# The modules a binary may link, one path a line. TestLinkedModules in modules_test.go fails on any other.
+# cmd/swarm alone may link them: cmd/ghshim, cmd/boardonly and cmd/releaseplan link none.

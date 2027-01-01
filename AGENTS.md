@@ -268,7 +268,9 @@ bin/binary.sh         finds, fetches, checks and builds the swarm binary an inst
 bin/settings/         one file per setting, <NNN>-<key>: its default, its check and its table row;
                       internal/config embeds them through settings.go
 bin/gh-shim           the gh every agent runs: logs each call to .swarm/gh-calls.tsv, then runs the real gh
-go.mod                the Go module github.com/redscaresu/swarm-dev: the Go port of swarm.sh, standard library only
+go.mod                the Go module github.com/redscaresu/swarm-dev: the Go port of swarm.sh; its binaries link
+                      the standard library and the modules in internal/layers/modules.txt, and nothing else
+                      (TestLinkedModules in internal/layers/modules_test.go)
 cmd/boardonly/        CI's board-only gate: it prints its verdict and writes board_only to GITHUB_OUTPUT;
                       each gated job of ci.yml and go.yml builds it from the PR's base, so no PR is judged by its own
 cmd/swarm/            the Go command, the wiring layer: the table of entries by name and the frame each runs in
