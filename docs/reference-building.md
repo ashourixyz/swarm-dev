@@ -1330,7 +1330,8 @@ It holds `.swarm/locks/<conductor>` from its first check to its end, so a second
 A lock whose holder was killed is taken over.
 When herdr could not list its agents it starts none, since what runs is then not known.
 Once the conductor has started, it hands the lead the notes an earlier one left in its inbox, and prints `handed the lead the old notes in <file>: <the lead's file>` for each file that held any ([reference-lead.md](reference-lead.md#the-lead)).
-A file it could not hand over stays, and a `warning:` line on stderr says why.
+A note told while it does so stays in the inbox, for the new conductor.
+Notes it could not hand over go back in the inbox, and a `warning:` line on stderr says why and which file they are in.
 Under `merge = agent` it refuses while Claude Code's settings have no allow rule for `swarm.sh merge` (§ Merging, the conduct preflight).
 
 **`swarm.sh fail-lines <body-file>`**
