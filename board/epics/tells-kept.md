@@ -16,11 +16,12 @@ One goal of `nothing-waits-unnoticed`, whose Problem section gives the evidence.
 4. A note for a conductor that has gone, and a note still unread when a new conductor starts, is handed to the lead with its text.
    It is not given to the new conductor, since the lead decides whether it still applies.
 5. Every branch of `tell` that refuses has a test: the text is delivered, queued, handed to the lead, or still with a sender who was told why.
+6. Each row of the miss table (`nothing-waits-unnoticed.md`) that names this epic has the test the row states.
 
 Out of scope: a new message store, a change to the format of a `.swarm/` file, and giving a gone conductor's note to its replacement.
 
 **Constraints:** the parent's Constraints and Non-goals hold here.
 
-**Areas:** internal/tell/tell.go:waiting and the unknown states, internal/tell/gone.go:Gone, internal/tellqueue/queue.go:the queue's entries, internal/notes/notes.go:the gone conductor, internal/conduct/start.go:the old inbox, docs/reference-building.md:the tell queue, docs/reference-lead.md:a conductor's notes
+**Areas:** internal/tell/tell.go:waiting and the unknown states, internal/tell/tell.go:the note branch, internal/tell/tell.go:find, internal/tell/gone.go:Gone, internal/tellqueue/queue.go:the queue's entries, internal/notes/notes.go:the gone conductor, internal/conduct/start.go:the old inbox, docs/reference-building.md:the tell queue, docs/reference-lead.md:a conductor's notes
 
 **Your part:** none.

@@ -11,7 +11,7 @@ depends_on: []
 Work and messages in the swarm mostly arrive, but an item can then sit with nobody noticing.
 The person running the swarm ends up asking whether it is alive, reporting their own merges and carrying messages between panes.
 
-- A person's log of six days of running one swarm on another project (2026-12-26 to 2026-12-31, private, read by the lead) lists about 23 misses.
+- A person's log of six days of running one swarm on another project (2026-12-26 to 2026-12-31, private, read by the lead) lists 22 misses.
   The person noticed more than half of them before the swarm did.
   On one evening 12 PRs waited on them after the loop's wake-up had lapsed, the watcher had stopped and a conductor had gone.
   In that log the lead also called a PR ready or passed five times while a review thread was open or a fix was under way.
@@ -73,7 +73,8 @@ This is a parent epic.
    - On a machine that cannot show a notification (over SSH, with no desktop, or with no `notify-send`), `doctor` says that the user gets only the list.
 4. `outside-check`: a check outside any Claude session notices that the lead has stopped, and tells the user.
    - The operating system's scheduler runs it every 5 minutes, once for the machine, over the projects in the file child 2 keeps.
-   - It starts nothing. Its only output is a notification and a line in `.swarm/events.tsv`.
+   - It starts nothing. Its only output is a notification, a line in `.swarm/events.tsv` and the file of what was notified.
+   - With no watcher running, it sends the list's new items under child 3's rules.
    - When the lead's session has gone (the process `.swarm/lead/leads.tsv` records is not running) on two checks in a row, it notifies the user, so within 10 minutes.
    - When the session is alive but no watcher has run and the lead has logged nothing for 15 minutes, the quiet that `no-wait:` counts, it notifies that the lead has been quiet that long, and names `swarm.sh wait --lead` as the fix.
      It says quiet, since from outside a long turn and a stopped loop look the same.
