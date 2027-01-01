@@ -1447,6 +1447,16 @@ The Stacked, Waiting on you and Next sections (Next with its `idle:` lines) each
 One due at or past it does not run: its heading reads, for example, `Waiting on you: skipped (over 30 s)` with no rows, and the last line names it after the cut reads (`skipped (over 30 s): herdr pane list, Stacked, Waiting on you, Next`).
 A section that started in time runs to its end, so a run takes at most the deadline plus its slowest section.
 
+Each row under Waiting on you ends with how long it has waited and its link: `<row>, waiting <age>, <link>`.
+The link is the PR's URL where the row names one, GitHub's search for a board branch's open PR, or the item's board file.
+A login's is the agent's pane, and a question's row gives its own wait and exit.
+The age is in whole minutes, hours or days, and reads `age not known` when no record dates the wait.
+A PR counts from the hold, its review or its close, a board PR's branch from its last push, and a board item from the commit that gave it its status.
+A row that names several PRs counts from the first of them.
+Every PR's row then ends `(ready: not checked)`, since status runs too often to check each one as `swarm.sh ready` does.
+The section's last line names `swarm.sh waits`, which prints these rows alone.
+Outside herdr, `questions and logins: not checked; run this inside a herdr pane` stands for both, and with no agent list from herdr the row says that instead.
+
 Under Waiting on you, `login: <agent>, its login expired, exit: <exit>` is an agent the agents section calls auth.
 Its exit is the one `wait --lead` gives that agent's `prompt: <agent> (login)` line: `/login`, or a fresh session on Bedrock and Foundry, where the row names the token too.
 `login: not checked: <why>` means status could not read the agents' sessions, so an expired login may be waiting unseen.
@@ -1478,3 +1488,30 @@ The new builder's brief says that origin may still have the old `story/<slug>`, 
 **`swarm.sh wait --until-report conduct-<epic>`**
 Wait, with no timeout, until an epic's conductor writes its report, waits on a prompt, exits or needs a login.
 `/swarm-dev:swarm` runs it for you.
+
+**`swarm.sh waits`**
+List what waits on the user and nothing else: the rows `swarm.sh status` prints under Waiting on you, without its last line.
+Both commands build the rows with the same code, and each run works them out again, so an item goes once the board shows it done.
+It reads herdr's agent and pane lists and `claude agents` once each, under status's 30-second deadline, and names a read cut there in a last `skipped (over 30 s): ...` line.
+When that read is the one that dates a row, the row says `age not known`.
+It reads no agent's pane and works out no next step, and it asks GitHub nothing that `swarm.sh status` does not.
+It writes nothing: no line in events.tsv and no file in the project.
+An argument it does not know exits 2 with the usage.
+
+**`swarm.sh waits --since <time>`**
+Sum up what happened while you were away, in three parts: what merged, what was held or escalated, and what came to wait on you.
+`<time>` is a duration back from now (`8h`, `90m`), a day (`2027-01-01`, from its local midnight) or a local minute (`2027-01-01T18:00`).
+Any other text, and a time in the future, exits 2 with the usage.
+
+- Merged has one line for each item, with its PR's URL when a `review` line in `.swarm/events.tsv` names it.
+  It counts each `merge` line with outcome `ok`, and each merge you made yourself, which `reconcile` logs as `ok (finished by its PR)`.
+  A merge that was refused, held or left unconfirmed is not listed.
+- Held or escalated has each story whose lead hold was set or released since the time, with the hold's reason or that it was released.
+  A story that moved to a stronger model reads `stepped up to a stronger model`, and one whose last build failed reads `handed to the lead, to reset or drop`, also when it has since been reset or has left the board.
+  The holds a conductor makes to pace its builds are one count, since none of them lifts a lead hold.
+- Came to wait on you has the rows of `swarm.sh waits` whose wait began at the time or after it.
+  Rows whose age is not known are counted in a line of their own, blocked stories among them, since any of them may be new.
+
+A part with no row says `none since <time>`.
+When `.swarm/events.tsv` starts after the time or cannot be read, each part says that instead, as `not known: ...`, or as `there may be more: ...` under the rows it has.
+This form asks GitHub nothing, so each PR's row ends `(ready: not checked)`, and its last line names `swarm.sh waits`.
