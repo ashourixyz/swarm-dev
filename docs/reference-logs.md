@@ -126,7 +126,7 @@ The stall rule skips those lines, because none is a sign of life.
   A name of 32 characters, which may have been cut, and an `s<digit>…` name, which only the board can settle, get no `slug=`.
   Every line adds `version=`, the plugin's version from its `.claude-plugin/plugin.json`.
   A field the guard cannot read is left out, and a failed read or write never changes its verdict.
-  Neither hook (this one and `lead-stop`) writes to the checkout the tests run from (`SWARM_FORBID_PROJECT`), or to a worktree of it.
+  None of the hooks that write lines (this one, `lead-stop` and `prompt-hook`) writes to the checkout the tests run from (`SWARM_FORBID_PROJECT`), or to a worktree of it.
 - `outside-check`, target `-`: `_outside-check`, the check of one project that the job runs, writes one line when it showed the user a notification, with outcome `ok (<what> <how many>, ...)`, such as `ok (lead-quiet 1, waits 12)`.
   `lead-gone` is a lead whose session has ended, `lead-quiet` a lead that does nothing, and `waits` the things that newly wait on the user.
   A run that showed none writes no line ([the outside check's reads](reference-lead.md#the-lead)).
@@ -148,6 +148,13 @@ The stall rule skips those lines, because none is a sign of life.
   Nor does a pane in a closed tab that no tab record holds, or a pane closed after a failed `restart` or a failed start of any agent but a review agent.
   The stall rule does not count a `pane-closed` line as a sign of life.
   `unblock --startable`, `hold` and a conductor's check for work left skip it when they read a story's last line for a reopen.
+- `prompt-hook`: While the file `.swarm/lead/prompt-log` is there, the lead's prompt hook (`hooks/user-caught-reminder.sh`) writes one line for each `UserPromptSubmit` and `UserPromptExpansion` event in the lead's session ([the prompt log](reference-lead.md#the-lead)).
+  Its target is the event's name and its outcome is `ok`.
+  Its tail is `id=<the prompt's id> keys=<name>,<name>,...`, then `version=`.
+  `id=` is the input's `prompt_id`, or `-` when there is none or it is not 1 to 64 letters, digits, `_` and `-`.
+  `keys=` is the names of the input's top-level keys, sorted, with `-` for a name that is not of that form.
+  No other value of the input is in the line.
+  Its pane is always `-`, since a prompt is no work of the lead's and the checks for a quiet lead count the lines from its pane.
 - `reap`: A `reap` line records something swarm-dev killed for running too long.
   Its target is what was killed and its outcome says why.
   `codex-review` writes one when `codex_minutes` runs out, with target `codex-<story>` (`codex-<base>` with no `SWARM_STORY`) and the outcome `timed out after <N> min`.
@@ -244,6 +251,7 @@ Callers can pass fields of their own, which come before `version=`:
 - `outside-check` passes `asked=` on the line of an `--install` that read the user's yes.
 - `pane-closed` passes `pane=`, `slug=` and `role=`.
 - `pr-opened` passes `url=`.
+- `prompt-hook` passes `id=` and `keys=`.
 - The reap lines above pass `slug=` and `role=`.
 - `review-finished` passes `round=`, `verdict=` and, from a `review --head`, `head=` (the sha `--head` gave).
 - `wake-held` passes `reason=` (the held line's reason) and `seconds=` (how long the watch or wait held it).

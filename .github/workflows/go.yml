@@ -116,6 +116,7 @@ jobs:
         run: go build ./...
       # go test without -v hides a passing test's log, so this prints what each layer check covers.
       # No covers line fails it, so a renamed test cannot print nothing and pass.
+      # TestLinkedModules there is the one check on the modules a binary links, and logs them.
       - name: What the Go layer checks cover
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.gate.outputs.board_only != 'true' }}
         run: |
@@ -145,26 +146,6 @@ jobs:
           fi
           checksums="$(scripts/build.sh --list | awk -F '\t' '$1 == "checksums" { print $2 }')"
           (cd dist || exit 1; shasum -a 256 -c "${checksums}")
-      # Last, so nothing the steps above ran can add to go.sum or the module list after it is read.
-      - name: go.sum is absent or empty
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.gate.outputs.board_only != 'true' }}
-        run: |
-          if [ -s go.sum ]; then
-            echo "::error::go.sum has lines: the module uses only the standard library"
-            cat go.sum
-            exit 1
-          fi
-      # A require replaced by a local directory adds no go.sum line, so go.sum alone does not hold the
-      # standard-library rule.
-      - name: go list -m all names only this module
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.gate.outputs.board_only != 'true' }}
-        run: |
-          modules="$(go list -m all)"
-          if [ "${modules}" != "github.com/redscaresu/swarm-dev" ]; then
-            echo "::error::go list -m all names more than github.com/redscaresu/swarm-dev:"
-            echo "${modules}"
-            exit 1
-          fi
 
   # cmd/swarm's tests, split by name over jobs that run at the same time (shardRun in
   # cmd/swarm/shard_test.go). The shard list is 1 to N, each once (internal/layers/workflow_jobs_test.go).

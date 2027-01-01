@@ -1,5 +1,5 @@
 {
-  "description": "In a swarm project, refuse careless raw PR merges so they go through swarm.sh merge, and commands that lose work; in a swarm agent's session, report its state to herdr; in the lead's, refuse to end a turn while next names a step it has not started, and remind it on each prompt to log a problem the user caught",
+  "description": "In a swarm project, refuse careless raw PR merges so they go through swarm.sh merge, and commands that lose work; in a swarm agent's session, report its state to herdr; in the lead's, refuse to end a turn while next names a step it has not started, remind it on each prompt to log a problem the user caught, and, while .swarm/lead/prompt-log is there, log which prompts reach it",
   "hooks": {
     "PreToolUse": [
       {
@@ -20,6 +20,17 @@
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/agent-state.sh\" working",
             "timeout": 30
           },
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/user-caught-reminder.sh\"",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "hooks": [
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/user-caught-reminder.sh\"",

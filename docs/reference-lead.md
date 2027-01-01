@@ -1481,6 +1481,18 @@ found as the lead's Stop hook finds it (`internal/leadsession`): no `SWARM_AGENT
 project. Anywhere else it prints nothing. It never blocks a message.
 Both hooks ask the swarm binary whether a session is the lead's, so a plugin copy with no binary yet gets no reminder.
 
+**The prompt log shows which prompts reach the lead's hooks.**
+It is off until you make the file `.swarm/lead/prompt-log` by hand, and deleting that file turns it off again.
+The next prompt follows the change, with no restart.
+There is no setting or command for it, and what the file holds does not matter.
+Claude Code runs the `UserPromptSubmit` hook for a prompt you type, and also for a `/loop` tick, a background subagent's report and a message from another session.
+It runs the `UserPromptExpansion` hook when a command you typed expands into its prompt.
+While the file is there, `hooks/user-caught-reminder.sh` adds one [`prompt-hook` line](reference-logs.md#logs-and-outcomes) to `.swarm/events.tsv` for each of those events.
+The line has the time, the event, the prompt's id and the names of the fields in the hook's input.
+It never has the prompt or its length, the session's title, or any other field's value.
+Only the session that the lead file (`.swarm/lead/leads.tsv`) names as the lead is logged, so a second session you open in the project is not, and neither is an agent's.
+If the line cannot be written, the prompt goes through as usual and nothing says so.
+
 ### Pre-answered decisions
 
 When the user will be away, they can answer a `kind: lead` story's **You:** steps ahead of time.

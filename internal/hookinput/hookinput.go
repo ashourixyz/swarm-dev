@@ -23,28 +23,32 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/pyjson"
 )
 
-// The keys whose string values the hooks print.
+// The keys whose string values Values holds.
 const (
 	KeyCwd           = "cwd"
 	KeySessionID     = "session_id"
 	KeyHookEventName = "hook_event_name"
 	KeySource        = "source"
 	KeyReason        = "reason"
+	KeyPromptID      = "prompt_id" // no bash hook read it
 )
 
 // keyStopHookActive is the key lead-stop reads as a flag.
 const keyStopHookActive = "stop_hook_active"
 
-// stringKeys are the keys whose string values the hooks print, in the order Values holds them.
-var stringKeys = []string{KeyCwd, KeySessionID, KeyHookEventName, KeySource, KeyReason}
+// stringKeys are the keys whose string values Values holds, in its order.
+var stringKeys = []string{KeyCwd, KeySessionID, KeyHookEventName, KeySource, KeyReason, KeyPromptID}
 
-// Values is what the hooks' python3 prints from one input, as the shell holds it.
+// Values is what the hooks' python3 prints from one input, as the shell holds it, and two fields no bash
+// hook read: PromptID and Keys.
 type Values struct {
 	// StopHookActive is set only when stop_hook_active is JSON true: not 1, not "true".
 	StopHookActive bool
 	// Each is the top-level key's value when it is a string with no LF, with its NUL bytes
 	// dropped, as bash's command substitution drops them; else empty.
-	Cwd, SessionID, HookEventName, Source, Reason string
+	Cwd, SessionID, HookEventName, Source, Reason, PromptID string
+	// Keys are the names of the input's top-level keys, sorted, each once and as the JSON gives it.
+	Keys []string
 	// tooDeep is input nested past pyjson's limit. python3 raises RecursionError somewhere past
 	// its own limit, which depends on its version (about 1000 for 3.9; 3.14 measures its stack),
 	// and no snippet catches it, so each snippet exits 1.
@@ -72,7 +76,7 @@ func Fields(input []byte) Values {
 	var out Values
 	active, _ := obj.Get(keyStopHookActive)
 	out.StopHookActive = active == true
-	slots := []*string{&out.Cwd, &out.SessionID, &out.HookEventName, &out.Source, &out.Reason}
+	slots := []*string{&out.Cwd, &out.SessionID, &out.HookEventName, &out.Source, &out.Reason, &out.PromptID}
 	for i, key := range stringKeys {
 		raw, _ := obj.Get(key)
 		s, isString := raw.(string)
@@ -84,6 +88,10 @@ func Fields(input []byte) Values {
 			*slots[i] = strings.ReplaceAll(s, "\x00", "")
 		}
 	}
+	for _, m := range obj {
+		out.Keys = append(out.Keys, m.Key)
+	}
+	slices.Sort(out.Keys)
 	return out
 }
 

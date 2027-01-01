@@ -78,6 +78,8 @@ type Appender struct {
 	stderr  io.Writer // where a left-out field's warning goes
 	version string    // EVENT_VERSION: empty when the read failed or gave no version without whitespace, or NewVersioned's
 	read    bool      // EVENT_VERSION_READ: the version has been read
+
+	NoPane bool // write none in the pane column, for a line that is no work of the session in paneVar's pane
 }
 
 // New is an Appender for project, reading the version from root's plugin.json at its first append
@@ -100,8 +102,8 @@ func NewVersioned(store iface.Store, project, version string, stderr io.Writer) 
 // neither is left, every Sep becomes a space, one trailing cut goes and trailing spaces go. A field
 // that is not key=value, the key [a-z_]+ and the value with no fieldSpace, is left out with a warning
 // on stderr; the line is still written. version= goes last. The columns are the time in UTC, the
-// command, the target or none, paneVar or none, and the outcome with Sep and the tail when there is
-// one, each with its columnBreaks made spaces. It returns AppendLine's error, writing nothing more on
+// command, the target or none, paneVar or none (none with NoPane), and the outcome with Sep and the tail
+// when there is one, each with its columnBreaks made spaces. It returns AppendLine's error, writing nothing more on
 // stderr, and takes no lock, as bash takes none. When forbidVar names the project, or the main
 // checkout of the worktree it is in, by physical path, it writes nothing, makes no folder and returns
 // an error naming forbidVar.
@@ -132,7 +134,11 @@ func (a *Appender) Append(now time.Time, command, target, outcome string, fields
 	if len(kept) > 0 {
 		last += Sep + strings.Join(kept, " ")
 	}
-	cols := []string{now.UTC().Format(timeLayout), command, orNone(target), orNone(os.Getenv(paneVar)), last}
+	pane := os.Getenv(paneVar)
+	if a.NoPane {
+		pane = none
+	}
+	cols := []string{now.UTC().Format(timeLayout), command, orNone(target), orNone(pane), last}
 	for i, c := range cols {
 		cols[i] = breaksToSpaces(c)
 	}
