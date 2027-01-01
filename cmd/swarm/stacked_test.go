@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -289,5 +290,91 @@ func TestStackedDepsHasRef(t *testing.T) {
 	}
 	if d.HasRef(w.svc, "origin/story/none") {
 		t.Error("HasRef(origin/story/none) = true, want false")
+	}
+}
+
+// stackedSpentGh is the gh behind the shim for a stacked story's parents, before graphqlSpentGh at $R/spent. It
+// logs each call to stacked.log. A gh pr list by a parent's branch gives $R/states/<branch> while GraphQL is not
+// spent. REST's list by that branch gives $R/pulls/<slug>, through the caller's filter, and a 502 with no file.
+const stackedSpentGh = `#!/bin/bash
+R='%s'
+echo "$*" >> "$R/stacked.log"
+case "$*" in
+  "pr list --head story/p-"*) (( $(date +%%s) < $(<"$R/reset") )) || exec cat "$R/states/$4" ;;
+  "api repos/o/r/pulls?state=all&head=o%%3Astory%%2Fp-"*)
+    slug="${2#*%%2F}"; slug="${slug%%%%&*}"
+    [[ -e "$R/pulls/$slug" ]] || { printf 'HTTP/2.0 502 Bad Gateway\r\n\r\n'; echo "gh: HTTP 502" >&2; exit 1; }
+    printf 'HTTP/2.0 200 OK\r\n\r\n'; exec jq -r "$4" "$R/pulls/$slug" ;;
+esac
+exec "$R/spent/gh" "$@"
+`
+
+// Story c is stacked on a parent whose PR is open, one merged (its story file still on the board and its branch
+// gone from origin), one closed, and one with no PR. status must give the same line for the first three by REST,
+// under gh_api = rest and once GitHub refuses GraphQL for its hourly limit, as by GraphQL. The merged one must
+// never read as lost, and an empty or failed REST list must leave could not check, not a guess. With GraphQL to
+// spend and no gh_api line, each parent's read is the one gh pr list.
+func TestStackedGraphQLSpent(t *testing.T) {
+	t.Parallel()
+	f := graphqlSpentNew(t)
+	f.resets(time.Now().Add(-time.Minute))
+	for _, move := range []error{os.Mkdir(f.root+"/spent", 0o755), os.Rename(f.bin+"/gh", f.root+"/spent/gh")} {
+		if move != nil {
+			t.Fatal(move)
+		}
+	}
+	writeExecutable(t, f.bin+"/gh", fmt.Sprintf(stackedSpentGh, f.root))
+	parents := []string{"p-open", "p-merged", "p-closed", "p-none"}
+	for _, p := range parents {
+		f.story(p, "status: review", "kind: code")
+	}
+	f.story("c", "status: ready", "kind: code")
+	f.write("proj/.swarm/events.tsv", "2026-12-31T00:00:00Z\tstacked\tc\t-\tok (on "+strings.Join(parents, " ")+")\n")
+	child, parent := f.git(f.proj, "commit-tree", "HEAD^{tree}", "-m", "c"), f.git(f.proj, "commit-tree", "HEAD^{tree}", "-m", "p")
+	f.git(f.proj, "worktree", "add", "-q", "-b", "story/c", f.proj+"-wt/c", child)
+	f.git(f.proj, "push", "-q", "origin", "story/c", parent+":refs/heads/story/p-open", parent+":refs/heads/story/p-closed", parent+":refs/heads/story/p-none")
+	for p, states := range map[string][2]string{
+		"p-open":   {`[{"state":"OPEN"}]`, `[{"state":"open","merged_at":null,"head":{"ref":"story/p-open"}}]`},
+		"p-merged": {`[{"state":"MERGED"}]`, `[{"state":"closed","merged_at":"2026-12-31T00:00:00Z","head":{"ref":"story/p-merged"}}]`},
+		"p-closed": {`[{"state":"CLOSED"}]`, `[{"state":"closed","merged_at":null,"head":{"ref":"story/p-closed"}}]`},
+		"p-none":   {`[]`, `[]`},
+	} {
+		f.write("states/story/"+p, states[0]+"\n")
+		f.write("pulls/"+p, states[1]+"\n")
+	}
+	const open, closed, merged = "c: merge origin/story/p-open", "c: lost story/p-closed", "c: merge origin/main (p-merged merged)"
+	graphQL := []string{open, closed, "c: merge origin/story/p-none", merged}
+	config := f.read("proj/.claude/swarm/config")
+	for _, c := range []struct {
+		name        string
+		before      func()
+		want        []string
+		lists, rest int // the parents' reads by gh pr list and by REST
+	}{
+		{"GraphQL to spend", func() {}, graphQL, 4, 0},
+		{"gh_api = rest", func() { f.write("proj/.claude/swarm/config", config+"gh_api = rest\n") }, graphQL, 1, 4},
+		{"GraphQL refused", func() {
+			f.write("proj/.claude/swarm/config", config)
+			f.resets(time.Now().Add(20 * time.Minute))
+		}, []string{open, closed, "c: could not check p-none", merged}, 2, 4}, // the first refusal leaves the mark; p-none asks both
+		{"REST fails too", func() { tellMust(t, os.RemoveAll(f.root+"/pulls")) },
+			[]string{"c: could not check p-open", "c: could not check p-merged", "c: could not check p-closed", "c: could not check p-none"}, 4, 4},
+	} {
+		c.before()
+		_ = os.Remove(f.root + "/stacked.log")
+		code, out := f.does("status")
+		var got []string
+		for line := range strings.Lines(out) {
+			if line = strings.TrimSpace(line); strings.HasPrefix(line, "c: ") {
+				got = append(got, strings.TrimSuffix(line, " (no builder)"))
+			}
+		}
+		if code != 0 || !slices.Equal(got, c.want) {
+			t.Errorf("%s: exit %d, lines %q\nwant %q:\n%s", c.name, code, got, c.want, out)
+		}
+		calls := strings.Split(f.read("stacked.log"), "\n")
+		if lists, rest := stackedCount(calls, "pr list --head story/p-"), stackedCount(calls, "api repos/o/r/pulls?state=all&head="); lists != c.lists || rest != c.rest {
+			t.Errorf("%s: %d reads of a parent by gh pr list and %d by REST, want %d and %d:\n%s", c.name, lists, rest, c.lists, c.rest, strings.Join(calls, "\n"))
+		}
 	}
 }

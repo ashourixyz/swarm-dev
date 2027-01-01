@@ -185,7 +185,9 @@ func (w *stackedWire) left() (time.Duration, bool) { return w.window.Left(clock.
 func (w *stackedWire) cut(read string) { _ = w.window.Cut(w.c.store, read) }
 
 // prList is `gh pr list --head story/<p> --state all --json state`, run in dir within the time the
-// window has left: its stdout, or an error for a gh that failed, did not start or was cut.
+// window has left: its stdout, or an error for a gh that failed, did not start or was cut. The gh shim
+// answers it by REST, within the same time, when gh_api or a spent GraphQL budget calls for that
+// (ghrest's ghrestStates).
 func (w *stackedWire) prList(dir, p string) (string, error) {
 	bound, ok := w.left()
 	if !ok {

@@ -412,6 +412,10 @@ The gh shim gives the rest their REST form, one `gh api repos/...` call (`intern
   More are in `internal/review/` (`heads.go` and `ready.go`), `internal/reviewagent/` (`athead.go`, `faillines.go` and `recheck.go`) and `internal/merge/` (`baseci.go`, `baseupdate.go`, `direct.go`, `dropped_stack.go`, `enqueue.go`, `prhld.go`, `route.go`, `union.go` and `waiter_ends.go`).
 - A repo's open PRs: `cmd/swarm/drive.go`, `cmd/swarm/red_runs.go`, `internal/closepanes/tabs.go` and `internal/handover/report.go`.
 - The open PRs of one branch: `internal/finish/finish.go`, `internal/oldbuild/oldbuild.go`, `internal/reconcile/build.go`, `internal/restack/restack.go`, `internal/review/heads.go` and `internal/unblock/unblock.go`.
+- The states of all the PRs of one `story/<slug>` branch, when the call asks for `state` alone: `cmd/swarm/stacked.go` (a parent in the Stacked section of `swarm.sh status`) and `internal/waitagent/rules.go` (whether `wait --lead` nudges an idle builder).
+  REST's `head=` finds them, as a story's branch is in the repo itself.
+  An empty list fails the REST form, since GitHub gives one for a repo that has moved to another owner, and the read goes by GraphQL.
+  So while GraphQL is spent, a parent that has no PR still shows `could not check <parent>`.
 - The repo's name, merge methods or default branch: `cmd/swarm/optimise.go`, `cmd/swarm/reader_prhld.go`, `cmd/swarm/red_scan.go`, `internal/findings/findings.go`, `internal/fixmain/reds.go`, `internal/merge/methods.go`, `internal/merge/origin.go`, `internal/prqueue/repos.go`, `internal/reconcile/reads.go`, `internal/release/fixes.go` and `internal/review/heads.go`.
 
 An agent's own `gh pr view`, `pr list` and `repo view` go through the shim too.
@@ -441,7 +445,8 @@ It fails while GraphQL is spent, and its command says so or goes on without it.
 - A `pr view` by branch name: `cmd/swarm/waits_ready.go` and `internal/waitagent/past.go`.
   REST's pull endpoint takes only a number.
 - A `pr list --head` with a state other than `open`, since REST's `head=` finds no fork's PR.
-  The sites are in `cmd/swarm/restart.go`, `cmd/swarm/stacked.go` (the Stacked section of `swarm.sh status`), `internal/boardpr/done.go`, `internal/boardpr/publish.go`, `internal/closeagent/keep.go`, `internal/closebuild/decide.go`, `internal/dataset/report.go`, `internal/outcomes/meta.go`, `internal/release/grant.go`, `internal/rung/brief.go`, `internal/stepup/story.go`, `internal/tidy/origin.go` and `internal/waitagent/rules.go`.
+  The states of a story's branch, above, are the exception.
+  The sites are in `cmd/swarm/restart.go`, `internal/boardpr/done.go`, `internal/boardpr/publish.go`, `internal/closeagent/keep.go`, `internal/closebuild/decide.go`, `internal/dataset/report.go`, `internal/outcomes/meta.go`, `internal/release/grant.go`, `internal/rung/brief.go`, `internal/stepup/story.go` and `internal/tidy/origin.go`.
   `internal/reconcile/build.go` reads a story branch's merged PRs by REST itself once GraphQL refuses, as a story's branch is the repo's own.
 - The `pr list --base` of `tidy --delete-origin`, in `internal/tidy/origin.go`, which the user or the lead runs by hand: the shim has no form of it.
 - A PR's `commits`, in `cmd/swarm/merge_tail.go`: REST gives them only in a second call.

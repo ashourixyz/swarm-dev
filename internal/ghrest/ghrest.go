@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -20,6 +21,8 @@ const (
 	ghrestLimit = "30"
 	// ghrestPage is the most rows REST gives on one page.
 	ghrestPage = 100
+	// ghrestStory starts the name of a story's branch, which is in the repo itself.
+	ghrestStory = "story/"
 )
 
 // Read is one gh call, and what gh would take its repo from.
@@ -124,8 +127,8 @@ func ghrestPR(words []string, flags map[string]string, repo string) (path, filte
 }
 
 // ghrestList is the form of pr list: one page of PRs, newest first in both forms. A full page fails
-// the filter, since the list may go on. A head is matched on the open list's rows alone: REST's own
-// head= finds no fork's PR, so another state's answer could differ.
+// the filter, since the list may go on. A head is matched on the open list's rows: REST's own head=
+// finds no fork's PR, so another state's answer could differ. The one list by head= is ghrestStates's.
 func ghrestList(words []string, flags map[string]string, repo string) (path, filter string, ok bool) {
 	if named, has := flags["repo"]; has {
 		repo = named
@@ -148,16 +151,31 @@ func ghrestList(words []string, flags map[string]string, repo string) (path, fil
 	default:
 		return "", "", false
 	}
+	some := ""
 	if head, has := flags["head"]; has {
 		name, err := json.Marshal(head)
-		if err != nil || state != "open" || !utf8.ValidString(head) {
+		states := ghrestStates(head, state, flags["json"])
+		if err != nil || state != "open" && !states || !utf8.ValidString(head) {
 			return "", "", false
 		}
 		keep = "select(.head.ref == " + string(name) + ") | "
+		if states {
+			owner, _, _ := strings.Cut(repo, "/")
+			query += "&head=" + url.QueryEscape(owner+":"+head)
+			some = ` | if length == 0 then error("no PR by head=: the repo may have moved") else . end`
+		}
 	}
 	return fmt.Sprintf("repos/%s/pulls?state=%s&per_page=%d", repo, query, ghrestPage),
-		fmt.Sprintf(`(if length >= %d then error("a full page: the list may go on") else [.[] | %s%s][:%d] end)`,
-			ghrestPage, keep, row, limit), true
+		fmt.Sprintf(`(if length >= %d then error("a full page: the list may go on") else [.[] | %s%s][:%d]%s end)`,
+			ghrestPage, keep, row, limit, some), true
+}
+
+// ghrestStates reports whether a list by head asks for the states alone of all the PRs of a story's
+// branch, which REST's head= finds, as that branch is in the repo itself. GitHub gives an empty list, and
+// no error, for a repo that has moved to another owner, so an empty one fails the filter: taken as it is,
+// it would say that a merged branch has no PR.
+func ghrestStates(head, state, fields string) bool {
+	return state == "all" && fields == "state" && strings.HasPrefix(head, ghrestStory)
 }
 
 // ghrestRepo is the form of repo view.
