@@ -2029,7 +2029,7 @@ The hook and the `ci.yml` also refuse files under `.swarm/`, the swarm's local s
 - The hook stops a commit that adds or changes a file there, before its other checks, and prints each path and the command that unstages them (`git rm -r -f --cached -- :/.swarm/`, which keeps them on disk).
 - The `ci.yml` step `Refuse files under .swarm/` fails when the commit under test tracks a file there, and names each one. It runs on a board-only change too.
 - Removing a tracked file there passes both. `.claude/swarm/` is another folder, and stays allowed.
-- For a board outside the repo with workflows already there, init prints no steps, so only the hook refuses them.
+- For a board outside the repo with workflows already there, init prints only the `Refuse files under .swarm/` step to add, and no gate step; it writes nothing to the workflows.
 
 To get these checks in a project that already has the hook and the workflow:
 - The hook: delete `.git/hooks/pre-commit` in the main checkout, then run `swarm.sh init` again. Linked worktrees share that hook, but each clone has its own.
