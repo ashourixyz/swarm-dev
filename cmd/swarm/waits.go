@@ -217,7 +217,7 @@ func (s *statusWire) waitsRows(agents string) []waitsRow {
 	case agents == "":
 		logins = []waitsRow{{Text: waitsNoList, Said: true}}
 	}
-	rows := slices.Concat(s.waitsQuestions(agents), b.items, logins, b.prs)
+	rows := slices.Concat(s.waitsQuestions(agents), b.items, logins, s.loginFileRows(), b.prs)
 	s.waitsAges(rows, b.holds)
 	s.w.flush()
 	return rows

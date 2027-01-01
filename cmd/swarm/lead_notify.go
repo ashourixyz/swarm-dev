@@ -109,9 +109,14 @@ func (w *leadWaitWire) notifyWire(ctx context.Context, bound time.Duration) (*st
 
 // notifyItems is everything that waits on the user, and the kinds whose every read worked.
 func (w *leadWaitWire) notifyItems(s *statusWire) (items []notify.Item, read []next.WaitKind) {
-	items, ok := w.notifyStops()
-	if ok {
-		read = []next.WaitKind{notify.Question, notify.Login}
+	items, stopsRead := w.notifyStops()
+	if stopsRead {
+		read = append(read, notify.Question)
+	}
+	kept, keptRead := w.notifyLogins()
+	items = append(items, kept...)
+	if stopsRead && keptRead { // one kind from two sources
+		read = append(read, notify.Login)
 	}
 	b := s.waitsBoard()
 	s.w.flush()
