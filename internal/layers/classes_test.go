@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/desktop"
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
@@ -37,10 +38,11 @@ const (
 // adapterOf maps each adapter package to the interface it implements, by the interface's name in
 // internal/iface. TestAdapterTableMatchesTree checks it against the real types.
 var adapterOf = map[string]string{
-	adapterDir + "/herdr": "AgentRunner",
-	adapterDir + "/gh":    "CodeHost",
-	adapterDir + "/git":   "Repo",
-	adapterDir + "/store": "Store",
+	adapterDir + "/herdr":   "AgentRunner",
+	adapterDir + "/gh":      "CodeHost",
+	adapterDir + "/git":     "Repo",
+	adapterDir + "/store":   "Store",
+	adapterDir + "/desktop": "Desktop",
 }
 
 // layer is the class of one package: its kind and, for an adapter, the interface it implements.
@@ -62,7 +64,7 @@ func under(rel, dir string) bool {
 }
 
 // classify gives the package at rel, a slash path relative to the module root ("" for the root
-// itself), its layer. A package under internal/adapter/ that is not under one of the four adapters
+// itself), its layer. A package under internal/adapter/ that is not under one of the five adapters
 // is an error, as is internal/adapter itself: each interface has one implementation. Every package
 // no other rule names is a rules package, so a new package is held to the rules until it is named.
 func classify(rel string) (layer, error) {
@@ -79,7 +81,7 @@ func classify(rel string) (layer, error) {
 				return layer{kind: kindAdapter, iface: name}, nil
 			}
 		}
-		return layer{}, fmt.Errorf("%s is under %s/ but under none of its four adapters: each interface has one implementation", rel, adapterDir)
+		return layer{}, fmt.Errorf("%s is under %s/ but under none of its five adapters: each interface has one implementation", rel, adapterDir)
 	}
 	return layer{kind: kindRules}, nil
 }
@@ -169,6 +171,8 @@ func TestClassify(t *testing.T) {
 		{"internal/adapter/git/x", "Repo's adapter"},
 		{"internal/adapter/store", "Store's adapter"},
 		{"internal/adapter/store/x", "Store's adapter"},
+		{"internal/adapter/desktop", "Desktop's adapter"},
+		{"internal/adapter/desktop/x", "Desktop's adapter"},
 		{"internal/clock", "clock"},
 		{"internal/board", "rules"},
 		{"internal/guard/x", "rules"},
@@ -195,7 +199,7 @@ func TestClassify(t *testing.T) {
 
 // TestAdapterTableMatchesTree checks adapterOf against the real packages by reflection, not by text:
 // each entry's interface is a type in internal/iface, its package holds a type that implements it,
-// and the table has no entry beyond the four.
+// and the table has no entry beyond the five.
 func TestAdapterTableMatchesTree(t *testing.T) {
 	_, module := moduleRoot(t)
 	adapters := []struct{ iface, impl reflect.Type }{
@@ -203,6 +207,7 @@ func TestAdapterTableMatchesTree(t *testing.T) {
 		{reflect.TypeFor[iface.CodeHost](), reflect.TypeFor[gh.Host]()},
 		{reflect.TypeFor[iface.Repo](), reflect.TypeFor[git.Repo]()},
 		{reflect.TypeFor[iface.Store](), reflect.TypeFor[store.Files]()},
+		{reflect.TypeFor[iface.Desktop](), reflect.TypeFor[desktop.Desktop]()},
 	}
 	seen := map[string]bool{}
 	for _, r := range adapters {
@@ -277,7 +282,8 @@ func TestRealTreeClasses(t *testing.T) {
 	}
 	for _, rel := range []string{
 		"cmd/swarm", "internal/iface", "internal/adapter/herdr", "internal/adapter/gh",
-		"internal/adapter/git", "internal/adapter/store", "internal/clock", "internal/layers",
+		"internal/adapter/git", "internal/adapter/store", "internal/adapter/desktop", "internal/clock",
+		"internal/layers",
 	} {
 		if !covered[rel] {
 			t.Errorf("the walk of %s found no package %s", root, rel)

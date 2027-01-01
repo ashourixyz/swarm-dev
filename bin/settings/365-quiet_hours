@@ -1,0 +1,3 @@
+default:
+check: code
+row: | `quiet_hours` | empty | `HH:MM-HH:MM`, 24 hour, this machine's local time, such as `22:00-07:00`, which may cross midnight: when no notification comes. The start is inside and the end is not. Empty is none. Nothing reads it until `swarm.sh notify-watch` lands (reference-models.md § Settings) |

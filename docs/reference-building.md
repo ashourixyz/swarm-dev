@@ -1498,12 +1498,9 @@ It reads no agent's pane and works out no next step, and it asks GitHub nothing 
 It writes nothing: no line in events.tsv and no file in the project.
 An argument it does not know exits 2 with the usage.
 
-**`swarm.sh waits --projects`**
-List what waits on the user in every project on this machine: each project's path, then what `swarm.sh waits` prints there.
-The projects are those `swarm.sh lead` has listed in `$HOME/.swarm/projects`, in that file's order ([`swarm.sh lead`](reference-lead.md#commands)).
-Run it from any project: the one you are in is there only if it is listed.
-The projects' runs go at the same time, each with its own settings, gh log and caches, and each is cut 15 seconds past the 30-second deadline.
-A project it cannot list has one line in place of its section: `gone: no such folder`, `no swarm config there` (no `.claude/swarm/config`), or `could not be read: <why>` for a run that failed or was cut.
-It exits 0 all the same, and removes no line from the list.
-With no project listed it says that `swarm.sh lead` adds each one, and with `SWARM_PROJECTS=` set empty it says the list is off.
-A list it cannot read, such as a symlink, exits 1 with why.
+**`swarm.sh waits --decisions`**
+List only what the user has to decide or answer, oldest first, with any of unknown age last.
+That is each ready story no agent builds, each later epic, each draft epic and draft HLD that is the user's, each HLD that cannot be planned, and each agent's question.
+Each row ends `holds up: <slugs>`, the open stories and epics that wait directly on it, or `holds up nothing on the board`.
+A question holds up the story its agent builds or reviews, or the epic it conducts, until that is done.
+It is for reading before the user leaves: the lead still asks one question at a time.

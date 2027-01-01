@@ -12,6 +12,7 @@ import (
 
 	"github.com/redscaresu/swarm-dev/bin/settings"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/quiethours"
 )
 
 // path is the config path every test parses under; each message names it.
@@ -35,6 +36,7 @@ var codeSample = map[string]string{
 	"usage_warn_percent":     "80",
 	"wake_action_floor":      "25",
 	"max_load":               "1.5",
+	"quiet_hours":            "22:00-07:00",
 	"bot_logins":             "qa-reviewer, ci[bot]",
 }
 
@@ -53,6 +55,7 @@ var codeRefused = map[string]string{
 	"usage_warn_percent":     "101",
 	"wake_action_floor":      "on",
 	"max_load":               "0.0",
+	"quiet_hours":            "25:00-07:00",
 	"bot_logins":             "qa reviewer!",
 }
 
@@ -278,6 +281,22 @@ func TestTidyMinutes(t *testing.T) {
 	cfg, _, err := Parse(path, []byte("tidy_minutes = 1\n"), "/home/u")
 	if got, _ := cfg.Get("tidy_minutes"); err != nil || got.Value != "1" || got.Source != path+":1" {
 		t.Errorf("1: got %+v, %v; want 1 from %s:1", got, err, path)
+	}
+}
+
+// If the quiet_hours arm is dropped from check, or Parse takes a form it should refuse, a bad value
+// loads and this goes red. Each refusal names the file, the line and the form wanted.
+func TestQuietHours(t *testing.T) {
+	for _, ok := range []string{"22:00-07:00", ""} {
+		if _, _, err := Parse(path, []byte("quiet_hours = "+ok+"\n"), "/home/u"); err != nil {
+			t.Errorf("%q: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"22:00", "25:00-07:00", "7:00-8:00", "07:00-07:00", "off"} {
+		want := path + ":2: quiet_hours must be " + quiethours.Form + ", not '" + bad + "'"
+		if _, _, err := Parse(path, []byte("# a comment\nquiet_hours = "+bad+"\n"), "/home/u"); err == nil || err.Error() != want {
+			t.Errorf("%q: got %v\nwant %s", bad, err, want)
+		}
 	}
 }
 
