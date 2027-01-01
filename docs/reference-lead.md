@@ -228,7 +228,9 @@ With no `HERDR_PANE_ID`, the seen file alone counts.
 A `wait --lead` counts as running when `.swarm/lead/pid` names a live process whose command holds `swarm.sh wait --lead`.
 There is no line with no seen file, since that lead never ran `wait --lead` and `/swarm-dev:swarm` starts it anyway.
 There is none either when `ps` or the events read fails; `next` then says why once on stderr.
-`swarm.sh _step` never prints it.
+`next` logs the line as a `lead-woken` event of kind `no-wait`, once for each time the watch stopped ([reference-logs.md](reference-logs.md#logs-and-outcomes)).
+That event does not count as one from the lead's pane, so the line prints again on the next tick.
+`swarm.sh _step` never prints or logs it.
 A lead turn of more than 15 minutes that logs no event still gets the line; its exit is what the next tick does anyway.
 On 2026-12-13 a restarted lead had no `wait --lead` running, and nothing said so.
 
