@@ -108,6 +108,9 @@ A list of 100 PRs or more may be cut, so the branch then counts as unread.
 When the limit refuses a read that has no other form left, reconcile stops and says when the limit resets, if GitHub gave a time. Run `swarm.sh reconcile` again after that.
 Reconciles in one project run one at a time (merges through a merge queue run side by side): one
 waits up to 300 seconds (`SWARM_RECONCILE_WAIT`) for `.swarm/reconcile.lock`, then stops naming it.
+A merge takes that lock only once its PR has merged, for the reconcile it then runs, and frees it as that reconcile ends.
+So a merge that waits on its PR, for a review or for CI, never keeps another reconcile out.
+Reconcile holds the lock while it tells the builders of stories stacked on a merged one, and each `claude agents --json` such a tell runs is stopped after 30 seconds.
 A reconcile lock left by a reconcile that died is removed and taken by the next one, as a board state lock is ([reference-building.md § Building](reference-building.md#building), **Board state.**).
 Direct merges (no merge queue) into one repo's base also run one at a time in a project, from the
 check that the base has not moved through `gh pr merge` and its read back, so two review agents
