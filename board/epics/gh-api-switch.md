@@ -20,11 +20,14 @@ GitHub gives a login 5,000 GraphQL points and 5,000 REST calls an hour, shared b
 **Done when:**
 
 1. A setting `gh_api` takes `auto` (the default), `graphql` or `rest`, for every GitHub read that has both forms.
+   Reads that are rare and would cost up to 100 REST calls each stay on GraphQL, and the docs name each with its reason.
 2. `auto` follows the rule in docs/reference-models.md § If the setting is kept: the bucket with more room, a 10-point margin so it does not flip each poll, and the 2% rule first.
 3. `graphql` and `rest` are preferences: when the chosen budget is spent, the read uses the other one and says so once, naming the reset time.
-4. With GraphQL spent (stubbed), `next`, `status`, `wait --lead`, `wait-pr`, a review agent and `merge` on a repo with no merge queue each finish by REST, and none reports that gh cannot read.
+4. With GraphQL spent (stubbed), `next`, `status`, `wait --lead` and `wait-pr` each finish by REST, and none reports that gh cannot read.
+   Merging and marking a PR ready are GraphQL calls inside gh, so `merge` and a review agent stop at once with the reset time, wait for it, and run the same command again with every check fresh.
 5. A read with no REST form (the merge queue, whether a review thread is resolved, `reviewDecision`) waits for the reset or prints that it was not checked, with the time. It never counts as passed, and it is not a review stop for the lead to handle.
 6. A test for each converted read gives the same answer from both forms, for an open, a merged, a closed and a fork's PR.
+   Looking up a PR by branch name stays on GraphQL unless the PR is open, since REST finds no fork's.
 7. The settings docs and § The swarm's GitHub reads say what is true after the change. The PR that finishes the epic says `Fixes #3319`.
 
 ## Non-goals
