@@ -81,7 +81,7 @@ The stall rule skips those lines, because none is a sign of life.
   So does the old form with no cause, `swarm.sh intervene <kind> "<one line>"`.
   `flow`'s `incidents` section sets the `user-caught` lines beside what the swarm noticed first ([who noticed first](#flow-and-features)).
 - `lead`: `swarm.sh lead` writes one line, target the session's id, each time the lead moves: outcome `took` when no session led, `took-over <old id>` when it took the lead from another session, and `rekeyed <old id>` when the lead's own process claimed under a new id.
-  A call that changes nothing (the lead already, a superseded session, an agent, no board, no session id or a lead file it cannot read) logs nothing.
+  A call that does not move the lead (the lead already, a superseded session, an agent, no board, no session id or a lead file it cannot read) logs nothing.
   Neither does the claim of a background session while another session leads.
   `swarm.sh lead --take-back` writes outcome `took-back <old id>` when it takes the lead back from another session, and `took` on an empty file.
 - `lead-stop`: The lead's Stop hook (`hooks/lead-stop.sh`) writes a `lead-stop` line for each verdict, target the step `next` named and outcome `blocked` or `allowed`, with `role=lead` and `version=`.
@@ -127,6 +127,9 @@ The stall rule skips those lines, because none is a sign of life.
   Every line adds `version=`, the plugin's version from its `.claude-plugin/plugin.json`.
   A field the guard cannot read is left out, and a failed read or write never changes its verdict.
   Neither hook (this one and `lead-stop`) writes to the checkout the tests run from (`SWARM_FORBID_PROJECT`), or to a worktree of it.
+- `outside-check`, target `-`: `_outside-check`, the check of one project that the job runs, writes one line when it showed the user a notification, with outcome `ok (<what> <how many>, ...)`, such as `ok (lead-quiet 1, waits 12)`.
+  `lead-gone` is a lead whose session has ended, `lead-quiet` a lead that does nothing, and `waits` the things that newly wait on the user.
+  A run that showed none writes no line ([the outside check's reads](reference-lead.md#the-lead)).
 - `outside-check`: `swarm.sh outside-check` writes one line for each run, target `--install` or `--remove`, outcome `ok` or why it stopped ([The outside check](running.md#the-outside-check)).
   The line of an `--install` that read the user's yes ends in `asked=<the user's words, query-escaped>`, whether or not the job then went in.
 - `pane-closed`: A `pane-closed` line records a pane `swarm.sh` closed.
@@ -267,25 +270,44 @@ never fails the command. Rows a log holds from before `dash` was deleted count n
 
 **The notified record.** `.swarm/notified.tsv` lists what the user was shown as a desktop notification, so each wait notifies once.
 `swarm.sh wait --lead` writes it ([running.md § Notifications](running.md#notifications)).
+So does `swarm.sh _outside-check` ([running.md § What the outside check sends](running.md#what-the-outside-check-sends)).
 `swarm.sh doctor` writes its `test` and `yes` rows ([running.md § doctor](running.md#doctor)).
 Each row is tab-separated: its name, then the time it was written (UTC).
 
 - `failed`: the last notification that could not be shown. None is tried for 5 minutes after it.
 - `group`: the last notification that held an item of the kinds that are grouped.
 - `held`: an item held back because its check says it does not wait on the user yet. It is asked about again after 5 minutes.
-- `lead-gone:<session>:<pid>`: the lead of this session was found gone, and when. The next check that still finds it gone notifies the user. One that finds it alive drops the row. `internal/outsidecheck` writes it, and no command calls that package yet.
+- `lead-gone:<session>:<pid>`: the lead of this session was found gone, and when. The next check that still finds it gone notifies the user. One that finds it alive drops the row. `swarm.sh _outside-check` writes it.
 - `sent`: an item that was in a notification.
 - `test`: the last test notification `swarm.sh doctor` sent.
 - `yes`: when the user said they saw the test. With it there, `swarm.sh doctor` sends no more.
 
-A `held` or `sent` row ends with what makes the item one wait: its kind, its slug, its link, and the PR's head or the time a question or the lead's stop began.
+A `held` or `sent` row ends with what makes the item one wait: its kind, its slug, its link, and the PR's head or the time a question, a login's refusal of a build or the lead's stop began.
 For the lead's stop, the slug is its session and the link its pid.
+For a login that stopped a build, the slug is the login and the link its exit.
 The link of a PR known only by its branch is that branch.
 It holds no other text of the item.
 An item that leaves the list loses its row, so one that comes back notifies again.
 Two senders take turns through `.swarm/notified.lock`.
 A sender killed between its notification and its record shows that notification once more.
 A handover leaves the file behind.
+
+**The last-run file.** `$HOME/.swarm/outside-check/ran` says how the last run of the scheduler's check went.
+`_outside-run`, the entry the scheduler's job runs every 5 minutes, writes it as each run ends.
+`swarm.sh outside-check --install` installs that job ([The outside check](running.md#the-outside-check)).
+Its first line holds two times (UTC), parted by a tab: when the last run began, and when the last whole run ended, or `none`.
+A whole run is one in which each listed project had its turn, whatever it gave.
+A run that was cut, or that found no installed version or could not read the list, keeps the time of the whole run before it.
+Each line after that is one thing the run could not check, and why:
+
+- `<project>: could not be read: <why>`: its check failed, or ran past 42 seconds.
+- `<project>: gone: no such folder` or `<project>: no swarm config there`: the list names a folder with no project in it.
+- `<project>: not done when the run was cut`: its check had not ended by then.
+- `no project is listed yet: ...` or `no list of projects: ...`: there was nothing to check.
+- `the installed version of <plugin> was not found: <why>`: no check was started.
+- `the list of projects could not be read: <why>`: no check was started.
+- `the run was cut after 45s`: something held it, such as a folder that does not answer.
+- `<binary> recorded no run`: the installed version's binary ended without writing the file.
 
 `swarm.sh outcomes [--since YYYY-MM-DD]` joins the logs per build. It prints one TSV row for each
 builder in `.swarm/agents.tsv` with the story's slug, kind and risk, the model and effort, the cost
@@ -517,6 +539,7 @@ A 304 names no next page, so a kept full page cannot show that a second page app
 A `-q` filter that reads the clock or the environment (jq's `now`, `env` or `$ENV`) is never conditional, since a kept output would hold an old value.
 About one write in 1000 (`SWARM_GH_TRIM_EVERY`) deletes the files there older than a day, so a marked list is tried again.
 A conditional read's reply also names GitHub's REST budget, and the shim writes it to `.swarm/gh-rate` as its first line, `<remaining> <limit> <reset epoch>`, through a temp file it renames; the poll loops read it before each pause ([§ The lead](reference-lead.md#the-lead)).
+So does the reply of a read the shim makes by REST under `gh_api` ([§ Flow and features](#flow-and-features)).
 The shim keeps the file's `graphql` line after it.
 That line is written by wait-pr's and watch's GraphQL polls and by merge's GraphQL read of its head.
 
@@ -648,11 +671,24 @@ and are not counted.
 The calls that fetch an installed copy's binary on its first run go to the real `gh`, past the shim, so they are not counted either.
 `bin/gh-shim/gh` runs the shim as the lean `ghshim` binary beside the `swarm` binary, which a git checkout builds and an installed copy fetches with it, so a gh call pays none of the swarm binary's start-up.
 Where no `ghshim` is beside it, as in an installed copy whose release held none or whose download of it failed a check, the swarm binary's `_gh-shim` entry runs the same shim, at a few milliseconds more a call.
-With no binary (an installed copy before its first fetch, or a git checkout before its first build), the shim runs the real `gh` alone: it logs no line and makes no read conditional, so `gh_calls` counts nothing until the binary is there.
+With no binary (an installed copy before its first fetch, or a git checkout before its first build), the shim runs the real `gh` alone: it logs no line, makes no read conditional and turns none into REST, so `gh_calls` counts nothing until the binary is there.
 A shim that finds itself as the next gh on PATH (a copy outside a `gh-shim` folder), or that runs 4 shims deep (`SWARM_GH_SHIM_DEPTH`), prints which gh it found and exits 1 at once, instead of starting itself over and over.
 The shim runs the real `gh` with `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT` and `AI_AGENT` unset, so a gh that prints hints for an agent session prints none for a swarm call.
 A conditional read (wait-pr's and watch's, below) differs: the shim adds `-i` and, once it holds an ETag, `If-None-Match`, and on a 304 prints the kept output and exits 0, so the caller sees what a plain call prints.
-The shim runs the real `gh` with the same arguments, stdin and exit code (an
+A read of one PR, a PR list or a repo that has a REST form differs too: a `pr view`, `pr list` or `repo view` with `--json` and only fields REST gives the same.
+The shim makes it by GraphQL, as gh does, or by one `gh api repos/...` call, as `gh_api` says ([§ Settings](reference-models.md#settings)), and prints the same bytes either way.
+swarm.sh hands the shim that setting in `SWARM_GH_API`. An agent keeps the value it started with, and with none the shim goes by `graphql`.
+When the REST call fails, the shim runs the read as it was written.
+When GitHub refuses the GraphQL one because that budget is spent, the shim writes `.swarm/gh-graphql-spent`, a time 5 minutes ahead, and makes the read by REST.
+Until that time every such read goes by REST first.
+GitHub's secondary limit spends no budget, so its error goes to the caller as it is.
+Each form runs once at most, and when both fail the caller gets the error and exit code of the read as it was written.
+A TERM, INT or HUP during either one ends the read.
+The shim prints only the run it answers with.
+A read that names no repo has a REST form only when every git remote of the folder names one github.com repo and `gh repo set-default` chose no other.
+Every other call, and every call with `SWARM_GH_LOG` unset, runs as it was written.
+Each gh run has its own line in the log below, so a read made by REST counts as `api repos/...` and `rest`, and one that fell back has two lines.
+Except for those two kinds of read, the shim runs the real `gh` with the same arguments, stdin and exit code (an
 INT ends it and exits 130, as an interrupted gh would), then appends a line to the project's
 `.swarm/gh-calls.tsv`: the UTC time; the agent (its name, or `-` outside any agent); the via
 (`swarm.sh <command>` when swarm.sh made the call, a builder's `swarm.sh wait-pr` among them, else

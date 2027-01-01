@@ -14,7 +14,8 @@
 // A row is only ever added, in one O_APPEND write through the store's AppendLine. Two sessions that
 // take over at once both land, and neither overwrites the other, so no superseded session is lost.
 // The state is the replay of every row in file order (Replay):
-//   - a claim by the lead, or by a session already superseded, changes nothing;
+//   - a row by the lead gives its process now, as after claude --resume, and changes nothing else;
+//   - a claim by a session already superseded changes nothing;
 //   - any other claim makes its session the lead, and marks the lead before it superseded at the
 //     row's time, by that session;
 //   - a take-back by any session but the lead does the same, and clears its own superseded mark.
@@ -234,21 +235,26 @@ type Superseding struct {
 type State struct {
 	// Lead is the session that leads, "" when no row made one.
 	Lead string
-	// LeadRow is the row that made Lead the lead, with its pid and start.
+	// LeadRow is the row that made Lead the lead, with the pid and start of Lead's last row that
+	// recorded both: a resumed lead has a new process.
 	LeadRow Row
-	// from is the row that had made the lead before Lead the lead, kept when LeadRow superseded it.
+	// from is the LeadRow of the lead before Lead, kept when Lead's row superseded it.
 	from *Row
 	// superseded maps each superseded session to when and by whom.
 	superseded map[string]Superseding
 }
 
-// Replay gives the state the rows make, applied in order: a claim by the lead or by a superseded
-// session changes nothing; any other claim, and a take-back by any session but the lead, makes its
+// Replay gives the state the rows make, applied in order: a row by the lead that recorded a pid and a
+// start gives LeadRow those two and changes nothing else; a claim by a superseded session changes
+// nothing; any other claim, and a take-back by any session but the lead, makes its
 // session the lead and supersedes the one before it, and a take-back clears its own mark.
 func Replay(rows []Row) State {
 	s := State{superseded: map[string]Superseding{}}
 	for _, row := range rows {
 		if row.Session == s.Lead {
+			if row.Pid > 0 && row.Start != NoStart {
+				s.LeadRow.Pid, s.LeadRow.Start = row.Pid, row.Start
+			}
 			continue
 		}
 		if _, gone := s.superseded[row.Session]; gone && row.Kind == KindClaim {
@@ -274,8 +280,8 @@ func (s State) Superseded(id string) (Superseding, bool) {
 	return sup, ok
 }
 
-// TookFrom gives, when id is the lead and became it by superseding another session, the row that had
-// made that session the lead (its id, pid and start), the time id took over, and true. It gives false
+// TookFrom gives, when id is the lead and became it by superseding another session, that session's
+// LeadRow (its id and its last recorded pid and start), the time id took over, and true. It gives false
 // for a session that is not the lead, and for a lead that took the lead from nobody. The id is matched
 // whole.
 func (s State) TookFrom(id string) (Row, time.Time, bool) {
@@ -296,7 +302,7 @@ const (
 	TookOver
 	// TookBack: a take-back supersedes the lead, and clears this session's own mark.
 	TookBack
-	// Already: this session leads already, so nothing changes.
+	// Already: this session leads already, so the lead does not move.
 	Already
 	// Refused: a claim by a session already superseded, so nothing changes.
 	Refused
@@ -305,11 +311,11 @@ const (
 // Outcome is what a Claim or a TakeBack gives.
 type Outcome struct {
 	Result Result
-	// From is, for TookOver and TookBack, the row that made the session it supersedes the lead.
+	// From is, for TookOver and TookBack, the LeadRow of the session it supersedes.
 	From Row
 	// At is, for Refused, when this session was superseded.
 	At time.Time
-	// Row is the row to append, nil for Already and Refused, which change nothing.
+	// Row is the row that moves the lead, to append; nil for Already and Refused, which do not move it.
 	Row *Row
 }
 

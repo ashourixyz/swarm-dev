@@ -1,7 +1,8 @@
 package main
 
-// status_waits.go is two kinds of row under Waiting on you (waits.go) that next does not have: an agent stopped
-// on an expired login (statusagents.Logins) and an open board or release PR (next.WaitBoardPRs). Only status
+// status_waits.go is three kinds of row under Waiting on you (waits.go) that next does not have: an agent stopped
+// on an expired login (statusagents.Logins), a login that stopped a build from starting (.swarm/logins) and an
+// open board or release PR (next.WaitBoardPRs). Only status
 // and swarm.sh waits list them, so next's gate and the lead queue go by WaitingOnUser as before. No row here asks gh: whether an HLD's
 // grants cover a PR is what swarm.sh grants and merge --release decide, each run over this clone.
 
@@ -10,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/url"
 	"os"
@@ -22,6 +24,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/hld"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/leadprompt"
+	"github.com/redscaresu/swarm-dev/internal/logins"
 	"github.com/redscaresu/swarm-dev/internal/next"
 	"github.com/redscaresu/swarm-dev/internal/release"
 	"github.com/redscaresu/swarm-dev/internal/statusagents"
@@ -48,18 +51,18 @@ func (s *statusWire) loginRows(in statusagents.Input, claudeErr error) []waitsRo
 	if claudeErr != nil {
 		return statusWaitsNotRead("claude agents failed: " + statusWaitsLine(claudeErr))
 	}
-	logins, err := statusagents.Logins(statusagents.Deps{Store: s.c.store, Runner: herdr.Runner{Ctx: s.c.ctx}, Now: clock.Real}, in)
+	stopped, err := statusagents.Logins(statusagents.Deps{Store: s.c.store, Runner: herdr.Runner{Ctx: s.c.ctx}, Now: clock.Real}, in)
 	if err != nil {
 		return statusWaitsNotRead(statusWaitsLine(err))
 	}
-	if len(logins) == 0 {
+	if len(stopped) == 0 {
 		return nil
 	}
 	token := promptLinesToken(os.Getenv)
 	x := newPromptLinesWire(s.c, promptLinesQuery{}, 0, nil) // for its exits alone, which read no name length and no list
 	defer x.flush()
 	var rows []waitsRow
-	for _, l := range logins {
+	for _, l := range stopped {
 		stop := leadprompt.LoginStop{Name: l.Agent, Pane: l.Pane, Token: token}
 		what := "its login expired"
 		if token != "" {
@@ -71,6 +74,30 @@ func (s *statusWire) loginRows(in statusagents.Input, claudeErr error) []waitsRo
 			Since: l.At, Link: "pane " + l.Pane})
 	}
 	return rows
+}
+
+// loginFileRows is a row for each login that stopped a build from starting, as the last start left them in
+// .swarm/logins. It checks no login: a start whose check passes takes the row's line out. A file that cannot be
+// read is one row that says so.
+func (s *statusWire) loginFileRows() []waitsRow {
+	kept, err := loginFileRead(s.c)
+	if err != nil {
+		return statusWaitsNotRead(statusWaitsLine(err) + ", exit: remove the file, and the next start writes it again")
+	}
+	var rows []waitsRow
+	for _, l := range kept {
+		rows = append(rows, waitsRow{Text: statusWaitsLogin + string(l.Login) + ", expired or missing, so no build starts, exit: " + l.Login.Exit(), Since: l.Since})
+	}
+	return rows
+}
+
+// loginFileRead is the rows of c's project's .swarm/logins, its error naming the file.
+func loginFileRead(c *call) ([]logins.Row, error) {
+	rows, err := logins.File{Store: c.store, Project: c.frame.project}.Rows()
+	if err != nil {
+		return nil, fmt.Errorf(".swarm/logins cannot be read: %w", err)
+	}
+	return rows, nil
 }
 
 // statusWaitsNotRead is the one row that says why the logins were not checked.

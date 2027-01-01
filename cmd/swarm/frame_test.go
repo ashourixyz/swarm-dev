@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/ghenv"
 )
 
 // recordingStore is the real store, with each path it is asked to write recorded.
@@ -116,7 +117,7 @@ func TestFixturePrintsTheFrame(t *testing.T) {
 // variables miss the built project, in the frame or for the run's children, this goes red.
 func TestFixtureBuildsTheFrame(t *testing.T) {
 	root := mainFixture(t)
-	for _, name := range []string{"PATH", "SWARM_GH_LOG", "SWARM_GH_VIA", mainWorkflowCacheVar} {
+	for _, name := range []string{"PATH", "SWARM_GH_LOG", "SWARM_GH_VIA", ghenv.API, mainWorkflowCacheVar} {
 		t.Setenv(name, os.Getenv(name)) // mainGhEnv sets them in this process: the test's end puts them back
 	}
 	t.Setenv("SWARM_SLEEP_SCALE", "")
@@ -136,9 +137,10 @@ func TestFixtureBuildsTheFrame(t *testing.T) {
 		t.Errorf("the built frame keeps a parent's value: backlog name set %v, zz_new_key %q, merge %q",
 			f.backlogSet, f.setting("zz_new_key"), f.setting("merge"))
 	}
-	const ghLog = "SWARM_GH_LOG"
-	if want := root + "/repo/.swarm/gh-calls.tsv"; f.env[ghLog] != want || os.Getenv(ghLog) != want {
-		t.Errorf("%s is %q in the frame and %q for the run's children; want %q", ghLog, f.env[ghLog], os.Getenv(ghLog), want)
+	for name, want := range map[string]string{"SWARM_GH_LOG": root + "/repo/.swarm/gh-calls.tsv", "SWARM_GH_API": "rest"} {
+		if f.env[name] != want || os.Getenv(name) != want {
+			t.Errorf("%s is %q in the frame and %q for the run's children; want %q", name, f.env[name], os.Getenv(name), want)
+		}
 	}
 }
 

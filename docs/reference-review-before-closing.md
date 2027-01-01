@@ -288,6 +288,7 @@ How each kind of stop reaches an owner:
 - A fix-main story. It has no epic, but an epic's conductor builds it. The review agent's stop note
   goes to the conductor that started its build (the pane on its `story` line in events.tsv, named in
   a tab record as a conductor), as a merge note does, not to the backlog's.
+- A merge that Claude Code denied. The agent runs nothing in its place, and its stop note gets a second line, `needs-user: merge refused by Claude Code: <the reason it gave>`, which puts the PR on the user's list ([a merge Claude Code refused](reference-merging.md#merging)).
 - No conductor. When the note's tell reached no conductor that still runs (no pane, its report
   written, or started again since), `wait --lead` prints `stopped: <slug> (<the note>), exit: ...`
   until a review agent starts on the story again, the story is no longer `ready` or in `review`, or it

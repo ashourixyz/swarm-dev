@@ -279,7 +279,7 @@ func TestChecksNotification(t *testing.T) {
 		f := checksReady()
 		f.Notification = c.n
 		results := Checks(f)
-		if got := results[len(results)-3].Line(); got != c.want || Exit(results) != 0 {
+		if got := results[len(results)-1].Line(); got != c.want || Exit(results) != 0 {
 			t.Errorf("%+v: exit %d and %q; want exit 0 and %q", c.n, Exit(results), got, c.want)
 		}
 	}

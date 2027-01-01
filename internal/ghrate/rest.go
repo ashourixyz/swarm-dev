@@ -1,7 +1,7 @@
 package ghrate
 
-// The file's REST line, as the gh shim writes it from a conditional read's
-// reply headers, and the bash shim's keep_rate (v0.48.11's bin/gh-shim/gh) did before it.
+// The file's REST line, as the gh shim writes it from the reply headers of a conditional read or of a
+// read's REST form (cmd/ghshim/shim), and the bash shim's keep_rate (v0.48.11's bin/gh-shim/gh) did before it.
 
 import "strings"
 
