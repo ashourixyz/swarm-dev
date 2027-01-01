@@ -1,6 +1,6 @@
 package main
 
-// swarm.sh waits (waits.go) over status_test.go's fixture, its board in git, so each row
+// swarm.sh waits (waits.go, waits_decisions.go) over status_test.go's fixture, its board in git, so each row
 // has a time to give.
 
 import (
@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -136,6 +137,35 @@ func TestWaitsDoneIsGone(t *testing.T) {
 	}
 }
 
+// --decisions is the decisions and questions, oldest first, with what each holds up. If a PR or a login were
+// among them, they came in the board's order, or one that holds up nothing did not say so, this goes red.
+func TestWaitsDecisions(t *testing.T) {
+	fx := waitsTestFx(t)
+	nextArmsWrite(t, fx.proj+"/docs/hld/h.md", "---\nstatus: draft\n---\n\n# h\n") // not committed, so of no known age
+	want := "Waiting on your decision\n" +
+		"  lead: l, waiting 2 d, docs/stories/l.md, holds up: b1, b2\n" +
+		"  draft epic: dr, run /epic dr, waiting 5 h, docs/epics/dr.md, holds up nothing on the board\n" +
+		waitsTestQuestion + ", holds up: s1\n" +
+		"  draft hld: h, run /hld h, age not known, docs/hld/h.md, holds up nothing on the board\n"
+	if got := waitsTestRun(t, fx, waitsDecisionsFlag); got != want {
+		t.Errorf("waits --decisions printed\n%s\nwant\n%s", got, want)
+	}
+}
+
+// The item a stopped agent holds up. If a review agent's or a conductor's name were read as no item's, the slug
+// of an old story, review-r, came before r's review agent, or a done item were named, this goes red.
+func TestWaitsDecisionsAgent(t *testing.T) {
+	fx := waitsTestFx(t)
+	nextArmsWrite(t, fx.proj+"/docs/stories/review-r.md", "---\nstatus: done\n---\n\n# review-r\n")
+	nextArmsWrite(t, fx.proj+"/docs/stories/review-x.md", "---\nstatus: building\n---\n\n# review-x\n")
+	nextArmsWrite(t, fx.proj+"/docs/stories/d.md", "---\nstatus: done\n---\n\n# d\n")
+	for agent, want := range map[string][]string{"s1": {"s1"}, "review-r": {"r"}, "review-x": {"review-x"}, "conduct-dr": {"dr"}, "d": nil, "review-d": nil, "a1": nil} {
+		if got := waitsDecisionsAgent(fx.call(t, nil, nil), agent); !slices.Equal(got, want) {
+			t.Errorf("agent %s holds up %q; want %q", agent, got, want)
+		}
+	}
+}
+
 // What herdr could not say is never "nothing". If outside herdr, or with no agent list, the run said nothing
 // waits, or did not inside herdr with nothing waiting, this goes red.
 func TestWaitsNothing(t *testing.T) {
@@ -155,6 +185,9 @@ func TestWaitsNothing(t *testing.T) {
 			}
 			if got := waitsTestRun(t, fx); got != "Waiting on you\n"+c.want+"\n" {
 				t.Errorf("waits printed\n%s\nwant\n%s", got, c.want)
+			}
+			if got := waitsTestRun(t, fx, waitsDecisionsFlag); got != "Waiting on your decision\n"+c.want+"\n" {
+				t.Errorf("waits --decisions printed\n%s\nwant\n%s", got, c.want)
 			}
 		})
 	}
@@ -210,7 +243,7 @@ func TestWaitsCutBoardPRs(t *testing.T) {
 // plain list: if it did, this goes red.
 func TestWaitsUsage(t *testing.T) {
 	fx := statusTestSetup(t, true, "120")
-	for _, args := range [][]string{{"--all"}, {"x"}, {"", "x"}} {
+	for _, args := range [][]string{{"--all"}, {"x"}, {"", "x"}, {waitsDecisionsFlag, "x"}} {
 		var out, errs bytes.Buffer
 		c := fx.call(t, &out, &errs)
 		c.args = args
