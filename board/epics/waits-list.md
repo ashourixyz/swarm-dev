@@ -14,7 +14,9 @@ One goal of `nothing-waits-unnoticed`, whose Problem section gives the evidence.
    The login row is for an agent that has already stopped on an expired login, which `internal/statusagents` detects today.
 2. The list is worked out from the board and GitHub on each run, as it is today, so an item leaves it once GitHub or the board shows it done.
 3. A PR is on the list as ready to merge only when the check behind `swarm.sh ready` says so. Otherwise the list gives that check's reasons.
+   `swarm.sh waits` runs that check. `swarm.sh status` prints the same rows with `ready: not checked` and names that command, since it runs up to 45 times an hour and would spend the reads.
 4. The epic states how many GitHub reads an hour the list costs with 10 PRs in review, and a test holds that number.
+   Counted from the code: 360 GraphQL calls an hour, for 10 PRs at 3 calls each and a run every 5 minutes. `waits-ready` measures it on a real PR and states the REST reads beside it.
 5. The same command lists every project on this machine.
    It knows them from one file in the user's config folder, which `swarm.sh lead` adds a project to, and it names a project whose folder has gone.
 6. Before leaving, the user can print every open decision in one go, each with what it holds up.
