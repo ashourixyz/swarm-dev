@@ -210,3 +210,36 @@ func TestConfirmedRaw(t *testing.T) {
 		})
 	}
 }
+
+// If Files dropped the licences line, a release with no licences file, or one still uploading, would count
+// as done, and merge --release would update the plugin onto it: this goes red.
+func TestConfirmedLicences(t *testing.T) {
+	const m = "1a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d"
+	tag := `{"object": {"sha": "` + m + `"}}`
+	for _, tc := range []struct {
+		name, asset string // asset is the licences file's in the release, after the two others
+		ok          bool
+	}{
+		{"uploaded", `, {"name": "LICENCES", "state": "uploaded"}`, true},
+		{"missing", "", false},
+		{"not uploaded", `, {"name": "LICENCES", "state": "starter"}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			run := &confirmRun{now: confirmStart, asked: map[string]int{}, gh: map[string][]confirmGh{
+				"repos/o/r/git/ref/tags/v1.0.0": {{Stdout: tag}},
+				"repos/o/r/releases/tags/v1.0.0": {{Stdout: `{"draft": false, "assets": [{"name": "swarm-x", "state": "uploaded"},
+					{"name": "SUMS", "state": "uploaded"}` + tc.asset + `]}`}},
+				"repos/o/r/git/ref/heads/prerelease": {{Stdout: tag}},
+			}}
+			c := confirmCase{Repo: "o/r", Merge: m, Version: "1.0.0", Base: "main", Wait: "0", Poll: "5",
+				Build: &confirmGh{Stdout: "asset\tx/y\tswarm-x\nchecksums\tSUMS\tsha256\nlicences\tLICENCES\nsigner\tx.yml\n"}}
+			unmet, ok, err := confirmDeps(run).Confirmed(confirmIn(t, c, t.TempDir(), run))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ok != tc.ok || !ok && unmet.String() != "files LICENCES" {
+				t.Errorf("got ok %v, unmet %q; want ok %v, and the licences file unmet when not ok", ok, unmet, tc.ok)
+			}
+		})
+	}
+}

@@ -4,6 +4,7 @@
 package sqlite
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -15,7 +16,8 @@ import (
 	"strconv"
 	"time"
 
-	_ "modernc.org/sqlite" // registers driverName
+	"modernc.org/sqlite" // registers driverName
+	sqlite3 "modernc.org/sqlite/lib"
 
 	"github.com/redscaresu/swarm-dev/internal/iface"
 )
@@ -29,12 +31,16 @@ const driverName = "sqlite"
 // lockWait is how long a connection waits for a lock that another holds.
 const lockWait = 5 * time.Second
 
+// primaryCode masks the primary code out of one of SQLite's extended error codes.
+const primaryCode = 0xff
+
 // Record is the store of one project. A Record holds no connection: each call opens its own and closes it.
 type Record struct {
 	Project string        // the project's root, an absolute path
 	Files   iface.Store   // reads files, such as whether the store is there
 	Wait    time.Duration // how long a connection waits for a lock; 0 is lockWait
 	Notices io.Writer     // gets a line for the user when a call changes more than it was asked to
+	steps   fs.FS         // holds stepsDir; nil is stepsBuiltIn, and a test gives its own
 }
 
 var _ iface.Record = Record{}
@@ -79,19 +85,51 @@ func (r Record) read(do func(*sql.Conn) error) (there bool, err error) {
 }
 
 // write runs do in one transaction on a connection to the store, which SQLite makes when it is missing.
+// The transaction first brings the store's tables up to this binary's steps, so the tables and do's rows
+// land together or not at all, and a store it moved on from an older number gets a line in Notices.
 // An error from do stores nothing, and is returned as it is: SQLite rolls back a transaction that is
-// still open when its connection closes.
+// still open when its connection closes. A lock that is not free in time gives iface.ErrRecordBusy.
 func (r Record) write(do func(*sql.Conn) error) error {
+	files := r.steps
+	if files == nil {
+		files = stepsBuiltIn
+	}
+	steps, err := stepsRead(files)
+	if err != nil {
+		return err
+	}
 	return r.connect(func(conn *sql.Conn) error {
-		if _, err := conn.ExecContext(context.Background(), "BEGIN"); err != nil {
+		// IMMEDIATE takes the write lock before the number is read, so no other write can run the same steps.
+		if err := r.writeLocked(conn, "BEGIN IMMEDIATE"); err != nil {
+			return err
+		}
+		from, err := stepsRun(conn, steps)
+		if err != nil {
 			return err
 		}
 		if err := do(conn); err != nil {
 			return err
 		}
-		_, err := conn.ExecContext(context.Background(), "COMMIT")
-		return err
+		if err := r.writeLocked(conn, "COMMIT"); err != nil {
+			return err
+		}
+		if from > 0 && from < len(steps) && r.Notices != nil {
+			// The rows are stored by now, so a line that cannot be written is no failure of the write.
+			_, _ = fmt.Fprintf(r.Notices, "store: updated the tables of %s from %d to %d\n", File, from, len(steps))
+		}
+		return nil
 	})
+}
+
+// writeLocked runs statement, which waits for a lock: BEGIN IMMEDIATE for another write to end, and COMMIT
+// for each read under way.
+func (r Record) writeLocked(conn *sql.Conn, statement string) error {
+	_, err := conn.ExecContext(context.Background(), statement)
+	var failed *sqlite.Error
+	if errors.As(err, &failed) && failed.Code()&primaryCode == sqlite3.SQLITE_BUSY {
+		return fmt.Errorf("%w: waited %s for the lock", iface.ErrRecordBusy, cmp.Or(r.Wait, lockWait))
+	}
+	return err
 }
 
 // connect runs do on one connection to the store, then closes it.

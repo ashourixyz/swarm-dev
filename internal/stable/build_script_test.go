@@ -18,8 +18,18 @@ import (
 // go.yml's build contract step builds the real binaries.
 
 // buildScriptGo is the stub go. It logs each call to GO_LOG, fails on the platform GO_FAIL names or the
-// package GO_FAIL_PKG names, and otherwise writes a file at its -o path that differs for each binary.
+// package GO_FAIL_PKG names, and otherwise writes a file at its -o path that differs for each binary. Its
+// go list prints GO_MODULES/<program>-<os>-<arch>, or nothing where there is no such file, and fails on the
+// one GO_FAIL_LIST names.
 const buildScriptGo = `#!/bin/sh
+if [ "$1" = list ]; then
+  for pkg; do :; done
+  echo "GOOS=$GOOS GOARCH=$GOARCH CGO_ENABLED=$CGO_ENABLED list $2 $pkg" >> "$GO_LOG"
+  links="${pkg#./cmd/}-$GOOS-$GOARCH"
+  [ ! -f "$GO_MODULES/$links" ] || cat "$GO_MODULES/$links"
+  [ "$links" != "$GO_FAIL_LIST" ]
+  exit
+fi
 echo "GOOS=$GOOS GOARCH=$GOARCH CGO_ENABLED=$CGO_ENABLED $*" >> "$GO_LOG"
 out=
 while [ $# -gt 1 ]; do [ "$1" != -o ] || out=$2; shift; done
@@ -31,7 +41,11 @@ echo "binary of $1 for $GOOS/$GOARCH" > "$out"
 // might pick for a temporary file.
 var buildScriptOthers = []string{"SHA256SUMS.tmp", "sentinel"}
 
-// buildScriptStub puts the stub go first on PATH, and gives the path of its log.
+// buildScriptLicences is the file of the linked modules' licences.
+const buildScriptLicences = "THIRD-PARTY-LICENSES"
+
+// buildScriptStub puts the stub go first on PATH, and gives the path of its log. swarm links one module,
+// example.com/a v1.2.3, which has one licence file, on every platform, and ghshim links none.
 func buildScriptStub(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -47,7 +61,35 @@ func buildScriptStub(t *testing.T) string {
 	t.Setenv("GO_LOG", log)
 	t.Setenv("GO_FAIL", "")
 	t.Setenv("GO_FAIL_PKG", "")
+	t.Setenv("GO_FAIL_LIST", "")
+	t.Setenv("GO_MODULES", t.TempDir())
+	a := buildScriptModule(t, "example.com/a", "v1.2.3", map[string]string{"LICENSE": "a's licence\n"})
+	for _, asset := range buildScriptAssets(t) {
+		if strings.HasPrefix(asset.Name, "swarm-") {
+			buildScriptLinks(t, asset.Name, a)
+		}
+	}
 	return log
+}
+
+// buildScriptModule writes a module's files, each by its slash path, into a new folder, and gives the
+// line build.sh has go list print for a package of it.
+func buildScriptModule(t *testing.T, path, version string, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for name, text := range files {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		buildScriptWrite(t, dir, name, text)
+	}
+	return path + "\t" + version + "\t" + dir + "\n"
+}
+
+// buildScriptLinks has the stub's go list print lines for binary, a <program>-<os>-<arch>.
+func buildScriptLinks(t *testing.T, binary string, lines ...string) {
+	t.Helper()
+	buildScriptWrite(t, os.Getenv("GO_MODULES"), binary, strings.Join(lines, ""))
 }
 
 // buildScriptRun runs scripts/build.sh with args in dir, and gives its stdout, stderr and exit code.
@@ -131,17 +173,18 @@ func TestBuildScriptListNoGo(t *testing.T) {
 	}
 }
 
-// If a build lost -trimpath or CGO_ENABLED=0, skipped a binary, wrote a wrong sum, or touched a file in
+// If a build lost -trimpath or CGO_ENABLED=0, listed modules with cgo or without -deps, skipped a binary, wrote a wrong sum, or touched a file in
 // --out that is not its own, this goes red. The first build makes --out, the second finds it there.
 func TestBuildScriptBuild(t *testing.T) {
 	log := buildScriptStub(t)
 	out := filepath.Join(t.TempDir(), "out")
-	var calls strings.Builder
-	files := append([]string{"SHA256SUMS"}, buildScriptOthers...)
+	var lists, builds strings.Builder
+	files := append([]string{"SHA256SUMS", buildScriptLicences}, buildScriptOthers...)
 	for _, a := range buildScriptAssets(t) {
 		goos, goarch, _ := strings.Cut(a.Platform, "/")
 		program, _, _ := strings.Cut(a.Name, "-")
-		fmt.Fprintf(&calls, "GOOS=%s GOARCH=%s CGO_ENABLED=0 build -trimpath -o %s ./cmd/%s\n",
+		fmt.Fprintf(&lists, "GOOS=%s GOARCH=%s CGO_ENABLED=0 list -deps ./cmd/%s\n", goos, goarch, program)
+		fmt.Fprintf(&builds, "GOOS=%s GOARCH=%s CGO_ENABLED=0 build -trimpath -o %s ./cmd/%s\n",
 			goos, goarch, filepath.Join(out, a.Name), program)
 		files = append(files, a.Name)
 	}
@@ -155,8 +198,8 @@ func TestBuildScriptBuild(t *testing.T) {
 	if _, stderr, code := buildScriptRun(t, "", "--out", out); code != 0 {
 		t.Fatalf("a build into an --out that is there exited %d\n%s", code, stderr)
 	}
-	if got, err := os.ReadFile(log); err != nil || string(got) != calls.String() {
-		t.Errorf("go's calls (%v):\n%swant\n%s", err, got, calls.String())
+	if got, err := os.ReadFile(log); err != nil || string(got) != lists.String()+builds.String() {
+		t.Errorf("go's calls (%v):\n%swant\n%s%s", err, got, lists.String(), builds.String())
 	}
 	buildScriptWantOthers(t, out)
 	entries, err := os.ReadDir(out)
@@ -190,16 +233,83 @@ func buildScriptWantSums(t *testing.T, dir string) {
 	}
 }
 
+// If the licences file lost a module that one program links on one platform alone, a licence file by its
+// name's case, its folder or the rest of its name, any of a file's text, or its module's name and version,
+// or took a file from testdata/ or a .go file, this goes red.
+func TestBuildScriptLicences(t *testing.T) {
+	buildScriptStub(t)
+	a := buildScriptModule(t, "example.com/a", "v1.2.3", map[string]string{
+		"LICENSE":                    "a's licence,\n\nwith no newline at its end",
+		"LICENSE-3RD-PARTY.md":       "# The third parties\n",
+		"PATENTS":                    "a's patents\n",
+		"SQLITE-LICENSE":             "the blessing\n",
+		"sub folder/deep/Licence":    "a licence two folders down\n",
+		"sub folder/deep/a.go":       "package deep\n",
+		"README.md":                  "not a licence\n",
+		"license.go":                 "package a\n",
+		"testdata/LICENSE":           "a test's file\n",
+		"sub folder/testdata/NOTICE": "a test's file\n",
+	})
+	b := buildScriptModule(t, "example.com/b", "v0.0.0-20230129092748-24d4a6f8daec", map[string]string{
+		"copying.txt": "b's copying\n", "COPYRIGHT": "b's copyright\n", "Notice": "b's notice\n",
+	})
+	for _, asset := range buildScriptAssets(t) {
+		if strings.HasPrefix(asset.Name, "swarm-") {
+			buildScriptLinks(t, asset.Name, a, a)
+		}
+	}
+	buildScriptLinks(t, "ghshim-linux-amd64", b)
+	out := t.TempDir()
+	if _, stderr, code := buildScriptRun(t, "", "--out", out); code != 0 {
+		t.Fatalf("the build exited %d\n%s", code, stderr)
+	}
+	const (
+		headA = "===== example.com/a v1.2.3 "
+		headB = "===== example.com/b v0.0.0-20230129092748-24d4a6f8daec "
+		want  = headA + "LICENSE =====\n\na's licence,\n\nwith no newline at its end\n\n" +
+			headA + "LICENSE-3RD-PARTY.md =====\n\n# The third parties\n\n\n" +
+			headA + "PATENTS =====\n\na's patents\n\n\n" +
+			headA + "SQLITE-LICENSE =====\n\nthe blessing\n\n\n" +
+			headA + "sub folder/deep/Licence =====\n\na licence two folders down\n\n\n" +
+			headB + "COPYRIGHT =====\n\nb's copyright\n\n\n" +
+			headB + "Notice =====\n\nb's notice\n\n\n" +
+			headB + "copying.txt =====\n\nb's copying\n\n\n"
+	)
+	if got, err := os.ReadFile(filepath.Join(out, buildScriptLicences)); err != nil || string(got) != want {
+		t.Errorf("%s (%v) holds\n%s\nwant\n%s", buildScriptLicences, err, got, want)
+	}
+}
+
 // If a failed build left a SHA256SUMS, its own or an older one, a release could ship with sums that do not
-// cover it. The ghshim build fails after every swarm binary built.
+// cover it, or without a licence it must carry. The ghshim build fails after every swarm binary built.
 func TestBuildScriptFailedBuild(t *testing.T) {
-	for _, tc := range []struct{ fail, value, says string }{
-		{"GO_FAIL", "linux/arm64", "build: swarm linux/arm64 failed; no SHA256SUMS written\n"},
-		{"GO_FAIL_PKG", "./cmd/ghshim", "build: ghshim darwin/arm64 failed; no SHA256SUMS written\n"},
+	const noSums = "build: no SHA256SUMS written\n"
+	env := func(name, value string) func(*testing.T) { return func(t *testing.T) { t.Setenv(name, value) } }
+	links := func(binary, line string) func(*testing.T) {
+		return func(t *testing.T) { buildScriptLinks(t, binary, line) }
+	}
+	for _, tc := range []struct {
+		name  string
+		fault func(*testing.T)
+		says  string
+	}{
+		{"a swarm build", env("GO_FAIL", "linux/arm64"), "build: swarm linux/arm64 failed; no SHA256SUMS written\n"},
+		{"a ghshim build", env("GO_FAIL_PKG", "./cmd/ghshim"), "build: ghshim darwin/arm64 failed; no SHA256SUMS written\n"},
+		{"swarm's go list", env("GO_FAIL_LIST", "swarm-linux-arm64"), "build: licences failed: go list for swarm linux/arm64\n" + noSums},
+		{"ghshim's go list", env("GO_FAIL_LIST", "ghshim-linux-amd64"), "build: licences failed: go list for ghshim linux/amd64\n" + noSums},
+		{"swarm links no module", links("swarm-linux-amd64", ""), "build: licences failed: swarm linux/amd64 links no module\n" + noSums},
+		{"a module with no folder", links("swarm-linux-amd64", "example.com/b\tv1.0.0\t\n"),
+			"build: licences failed: go list gives no folder for example.com/b v1.0.0\n" + noSums},
+		{"a module whose folder is gone", links("swarm-linux-amd64", "example.com/b\tv1.0.0\t/no/such/folder\n"),
+			"build: licences failed: cannot list the files of example.com/b v1.0.0\n" + noSums},
+		{"a module with no licence file", func(t *testing.T) {
+			buildScriptLinks(t, "ghshim-darwin-amd64", buildScriptModule(t, "example.com/b", "v1.0.0",
+				map[string]string{"license.go": "package b\n", "testdata/LICENSE": "a test's file\n"}))
+		}, "build: licences failed: example.com/b v1.0.0 has no licence file\n" + noSums},
 	} {
-		t.Run(tc.value, func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			buildScriptStub(t)
-			t.Setenv(tc.fail, tc.value)
+			tc.fault(t)
 			out := t.TempDir()
 			for _, name := range append([]string{"SHA256SUMS"}, buildScriptOthers...) {
 				buildScriptWrite(t, out, name, name)
