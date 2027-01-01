@@ -41,10 +41,17 @@ type Session struct {
 //   - in no project: Project as given, else the nearest folder at or above Dir (resolved as cd and
 //     pwd -P resolve it) with .claude/swarm/config, must hold that file.
 func Project(repo iface.Repo, store iface.Store, s Session) (string, bool) {
+	project, _ := leadsessionProject(repo, store, s)
+	return project, project != ""
+}
+
+// leadsessionProject is Project's answer, "" for none, and whether the session was refused (an agent's,
+// or in a linked worktree) rather than in no project.
+func leadsessionProject(repo iface.Repo, store iface.Store, s Session) (project string, refused bool) {
 	if s.Agent != "" || s.GhCaller != "" || leadsessionWorktree(repo, s.Dir) {
-		return "", false
+		return "", true
 	}
-	project := s.Project
+	project = s.Project
 	if project == "" {
 		dir, err := store.RealPath(s.Dir)
 		if err != nil {
@@ -55,7 +62,7 @@ func Project(repo iface.Repo, store iface.Store, s Session) (string, bool) {
 	if !store.IsFile(project + leadsessionConfig) {
 		return "", false
 	}
-	return project, true
+	return project, false
 }
 
 // leadsessionWorktree reports whether dir is in a linked worktree, or git did not answer in time. It
