@@ -152,14 +152,23 @@ func TestWaitsProjectsNamed(t *testing.T) {
 func TestWaitsProjectsOwnCaches(t *testing.T) {
 	home, _ := waitsProjectsTestHome(t)
 	root := waitsProjectsTestList(t, "one")
-	t.Setenv("SWARM_GH_LOG", "/p/.swarm/gh-calls.tsv")
-	t.Setenv("SWARM_GH_VIA", "swarm.sh waits")
-	for cache, want := range map[string]string{"/p/.swarm/workflow-cache": "unset", "/mine": "/mine"} {
-		t.Setenv(mainWorkflowCacheVar, cache)
+	for _, name := range []string{"PATH", "SWARM_GH_LOG", "SWARM_GH_VIA"} {
+		t.Setenv(name, os.Getenv(name)) // mainGhEnv sets them in this process: the test's end puts them back
+	}
+	for cache, want := range map[string]string{"": "unset", "/mine": "/mine"} {
+		t.Setenv(waitsProjectsCacheEnv, cache)
+		if cache == "" {
+			tellMust(t, os.Unsetenv(waitsProjectsCacheEnv))
+		}
 		c, out, _ := waitsProjectsTestCall(home)
+		c.frame.env = map[string]string{}
+		mainGhEnv([]string{waitsEntry}, c.frame)
+		if os.Getenv("SWARM_GH_LOG") == "" || os.Getenv(waitsProjectsCacheEnv) == "" {
+			t.Fatal("mainGhEnv set no gh log or no cache")
+		}
 		code := waitsCmd(c)
 		if row := root + "/one\nWaiting on you\n  one log=unset cache=" + want + " via=swarm.sh waits\n"; code != 0 || out.String() != row {
-			t.Errorf("with the cache at %s waits --projects exited %d and printed\n%s\nwant\n%s", cache, code, out, row)
+			t.Errorf("with the user's cache %q waits --projects exited %d and printed\n%s\nwant\n%s", cache, code, out, row)
 		}
 	}
 }

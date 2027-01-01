@@ -132,4 +132,4 @@ SWARM_WAIT_PR_POLL_MAX	seam	internal/waitpr/args.go
 SWARM_WAIT_PR_RETRY	seam	internal/waitpr/args.go
 SWARM_WAIT_STARTED	seam	cmd/swarm/wait_env.go
 SWARM_WHERE_HERDR_WAIT	seam	cmd/swarm/where.go
-SWARM_WORKFLOW_CACHE	setting	internal/ghenv/ghenv.go internal/merge/wfcache.go
+SWARM_WORKFLOW_CACHE	setting	cmd/swarm/waits_projects.go internal/ghenv/ghenv.go internal/merge/wfcache.go

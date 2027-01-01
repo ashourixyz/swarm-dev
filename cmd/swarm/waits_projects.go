@@ -18,7 +18,6 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/agentenv"
-	"github.com/redscaresu/swarm-dev/internal/ghenv"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/projects"
 	"github.com/redscaresu/swarm-dev/internal/reportwindow"
@@ -27,6 +26,8 @@ import (
 const (
 	waitsProjectsFlag = "--projects"
 	waitsProjectsEnv  = "SWARM_PROJECTS" // unset is $HOME/.swarm/projects; "" is off
+	// waitsProjectsCacheEnv names the workflow-file cache's folder (internal/ghenv).
+	waitsProjectsCacheEnv = "SWARM_WORKFLOW_CACHE"
 	// waitsProjectsConfig is a project's config file, under its folder.
 	waitsProjectsConfig = "/.claude/swarm/config"
 	// waitsProjectsGrace is how long a project's run may take past its own deadline: a read that started in
@@ -170,15 +171,12 @@ func waitsProjectsSection(ctx context.Context, c *call, project string, bound ti
 }
 
 // waitsProjectsUnset is the variables mainGhEnv set for c's own project, which another project's run must not
-// take: that run sets its own gh log and workflow-file cache. One the user set to something else stays. So
-// does SwarmGhVia, which names no project and tells the run that another swarm.sh started it.
+// take: that run sets its own gh log and workflow-file cache. A cache folder the user chose, or turned off,
+// stays. So does SwarmGhVia, which names no project and tells the run that another swarm.sh started it.
 func waitsProjectsUnset(c *call) []string {
-	var unset []string
-	none := func(string) (string, bool) { return "", false }
-	for name, value := range ghenv.Vars(c.frame.home, c.frame.project, waitsEntry, none) {
-		if name != agentenv.SwarmGhVia && os.Getenv(name) == value {
-			unset = append(unset, name)
-		}
+	unset := []string{agentenv.SwarmGhLog}
+	if os.Getenv(waitsProjectsCacheEnv) == c.frame.project+"/.swarm/workflow-cache" {
+		unset = append(unset, waitsProjectsCacheEnv)
 	}
 	return unset
 }
