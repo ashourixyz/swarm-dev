@@ -178,7 +178,7 @@ func TestAFullPageFails(t *testing.T) {
 }
 
 // A branch name is data: joined into the jq raw, one with a quote or \( would end its string and run.
-// No name reaches the path, since REST's head= would drop a fork's PR.
+// No name reaches the path of an open list, since REST's head= would drop a fork's PR.
 func TestABranchNameIsData(t *testing.T) {
 	for name, literal := range map[string]string{
 		`a"b`:               `"a\"b"`,
@@ -200,6 +200,39 @@ func TestABranchNameIsData(t *testing.T) {
 		rows := []map[string]any{{"number": 1, "head": map[string]any{"ref": "other"}}, {"number": 2, "head": map[string]any{"ref": name}}}
 		if out, err := ghrestJQ(t, got, rows); err != nil || out != "2|"+name+"\n" {
 			t.Errorf("--head %s kept %q (%v), want only its own PR", name, out, err)
+		}
+	}
+}
+
+// A story's branch is the repo's own, so REST's head= finds all its PRs, and their states must be GraphQL's:
+// were a merged PR CLOSED, as REST's state says, status would call its parent lost. GitHub gives an empty list
+// for a repo that has moved, so an empty one must fail, as must a full page and another branch's rows alone.
+func TestAStoryBranchsStates(t *testing.T) {
+	form := ghrestForm(t, "pr", "list", "-R", "o/r", "--head", "story/a&b", "--state", "all", "--json", "state")
+	if want := "repos/o/r/pulls?state=all&head=o%3Astory%2Fa%26b&per_page=100"; form[1] != want {
+		t.Errorf("the path is %s, want %s", form[1], want)
+	}
+	row := func(ref, state string, merged any) map[string]any {
+		return map[string]any{"state": state, "merged_at": merged, "head": map[string]any{"ref": ref}}
+	}
+	open, merged, closed := row("story/a&b", "open", nil), row("story/a&b", "closed", "2027-01-01T00:00:00Z"), row("story/a&b", "closed", nil)
+	other := row("story/a", "open", nil)
+	for _, c := range []struct {
+		name string
+		rows []map[string]any
+		want string // "" for a filter that must fail
+	}{
+		{"open", []map[string]any{open}, `[{"state":"OPEN"}]`},
+		{"merged", []map[string]any{merged}, `[{"state":"MERGED"}]`},
+		{"closed", []map[string]any{closed}, `[{"state":"CLOSED"}]`},
+		{"each, newest first", []map[string]any{open, other, closed, merged}, `[{"state":"OPEN"},{"state":"CLOSED"},{"state":"MERGED"}]`},
+		{"none", []map[string]any{}, ""},
+		{"another branch's alone", []map[string]any{other}, ""},
+		{"a full page", slices.Repeat([]map[string]any{merged}, ghrestPage), ""},
+	} {
+		out, err := ghrestJQ(t, form, c.rows)
+		if (err != nil) != (c.want == "") || strings.TrimSpace(out) != c.want {
+			t.Errorf("%s: jq gave %q, %v; want %q, or a failure for none", c.name, out, err, c.want)
 		}
 	}
 }
@@ -234,6 +267,8 @@ func TestEverySitesReadHasAForm(t *testing.T) {
 		{"pr", "list", "-R", origin, "--head", "story/x", "--state", "open", "--json", "url", "--jq", ".[0].url // empty"},
 		{"pr", "list", "-R", origin, "--head", "story/x", "--state", "open", "--json", "url,headRefName,isCrossRepository"},
 		{"pr", "list", "-R", origin, "--head", "story/x", "--state", "open", "--json", "url,body,headRefOid,isCrossRepository"},
+		{"pr", "list", "--head", "story/x", "--state", "all", "--json", "state"},
+		{"pr", "list", "-R", origin, "--head", "story/x", "--state", "all", "--json", "state", "-q", `[.[] | select(.state != "CLOSED")] | length`},
 		{"pr", "list", "-R", origin, "--state", "open", "--limit", "1000", "--json", "headRefName", "--jq", ".[].headRefName"},
 		{"pr", "list", "--state", "open", "--limit", "200", "--json", "number,title,headRefName,isDraft,url"},
 		{"pr", "list", "--repo", "github.com/o/r", "--state", "open", "--limit", "1000", "--json", "number,url,headRefName"},
@@ -286,7 +321,10 @@ func TestNotKnown(t *testing.T) {
 		list("--json", "url", "--limit", "0"), list("--json", "url", "--limit", "-1"), list("--json", "url", "--limit", "010"),
 		list("--json", "url", "--limit", "x"), list("--json", "url", "--head", ""), list("--json", "url", "--head", "a\xffb"),
 		list("--json", "url", "--head", "b", "--state", "all"), list("--json", "url", "--head", "b", "--state", "merged"),
-		list("--json", "url", "--head", "b", "--state", "closed"), list("--json", "mergeable"), list("--json", "changedFiles"),
+		list("--json", "url", "--head", "b", "--state", "closed"), list("--json", "state", "--head", "b", "--state", "all"),
+		list("--json", "url", "--head", "story/b", "--state", "all"), list("--json", "state,url", "--head", "story/b", "--state", "all"),
+		list("--json", "state", "--head", "story/b", "--state", "merged"), list("--json", "state", "--head", "story/b", "--state", "closed"),
+		list("--json", "mergeable"), list("--json", "changedFiles"),
 	}
 	for _, f := range []string{"statusCheckRollup", "commits", "files", "reviews", "reviewDecision", "autoMergeRequest", "mergedAt"} {
 		cases = append(cases, view("--json", "number,"+f), list("--json", f+",number"))

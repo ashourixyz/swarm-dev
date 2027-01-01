@@ -166,7 +166,7 @@ func TestGraphQLSpent(t *testing.T) {
 		says []string
 	}{
 		{[]string{"next"}, 0, []string{unlisted}},
-		// status reads GitHub for its Stacked section alone, by a gh pr list that stays GraphQL; this board has none.
+		// status reads GitHub for its Stacked section alone, and no story here is stacked: TestStackedGraphQLSpent has one.
 		{[]string{"status"}, 0, []string{"Waiting on you\n  nothing\n", "Next\n  resume r\n"}},
 		// 1 is the exit of a wait that timed out with nothing new, as its last line says.
 		{[]string{"wait", "--lead", "8"}, 1, []string{"not checked: 1 PRs' review threads, until GitHub's GraphQL budget resets at ", "timeout: nothing new in "}},
