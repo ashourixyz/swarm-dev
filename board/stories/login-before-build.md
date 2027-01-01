@@ -13,7 +13,7 @@ easy: false
 Nothing checks a login before a build starts today: an agent starts, stops on it, and only then is it found.
 
 - New step in story.Build, after `load` and before anything is made, in both the plain and the `--strict` form. It checks gh, and the Claude login of a session that runs on a Claude login. On Bedrock, Foundry or Vertex it checks gh alone.
-- gh: `gh auth status --active --no-refresh`, in the environment an agent gets (internal/agentenv), since a token in the lead's shell alone does not reach an agent. Exit 0 is fine. On any other exit, dial api.github.com:443 once, as leadqueue's outage probe dials the agents' API: when it answers, the login is bad; when it does not, the network is down and the login was not checked.
+- gh: `gh api --hostname github.com --include rate_limit`, in the environment an agent gets (internal/agentenv), since a token in the lead's shell alone does not reach an agent. GitHub charges nothing for that read. Read its exit and the status on its first line alone: 200 is fine; 401, or exit 4 (gh has no login), is bad; anything else, such as offline, a 403 or a 5xx, was not checked. Tried on 2027-01-01 with a good login, a made-up token, no login and no network: 200, 401, exit 4, and exit 1 with no status. Do not use `gh auth status`: it exits 1 for all of these, and for another host's login.
 - Claude: `claude auth status --json`, and read `loggedIn` alone. Only a `false` there is bad. Its exit code for a logged-out session is not known, so do not go by it. It asks no network, so a login the server has ended still passes: then the agent stops and the list's row names it, as now.
 - Each read has a 10 s deadline. One that is cut, does not start or gives words the check cannot read is not checked. A login that was not checked never stops a build: say it on stderr in one line and go on.
 - A bad login refuses the start: `<slug> was not started: the <gh|Claude> login has expired or is missing, exit: <gh auth login|/login>, then start it again`. It counts no attempt and makes no worktree, branch or pane.
@@ -25,8 +25,8 @@ Nothing checks a login before a build starts today: an agent starts, stops on it
 
 **Done when:**
 
-- A table test of the rules: fine, bad and not checked for each of gh exit 0, exit 1 with the network up, exit 1 with it down, a cut read, and a claude that answers `loggedIn` true, false, nothing and no JSON. Take a network that is down as an expired login and it goes red.
-- A test through `swarm.sh story`: with a gh stub that exits 1 and a dial that answers, no worktree, branch, pane or attempt is made, the line names the login, and `.swarm/logins` has one row. Move the step after the worktree and it goes red.
+- A table test of the rules: fine, bad and not checked for each of gh giving 200, 401, 403, 500, exit 4 and exit 1 with no status, a cut read, and a claude that answers `loggedIn` true, false, nothing and no JSON. Take any failed read as an expired login and it goes red.
+- A test through `swarm.sh story`: with a gh stub that gives 401, no worktree, branch, pane or attempt is made, the line names the login, and `.swarm/logins` has one row. Move the step after the worktree and it goes red.
 - A test: a refusal, a second one 5 minutes later and then a pass give one row with the first time and then none. A read that is cut between them keeps the row. Drop the keep of the first time and it goes red.
 - A test: GH_TOKEN set in the lead's environment is not in the gh stub's. Pass the environment whole and it goes red.
 - A test: on Bedrock claude is never started. Drop the provider's check and it goes red.

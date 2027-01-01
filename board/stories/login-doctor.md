@@ -13,7 +13,7 @@ easy: false
 
 Needs from login-before-build: internal/logins' checks and words. From outside-doctor: the order of doctor's lines.
 
-- The gh login line uses the same check a build's start does, so doctor and a start cannot disagree. Bad is `missing:` with `gh auth login`, as now. With the network down it is `not confirmed: gh login: GitHub could not be reached, so it was not checked`, and not `missing:`.
+- The gh login line uses the same check a build's start does, so doctor and a start cannot disagree. Bad is `missing:` with `gh auth login`, as now. When GitHub gave no answer on the login it is `not confirmed: gh login: GitHub did not answer, so it was not checked`, and not `missing:`.
 - One more line for the provider this session runs on, after the outside check's. On a Claude login: `ok: Claude login: logged in, checked before each build; a login the server has ended shows only when an agent stops on it`, or `missing:` with `/login`.
 - On Bedrock, Foundry or Vertex: `ok: <provider> login: not checked, since no command checks it without sending its key or token`. It is never `missing:` and never changes the exit code.
 - doctor prints no account name and no word of what gh or claude printed.
