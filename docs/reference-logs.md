@@ -76,12 +76,16 @@ The stall rule skips those lines, because none is a sign of life.
   It is one of `Causes` in `internal/intervene/intervene.go` and goes in the field `cause=<cause>`.
   Any other kind or cause, an empty line, or an events.tsv it cannot write fails and writes nothing, and an unknown cause's error lists the causes.
   So does the old form with no cause, `swarm.sh intervene <kind> "<one line>"`.
+  `flow`'s `incidents` section sets the `user-caught` lines beside what the swarm noticed first ([who noticed first](#flow-and-features)).
 - `lead`: `swarm.sh lead` writes one line, target the session's id, each time the lead moves: outcome `took` when no session led, `took-over <old id>` when it took the lead from another session, and `rekeyed <old id>` when the lead's own process claimed under a new id.
   A call that changes nothing (the lead already, a superseded session, an agent, no board, no session id or a lead file it cannot read) logs nothing.
   Neither does the claim of a background session while another session leads.
   `swarm.sh lead --take-back` writes outcome `took-back <old id>` when it takes the lead back from another session, and `took` on an empty file.
 - `lead-stop`: The lead's Stop hook (`hooks/lead-stop.sh`) writes a `lead-stop` line for each verdict, target the step `next` named and outcome `blocked` or `allowed`, with `role=lead` and `version=`.
   In a session the lead file marks superseded, the target is `superseded` and the outcome `allowed` ([the lead](reference-lead.md#the-lead)).
+- `lead-woken`: `wait --lead` writes one line for each line it wakes the lead with, target the word the line names and outcome `ok (<kind>)`, the kind being the line's text before its first `: `.
+  `swarm.sh next` writes one too when it prints its `no-wait:` line, target `-` and outcome `ok (no-wait)`, once for each time the watch stopped.
+  When it cannot write the event, `next` still prints its line and says why on stderr.
 - `merge`: `merge` writes all its own lines, under the story's or epic's slug (the PR URL with `--board` or `--lead`, or before it knows the item):
   a refusal is one `merge` line saying why, and nothing else (a hold for the user, `held: ...`, ends in a `hold=` field: `hold=protected` for a protected path, `hold=money` for a `costs:` line, and `hold=dropped-lines` when the PR's own merges of the base dropped base lines or could not be checked for them; no other refusal has a `hold=` field);
   a hold for a review the repo requires ends in `hold=review` (§ Merging);
@@ -660,11 +664,26 @@ writes; a line with no `cause=` counts under `-`. TSV `time agent bg test sign e
 `stalled` incident (`event` is `incident`) and each stalled step-up, an ok `escalate` line
 `ok (stalled: <from> -> <to>)` whose agent is the story's slug (`event` is `escalate`), with its
 `bg=`, `test=` and `sign=` fields as written (§ Logs and outcomes says which path writes which value).
-A field the line does not have was not measured and prints `-`, not 0. The last line is Goal 3's bar,
+A field the line does not have was not measured and prints `-`, not 0. The line after that table is Goal 3's bar,
 `false stalls: <n> (<a> stalled incidents or step-ups with an input at 1, <b> lead-hand or
 user-caught with cause=false-stall)`. `<a>` counts the rows of that table with any of the three at 1,
 and `<b>` the `lead-hand` and `user-caught` lines
 with `cause=false-stall`. The bar is 0.
+
+**Who noticed first.** The `incidents` section ends with a table that sets what the swarm noticed beside what the user did.
+It is TSV `noticed first`, `kind or cause`, `problems`: a `swarm` row for `all` and one per kind, then a `user` row for `all` and one per cause.
+It is a measure only, with no target, and `--epic` does not narrow it.
+
+- The swarm's count is the window's `lead-woken` lines (§ Logs and outcomes) whose kind names a problem.
+- Those kinds are `no-agent`, `no-review`, `review-idle`, `stuck`, `stopped`, `prompt`, `conflict`, `main-red`, `queue-dropped`, `unsent brief`, `step-up failed`, `plan-missing`, `plan-stalled`, `unpushed`, `sign-blocked`, `tell undelivered`, `tell goal failed`, `held`, `escalated` and `no-wait`.
+  The list is `flowNoticedKinds` in `internal/sections/flow_noticed.go`.
+- Every other kind is left out, and the table's last line says so.
+  That covers plain news (`merge`, `reported`, `planned`, `idle`, `note` and `usage`) and any kind the list does not name, such as `unmerged`.
+- The same target and kind within an hour of its last line is the same problem, since a line can go and come back.
+  It counts once, in the window that holds its first line.
+- The user's count is the window's `user-caught` lines, which `swarm.sh intervene` writes.
+- A side with no line in the window prints `not measured`, never 0, because there may have been problems that nobody logged.
+  A `0` for the swarm means it woke the lead in the window, and for none of these kinds.
 
 The `model_fit` section sets cost against results. It prints one TSV row per model and effort
 crossed with a story class, over the stories whose first build is dated in the window (with
@@ -1242,6 +1261,7 @@ The project's numbers, a section each:
 - `holds` (one row per hold of a ready story: its epic, the first hold's reason and the minutes until its next build started, or how it ended with no build (`dropped`, or `removed` once its story file left the board), or `open`; then the built holds' minutes per reason class, `clash` when the reason names a PR or a hyphenated story that had started by then, `other` for anything else, give-up, closed this wave and `not held:` included)
 - `idle_slots` (per epic, the minutes a story sat ready with no build and nothing it clashed with running, while its conductor ran and while none did, and the most ready at once)
 - `incidents` (incident lines per day and kind, then API-error and auto-mode stops per epic, incidents per kind and cause, the stalled incidents and stalled step-ups with their bg, test and sign inputs, and the count of false stalls)
+  Its last table counts the problems the swarm noticed first and those the user did.
 - `lead_queue` (per day, the median and longest wait on the lead, and what still waits: held, escalated and kept stories, and PRs waiting for a merge; a kept story waits from its `kept` line until it is reviewed, closed with `--drop`, finished, dropped or reconciled; below it, when the window has any, a table of no-agent items: a started story with no agent (`no-agent`), a failed step-up (`step-up-failed`) and a review agent that never started (`no-review`).
   Under `merge = agent` a PR waits for a merge only when its story has a `costs:` value other than empty or `none`, unless `merge_costs = on`, and always when its story cannot be read from the board or git.
   Each runs to its `lead-woken` line from the newest close of the story's builder or review agent, or, with no close since its last start, from the first `no-agent` line or failed start.

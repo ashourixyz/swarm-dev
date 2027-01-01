@@ -102,6 +102,7 @@ func TestFlowIncidentsText(t *testing.T) {
 		"", "time\tagent\tbg\ttest\tsign\tevent",
 		"2026-10-02T12:00:00Z\ts\t1\t0\t0\tincident", "2026-10-03T12:00:00Z\ts\t-\t-\t-\tincident", "2026-10-03T12:00:00Z\ts\t0\t1\t0\tescalate",
 		"", "false stalls: 3 (2 stalled incidents or step-ups with an input at 1, 1 lead-hand or user-caught with cause=false-stall)",
+		"", "noticed first\tkind or cause\tproblems", "swarm\tall\tnot measured", "user\tall\t1", "user\treview-rounds\t1", strings.TrimSuffix(flowNoticedNote, "\n"),
 	}, "\n") + "\n"
 	if code != 0 || out.String() != want || errOut.Len() != 0 {
 		t.Errorf("exit %d, stderr %q, stdout:\n%s\nwant exit 0, no stderr, stdout:\n%s", code, errOut.String(), out.String(), want)
@@ -118,5 +119,6 @@ func TestFlowIncidentsConductorsStop(t *testing.T) {
 	)}})
 	flowEventsCheck(t, got, "day\tkind\tincidents", "2026-10-28\tapi-error\t1", "", "epic\tkind\tstops", "e9\tapi-error\t1",
 		"", "kind\tcause\tincidents", "api-error\t-\t1", "", "time\tagent\tbg\ttest\tsign\tevent",
-		"", "false stalls: 0 (0 stalled incidents or step-ups with an input at 1, 0 lead-hand or user-caught with cause=false-stall)")
+		"", "false stalls: 0 (0 stalled incidents or step-ups with an input at 1, 0 lead-hand or user-caught with cause=false-stall)",
+		"", "noticed first\tkind or cause\tproblems", "swarm\tall\tnot measured", "user\tall\tnot measured", strings.TrimSuffix(flowNoticedNote, "\n"))
 }
