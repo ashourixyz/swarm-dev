@@ -26,7 +26,7 @@ const endsOpen = "OPEN"
 var endsBranch = regexp.MustCompile(`^(?:board/|release/v)[A-Za-z0-9._-]+$`)
 
 // ReadAll is the one read of a reconcile: Reads and the ends to ask, through one Batch, and then the write
-// of the ends. Its answer and its error are Batch's, or Reads' error.
+// of the ends. Its answer is Batch's and its error Reads'.
 func (d ReadsDeps) ReadAll() (PRStates, error) {
 	d.nwos = map[string]string{}
 	reads, err := d.Reads()
@@ -34,11 +34,9 @@ func (d ReadsDeps) ReadAll() (PRStates, error) {
 		return PRStates{}, err
 	}
 	ends := d.endsReads()
-	s, err := d.Batch(append(reads, ends...))
-	if err == nil {
-		d.endsWrite(s, endsAsked(ends))
-	}
-	return s, err
+	s := d.Batch(append(reads, ends...))
+	d.endsWrite(s, endsAsked(ends))
+	return s, nil
 }
 
 // endsReads is a read for each board/* or release/v* branch that a worktree right under the project's

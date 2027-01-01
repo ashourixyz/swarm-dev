@@ -335,19 +335,15 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   `swarm.sh config go_cache_gb` prints the value in force.
   Any other value stops `swarm.sh` with the file and line.
 - `gh_api` (default `graphql`): `auto`, `graphql` or `rest`: which of GitHub's two hourly budgets a read spends, where the read has both a GraphQL and a REST form.
-  Three poll reads follow it: `watch`'s polls, `wait-pr`'s polls (merge's own wait for CI among them) and the check of its head that `merge` and `swarm.sh ready` make.
-  So does each `gh pr view`, `gh pr list` and `gh repo view` of `swarm.sh` and its agents that has a REST form ([reference-logs.md § Flow and features](reference-logs.md#flow-and-features) says which, and what happens when one form fails).
-  Such a read remembers no last form, so `auto` starts each on GraphQL.
+  Three reads follow it: `watch`'s polls, `wait-pr`'s polls (merge's own wait for CI among them) and the check of its head that `merge` and `swarm.sh ready` make.
   `graphql` reads by GraphQL, and by REST while GraphQL has under 2% of its limit left.
   `rest` reads by REST, and by GraphQL while REST has under 2% left.
   `auto` reads by the budget with the larger share left. A loop starts on GraphQL and changes only when the other budget's share is at least 10 points above, so it does not flip from one poll to the next.
   `auto` never chooses a budget under 2% while the other has more than that.
   When both are under 2%, every mode reads by REST, and a loop waits for whichever resets first.
   The shares come from `.swarm/gh-rate`, so the setting adds no gh call. A budget with no line there, or whose reset has passed, counts as full.
-  When GitHub refuses a `gh pr view`, `pr list` or `repo view` because GraphQL is spent, `.swarm/gh-graphql-spent` names a time 5 minutes ahead, and until then every mode counts GraphQL as spent.
-  When a poll leaves the preferred budget because it is nearly spent, the command says so once with the reset time: `swarm: <loop>: GitHub's REST budget is nearly spent (<remaining> of <limit> calls left), so polls read by GraphQL until it resets at <UTC time>`.
+  When a read leaves the preferred budget because it is nearly spent, the command says so once with the reset time: `swarm: <loop>: GitHub's REST budget is nearly spent (<remaining> of <limit> calls left), so polls read by GraphQL until it resets at <UTC time>`.
   `auto` prints nothing when it changes because the other budget has more room.
-  The `gh pr view`, `pr list` and `repo view` reads say nothing when they change.
   No other `gh` read follows the setting.
   [reference-lead.md § The lead](reference-lead.md#the-lead) says how a low budget slows the loops.
   `swarm.sh config gh_api` prints the value in force.

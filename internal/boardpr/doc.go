@@ -10,4 +10,6 @@
 // files for). A lead who writes a build's stories by hand, outside /plan-epic, skips its survey,
 // skeptics, codex pass and critic, and nothing else notices. The warning never refuses the PR: filing a
 // fix from an issue by hand is normal.
+//
+// Open warns too of each Markdown link to a file its PR deletes (links.go).
 package boardpr

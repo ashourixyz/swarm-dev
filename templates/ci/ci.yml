@@ -27,6 +27,14 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: bash .github/swarm-board-only.sh
+      # swarm-dev: with no if:, so a board-only change is checked too.
+      - name: Refuse files under .swarm/
+        run: |
+          paths="$(git ls-tree -r --name-only HEAD .swarm/)"
+          [ -n "${paths}" ] || exit 0
+          echo "::error::.swarm/ holds the swarm's local state and is never committed. Run git rm -r -f --cached -- :/.swarm/ and commit that. It is tracked here:"
+          printf '%s\n' "${paths}"
+          exit 1
       - name: make check
         if: steps.gate.outputs.board_only != 'true'
         run: |

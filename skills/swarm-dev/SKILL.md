@@ -14,7 +14,7 @@ Work from the root of a git repo with a GitHub origin. The slash commands, `swar
 every agent run inside herdr (`HERDR_ENV=1`). `init`, `next`, `status`, `config`, `flow`,
 `outcomes`, `retro`, `handover`, `wait-pr`, `version` and `update` also work outside it. Agents use your session's provider. A Claude subscription needs nothing passed. Foundry (`CLAUDE_CODE_USE_FOUNDRY`) passes `ANTHROPIC_FOUNDRY_*` and `ANTHROPIC_DEFAULT_*_MODEL`. Bedrock (`CLAUDE_CODE_USE_BEDROCK`) passes `AWS_BEARER_TOKEN_BEDROCK` and `ANTHROPIC_DEFAULT_*_MODEL`.
 
-1. `swarm.sh init` creates the board, `.claude/swarm/`, a CI workflow and a pre-commit hook, and
+1. `swarm.sh init` creates the board, `.claude/swarm/`, a CI workflow and a pre-commit hook (both also refuse files under `.swarm/`), and
    names the `Bash(swarm.sh merge *)` allow rule if it is missing. It overwrites no file but an unedited old `Board.base`.
 2. The user runs `claude` in that folder once and accepts the trust prompt. Only the user can.
 3. `/swarm-dev:hld <title>` (a design that becomes several epics) or `/epic <title>` (one epic)

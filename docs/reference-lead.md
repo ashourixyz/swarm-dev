@@ -598,7 +598,6 @@ check `gh auth status`, that gh can see the repo, and `base_branches`.
 Between 2026-12-04 21:41 and 2026-12-05 10:32 UTC the swarm spent all 5,000 of its hourly REST calls four times.
 Each time, `watch`, `wait-pr` and `wait --lead` polled at full speed until the budget hit 0, then every gh call failed until the reset, and merges stopped partway.
 So the gh shim takes the REST budget from each conditional read's reply (`X-RateLimit-Remaining`, `X-RateLimit-Limit` and `X-RateLimit-Reset`) and writes it to `.swarm/gh-rate`, as its first line: `<remaining> <limit> <reset, in epoch seconds>`.
-It does the same with each read it makes by REST under `gh_api` ([§ Settings](reference-models.md#settings)).
 `watch`'s reads and `wait-pr`'s CI reads are those conditional reads ([§ Flow and features](reference-logs.md#flow-and-features)).
 Before each pause, `watch`, `wait-pr` and `wait --lead` read that line.
 `wait --lead`'s own reads are not conditional, so it goes by the line the other two leave: run alone, it keeps its normal interval once that line's reset has passed.
@@ -624,7 +623,6 @@ When both are nearly spent and GraphQL's resets first, the wait ends at GraphQL'
 `wait --lead` goes by REST's line while that has 2% or more left, and by GraphQL's once it has not.
 So it sleeps until a reset only when both are nearly spent, and then until the sooner one.
 A GraphQL budget with no line in the file counts as full.
-While `.swarm/gh-graphql-spent` names a time still ahead, and no more than 61 minutes, GraphQL counts as spent until then, whatever its line says.
 With the two loops polling by GraphQL, fewer reads write REST's line, so it is more often past its reset, and then `wait --lead` keeps its normal interval.
 
 **A usage estimate past `usage_warn_percent` wakes the lead once a week.** With the key set, each poll
@@ -1475,6 +1473,10 @@ A story or epic the base already tracks passes all of these.
 A story with no `kind:` counts too, since it is built as code.
 No plan wrote a story when no `/plan-epic` run's `.swarm/<epic>/lead.json` names it and the PR is not its epic's `scope-<epic>`.
 The warning skips a `fix: true` story and one whose body links the GitHub issue it was filed from.
+`open` also warns on stderr for each relative Markdown link to a file the PR deletes or moves away, and still opens the PR: `warning: <file>:<line> links to <deleted file>, exit: change that link in a PR that merges first`.
+It reads the worktree's tracked `.md` files and the root `llms.txt`, and skips a link inside a code fence.
+A board-only PR skips the docs tests on its head, so without the warning such a link first fails in the merge queue.
+`finish` and `drop` print it too, as they open their board PR the same way.
 Each git or gh call it makes stops after 60 seconds when it reaches origin or GitHub (`SWARM_BOARD_PR_WAIT`), or after 600 when it is local, the signed commit included (`SWARM_BOARD_PR_LOCAL_WAIT`), and then fails as a failed call does, except where that would pass a check: there it stops with `cannot tell`.
 A call whose failure has no message of its own, such as `git worktree prune` in `done`, ends the command with exit 142 and no message when it runs out of time.
 A Ctrl-C, or a TERM or HUP, kills the call under way and ends the command, with exit 130, 143 or 129.
@@ -1664,7 +1666,7 @@ The file has one tab-separated row for each branch whose newest PR merged or clo
 A branch whose newest PR is open, or that has no PR, gets no row.
 reconcile rewrites the whole file each time GitHub answers for every branch it asked about.
 It leaves the file as it was when there is no such worktree, when git cannot list the worktrees, and when the GitHub call fails, times out, hits the rate limit or gives no answer for one of the branches.
-None of these stops the rest of reconcile, except a rate limit on a call that reads stories too.
+None of these stops the rest of reconcile.
 The read is part of the call that reads the project's stories, and costs one call of its own when there are none to read.
 
 **`swarm.sh restart <slug>`**

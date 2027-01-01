@@ -62,8 +62,9 @@ const (
 	repoExecPerm = 0o777
 )
 
-// The step init prints for a workflow it did not write: the template's lines from the first that
-// matches repoStepFrom up to the one before repoStepTo (sed -n '/from/,/to/p' | sed '$d').
+// The steps init prints for a workflow it did not write, the gate and the refusal of files under
+// .swarm/: the template's lines from the first that matches repoStepFrom up to the one before
+// repoStepTo (sed -n '/from/,/to/p' | sed '$d').
 const (
 	repoStepFrom = `- name: Skip a board-only change`
 	repoStepTo   = `- name: make check`
@@ -148,9 +149,10 @@ func (r Repo) OriginHead() (branch string, ok bool) {
 
 // CI is init_ci for board, the board's path from the root with a trailing / ("" for the root), or
 // repoOutside for a board outside the repo. A workflow holding repoCIMark is left, its gate written
-// again if missing; with any other workflow it prints the gate step to add; with neither it writes
-// ci.yml for origin's default branch, and for a board in the repo the gate ci.yml runs. The error is a
-// template it could not read or a write that failed, where bash went on with an empty text or stopped.
+// again if missing; with any other workflow it prints the gate step and the one that refuses files
+// under .swarm/, to add; with neither it writes ci.yml for origin's default branch, and for a board in
+// the repo the gate ci.yml runs. The error is a template it could not read or a write that failed,
+// where bash went on with an empty text or stopped.
 func (r Repo) CI(board string) (string, error) {
 	var out strings.Builder
 	if ours := r.repoOurs(); ours != "" {
@@ -172,7 +174,7 @@ func (r Repo) CI(board string) (string, error) {
 		if err != nil {
 			return out.String(), err
 		}
-		out.WriteString("left   " + repoWorkflows + " (it exists); add this step to the job that runs your checks, before them (its checkout needs fetch-depth: 0), and give each check if: steps.gate.outputs.board_only != 'true'\n")
+		out.WriteString("left   " + repoWorkflows + " (it exists); add these steps to the job that runs your checks, before them (its checkout needs fetch-depth: 0), and give each of your own checks if: steps.gate.outputs.board_only != 'true'\n")
 		out.WriteString(repoStep(string(tmpl)))
 		return out.String(), nil
 	}
@@ -372,7 +374,8 @@ func (r Repo) gitRC(bound time.Duration, args ...string) (string, int) {
 	return repoTrimNL(res.Stdout), res.Code
 }
 
-// repoStep is the gate step from ci.yml's text: sed -n '/repoStepFrom/,/repoStepTo/p' | sed '$d'.
+// repoStep is the steps from the gate's to the one before make check in ci.yml's text:
+// sed -n '/repoStepFrom/,/repoStepTo/p' | sed '$d'.
 func repoStep(text string) string {
 	var kept []string
 	in := false

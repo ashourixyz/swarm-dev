@@ -1,4 +1,13 @@
 #!/bin/sh
+# swarm-dev: .swarm/ holds the swarm's local state, so refuse a commit that adds or changes a file there.
+# Removing a tracked one passes, since that is the fix.
+swarm_state="$(git diff --cached --name-only --no-renames --diff-filter=d -- :/.swarm/)" || exit 1
+if [ -n "${swarm_state}" ]; then
+  printf '%s\n' "pre-commit: .swarm/ holds the swarm's local state and is never committed, but these are staged:" "${swarm_state}" \
+    "To unstage them and keep them on disk: git rm -r -f --cached -- :/.swarm/" \
+    "Then check that .gitignore has the line .swarm/" >&2
+  exit 1
+fi
 # swarm-dev: run make check before each commit, unless the commit changes only the board's own files,
 # as CI skips them then. With no check target it only warns: CI is the gate that fails.
 swarm_board="@BOARD@"
