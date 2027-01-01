@@ -1,2 +1,13 @@
 # The modules a binary may link, one path a line. TestLinkedModules in modules_test.go fails on any other.
 # cmd/swarm alone may link them: cmd/ghshim, cmd/boardonly and cmd/releaseplan link none.
+# The store's driver, modernc.org/sqlite, and the nine modules it links:
+github.com/dustin/go-humanize
+github.com/google/uuid
+github.com/mattn/go-isatty
+github.com/ncruces/go-strftime
+github.com/remyoudompheng/bigfft
+golang.org/x/sys
+modernc.org/libc
+modernc.org/mathutil
+modernc.org/memory
+modernc.org/sqlite
