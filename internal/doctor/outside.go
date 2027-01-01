@@ -73,10 +73,9 @@ func (o Outside) doubt() string {
 	if since.IsZero() {
 		since = o.Installed
 	}
-	cut := o.Run.Began.After(o.Run.Whole)
 	recent := !since.After(o.Now) && o.Now.Sub(since) <= outsideRecent
 	switch {
-	case cut && (!recent || o.Run.Whole.IsZero()):
+	case o.Run.Began.After(o.Run.Whole):
 		return "The last run began " + outsideAge(o.Run.Began, o.Now) + " and did not end as a whole one"
 	case !recent:
 		return "This machine may have slept, so run swarm.sh doctor again in 5 minutes"

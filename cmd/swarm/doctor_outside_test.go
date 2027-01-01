@@ -164,6 +164,12 @@ func TestDoctorOutsideStates(t *testing.T) {
 			initMust(t, outsidejob.WriteRun(store.Files{}, m.home, outsidejob.Run{Began: m.now.Add(-time.Minute), Missed: []string{"cut at 60s"}}))
 		}, "not confirmed: outside check: installed 2 min ago, no whole run yet" + runs + ". The last run began 1 min ago and did not end as a whole one" +
 			sleeps + ". The last run could not check: cut at 60s", 0},
+		{"the last run failed, minutes after a whole one", up, func(t *testing.T, m *doctorOutsideMachine) {
+			m.install(t, time.Hour)
+			initMust(t, outsidejob.WriteRun(store.Files{}, m.home, outsidejob.Run{Began: m.now.Add(-time.Minute), Whole: m.now.Add(-6 * time.Minute),
+				Missed: []string{"the list of projects could not be read: no answer"}}))
+		}, "not confirmed: " + ran + "6 min ago" + runs + ". The last run began 1 min ago and did not end as a whole one" + sleeps +
+			". The last run could not check: the list of projects could not be read: no answer", 0},
 		{"the clock went back", up, func(t *testing.T, m *doctorOutsideMachine) { m.install(t, time.Hour); m.ran(t, -time.Hour) },
 			"not confirmed: " + ran + "at a time later than this machine's clock" + runs + slept + sleeps, 0},
 		{"the scheduler could not be asked", doctorOutsideDesktop{err: errors.New("launchctl print:\nno answer")},
@@ -179,6 +185,11 @@ func TestDoctorOutsideStates(t *testing.T) {
 			m.install(t, time.Hour)
 			initMust(t, os.RemoveAll(m.root+"/1.2.3"))
 		}, broken + "the installed version's folder <root>/1.2.3 is not there" + sleeps +
+			". Fix: claude plugin uninstall " + doctorOutsideID + ", then claude plugin install " + doctorOutsideID, 1},
+		{"the installed version at a relative path", up, func(t *testing.T, m *doctorOutsideMachine) {
+			m.install(t, time.Hour)
+			m.write(t, "record.json", `{"plugins": {"`+doctorOutsideID+`": [{"scope": "user", "installPath": "."}]}}`)
+		}, broken + "the installed version's folder . is not an absolute path" + sleeps +
 			". Fix: claude plugin uninstall " + doctorOutsideID + ", then claude plugin install " + doctorOutsideID, 1},
 		{"its binary gone", up, func(t *testing.T, m *doctorOutsideMachine) {
 			m.install(t, time.Hour)
@@ -273,6 +284,30 @@ func TestDoctorOutsideReadsTheJobsList(t *testing.T) {
 			t.Errorf("%q; want it to say that no project could be checked", got)
 		}
 	})
+}
+
+// If _outside-run worded its lines or its times in a way that doctor does not read, a run that checked nothing
+// would read as ok, and this goes red. The real entry writes the file here, over two folders that are not there.
+func TestDoctorOutsideReadsARealRun(t *testing.T) {
+	m := doctorOutsideNew(t, desktop.Desktop{}.Launchd())
+	m.now = time.Now()
+	m.install(t, time.Hour)
+	m.write(t, "projects", m.root+"/a\n"+m.root+"/b\n")
+	got := runFunc(t, handoff(), "", func(c *call) int {
+		c.store = store.Files{}
+		return outsideRun(c, outsideRunBounds)
+	}, doctorOutsideID, m.root+"/record.json")
+	if got.code != 0 {
+		t.Fatalf("_outside-run exits %d: %s", got.code, got.stderr)
+	}
+	m.now = time.Now()
+	line, _ := m.run(t, doctorOutsideDesktop{loaded: true})
+	for _, want := range []string{"not confirmed: outside check: installed, last ran 1 min ago, ", ". The last run could check no project. ",
+		". The last run could not check: <root>/a: gone: no such folder; <root>/b: gone: no such folder"} {
+		if !strings.Contains(line, want) {
+			t.Errorf("%q does not hold %q", line, want)
+		}
+	}
 }
 
 // If a project that the last run could not read is left out, or one of them makes the whole check doubtful,

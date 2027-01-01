@@ -111,6 +111,9 @@ func doctorOutsideParts(st iface.Store, args []string, o *doctor.Outside) {
 	case err == nil && folder == record+" could not be read": // InstallPath's words for a record that is no JSON it knows
 		o.Err = record + " is not in the form Claude Code writes"
 		return
+	case ok && !filepath.IsAbs(folder):
+		o.Gone, o.Fix = "the installed version's folder "+folder+" is not an absolute path", "claude plugin uninstall "+id+", then claude plugin install "+id
+		return
 	case !ok:
 		o.Gone, o.Fix = "it finds no installed version to run: "+folder, "claude plugin install "+id
 		return

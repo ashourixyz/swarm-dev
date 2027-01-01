@@ -338,7 +338,7 @@ It prints one line per check, in this order:
     The version is the one the job would run now, since the job looks it up on each run.
   - It is `not confirmed:` when that run is more than 15 minutes ago, since the machine may have slept, and when no run has ended yet.
     Run doctor again in 5 minutes.
-  - It is `not confirmed:` too when the last run could check no project, or when no project is listed.
+  - It is `not confirmed:` too when the last run was cut or could check no project, or when no project is listed.
   - When the scheduler or a file could not be read, it is `not confirmed: outside check: could not be read: <why>`.
   - It is `missing:`, with what to run, when the scheduler has not loaded the job, or when the job's file, its program or the installed version it runs is gone.
   - The line then says when the check does not run: while the machine sleeps, and on Linux after you log out, unless you ran `loginctl enable-linger`.
