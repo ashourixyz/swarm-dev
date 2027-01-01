@@ -1418,6 +1418,16 @@ The Stacked, Waiting on you and Next sections (Next with its `idle:` lines) each
 One due at or past it does not run: its heading reads, for example, `Waiting on you: skipped (over 30 s)` with no rows, and the last line names it after the cut reads (`skipped (over 30 s): herdr pane list, Stacked, Waiting on you, Next`).
 A section that started in time runs to its end, so a run takes at most the deadline plus its slowest section.
 
+Under Waiting on you, `login: <agent>, its login expired, exit: <exit>` is an agent the agents section calls auth.
+Its exit is the one `wait --lead` gives that agent's `prompt: <agent> (login)` line: `/login`, or a fresh session on Bedrock and Foundry, where the row names the token too.
+`login: not checked: <why>` means status could not read the agents' sessions, so an expired login may be waiting unseen.
+Under Waiting on you, `board PR open: <branch>, <link>` is a board or release PR the user merges, with GitHub's search for its open PR as the link.
+It comes with `merge = human`, for a pushed `board/*` or `release/v*` branch that still has a worktree here, unless an HLD's `merge` or `release` grant covers the PR.
+`board PR open: <PR URL>` is a PR the swarm was to merge and `swarm.sh merge` held for the user, as its last `merge` line in events.tsv says.
+A hold for a release freeze has no row, since the lead lifts it.
+`board PRs: not checked: <why>` means git could not list the branches.
+Status reads the board PR rows from this clone and asks GitHub nothing, so a PR that ended on GitHub keeps its row until this machine fetches the merge or removes the worktree.
+
 **`swarm.sh story [--strict] <slug>`**
 Build one story.
 It warns when an open story of another epic touches the same part (or one that starts with it) or both name the bare file; `--strict` refuses instead, and conductors always pass it ([details](method.md)).

@@ -1,0 +1,355 @@
+package main
+
+// status's login: and board PR rows under Waiting on you (status_waits.go), over status_test.go's fixture.
+
+import (
+	"bytes"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/agentenv"
+	"github.com/redscaresu/swarm-dev/internal/storyprs"
+)
+
+// statusWaitsSession is the session agent a1 has on record.
+const statusWaitsSession = "33333333-4444-5555-6666-777777777777"
+
+// statusWaitsAnswered is an entry of work after the login was renewed.
+const statusWaitsAnswered = `{"type":"assistant","timestamp":"2026-10-13T17:00:00.000Z","message":{"content":[]}}` + "\n"
+
+// statusWaitsOf is the rows under Waiting on you in out.
+func statusWaitsOf(t *testing.T, out string) string {
+	t.Helper()
+	_, rest, ok := strings.Cut(out, "\nWaiting on you\n")
+	rows, _, _ := strings.Cut(rest, "\n\n")
+	if !ok {
+		t.Fatalf("status printed no Waiting on you section:\n%s", out)
+	}
+	return rows
+}
+
+// statusWaitsLoginFx is the fixture with agent a1 idle in this project's pane w:p1, its session's log
+// ending on a failed login, and no provider set. It gives the log's path too.
+func statusWaitsLoginFx(t *testing.T) (statusTestFx, string) {
+	t.Helper()
+	fx := statusTestSetup(t, true, "120")
+	t.Setenv(agentenv.UseBedrock, "")
+	t.Setenv(agentenv.UseFoundry, "")
+	closeTestWrite(t, fx.root+"/bin/herdr", strings.Replace(statusTestHerdr, `{"result":{"panes":[]}}`, `{"result":{"panes":[{"pane_id":"w:p1"}]}}`, 1))
+	closeTestWrite(t, fx.root+"/bin/claude", "#!/bin/sh\necho '[{\"sessionId\":\""+statusWaitsSession+"\",\"status\":\"idle\"}]'\n")
+	nextArmsWrite(t, fx.proj+"/.swarm/agents.tsv", "2026-12-01\tconduct\ta1\tclaude\topus\thigh\t"+statusWaitsSession+"\n")
+	expired, err := os.ReadFile("../../tests/fixtures/login-expired.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := fx.root + "/claude/projects/p/" + statusWaitsSession + ".jsonl"
+	nextArmsWrite(t, log, string(expired))
+	return fx, log
+}
+
+// An agent stopped on an expired login waits on the user, with the exit for its provider: /login on a
+// subscription, and on Bedrock and Foundry a fresh session, since /login renews no token. If status read no
+// logins, kept the row once the log went on, or gave every provider one exit, this goes red.
+func TestStatusWaitsLogin(t *testing.T) {
+	fx, log := statusWaitsLoginFx(t)
+	const fresh = ", exit: start a1 again by the restart rule in commands/swarm.md, which closes its pane first"
+	for _, c := range []struct{ name, env, want string }{
+		{"a subscription", "", "  login: a1, its login expired, exit: the user runs /login, then swarm.sh tell a1 resume <file>"},
+		{"Bedrock", agentenv.UseBedrock, "  login: a1, its login expired (the Bedrock token, which only a fresh session renews)" + fresh},
+		{"Foundry", agentenv.UseFoundry, "  login: a1, its login expired (the Foundry token, which only a fresh session renews)" + fresh},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if c.env != "" {
+				t.Setenv(c.env, "1")
+			}
+			if got := statusWaitsOf(t, fx.run(t).out); got != c.want {
+				t.Errorf("Waiting on you is\n%s\nwant\n%s", got, c.want)
+			}
+		})
+	}
+	t.Run("a builder on Bedrock whose story is not ready", func(t *testing.T) {
+		t.Setenv(agentenv.UseBedrock, "1")
+		nextArmsWrite(t, fx.proj+"/.swarm/agents.tsv", "2026-12-01\tcode\ta1\tclaude\topus\thigh\t"+statusWaitsSession+"\n")
+		got := statusWaitsOf(t, fx.run(t).out)
+		want := "  login: a1, its login expired (the Bedrock token, which only a fresh session renews), exit: tell the user: no login command " +
+			"renews a Bedrock token, and no command starts a fresh session for a builder whose story is not ready"
+		if got != want {
+			t.Errorf("Waiting on you is\n%s\nwant\n%s", got, want)
+		}
+	})
+	t.Run("once the log goes on", func(t *testing.T) {
+		b, err := os.ReadFile(log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		nextArmsWrite(t, log, string(b)+statusWaitsAnswered)
+		if got := statusWaitsOf(t, fx.run(t).out); got != "  nothing" {
+			t.Errorf("Waiting on you is\n%s\nwant nothing", got)
+		}
+	})
+}
+
+// A login status could not check is a row that says so. If a failed claude read, an answer that is no list,
+// or a herdr list that did not come gave no row, the section would say nothing waits: this goes red.
+// Outside herdr the Agents section says it, so there is no row.
+func TestStatusWaitsLoginUnchecked(t *testing.T) {
+	fx, _ := statusWaitsLoginFx(t)
+	for _, c := range []struct{ name, prog, body, want string }{
+		{"claude fails", "claude", "#!/bin/sh\nexit 3\n", "  login: not checked: claude agents failed: exit status 3"},
+		{"claude gives no list", "claude", "#!/bin/sh\necho '{}'\n", "  login: not checked: claude agents gave no session list"},
+		{"herdr gives no pane list", "herdr", strings.Replace(statusTestHerdr, `"pane list") echo '{"result":{"panes":[]}}'`, `"pane list") exit 1`, 1),
+			"  login: not checked: herdr gave no agent or pane list"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			closeTestWrite(t, fx.root+"/bin/"+c.prog, c.body)
+			if got := statusWaitsOf(t, fx.run(t).out); got != c.want {
+				t.Errorf("Waiting on you is\n%s\nwant\n%s", got, c.want)
+			}
+		})
+	}
+	t.Run("outside herdr", func(t *testing.T) {
+		t.Setenv(nextEnvHerdr, "")
+		if got := statusWaitsOf(t, fx.run(t).out); got != "  nothing" {
+			t.Errorf("Waiting on you is\n%s\nwant nothing", got)
+		}
+	})
+}
+
+// statusWaitsRepo is the fixture as a real repo with an origin: main pushed with board, its epics under the
+// HLDs hm (grants merge), hn (grants nothing), hr (grants release) and plan (due a plan), and tag v1.0.0.
+type statusWaitsRepo struct {
+	statusTestFx
+	url  string // the start of a PR's URL
+	base string // base_branches, "" for origin's default
+}
+
+// statusWaitsBoard is main's board and plugin.json.
+var statusWaitsBoard = map[string]string{
+	"docs/hld/hm.md":             "---\nstatus: agreed\ngrants: [merge]\n---\n\n# hm\n\n## Epics\n\n- [em](../epics/em.md)\n",
+	"docs/hld/hn.md":             "---\nstatus: agreed\n---\n\n# hn\n\n## Epics\n\n- [en](../epics/en.md)\n",
+	"docs/hld/hr.md":             "---\nstatus: agreed\ngrants: [release]\n---\n\n# hr\n\n## Epics\n\n- [er](../epics/er.md)\n",
+	"docs/hld/plan.md":           "---\nstatus: agreed\n---\n\n# plan\n\n## Epics\n",
+	"docs/epics/em.md":           "---\nstatus: active\nhld: hm\n---\n\n# em\n",
+	"docs/epics/en.md":           "---\nstatus: active\nhld: hn\n---\n\n# en\n",
+	"docs/epics/er.md":           "---\nstatus: active\nhld: hr\n---\n\n# er\n",
+	"docs/stories/er1.md":        "---\nstatus: ready\nkind: code\nepic: er\n---\n\n# er1\n",
+	".claude-plugin/plugin.json": `{"name": "p", "version": "1.0.0", "repository": "https://github.com/x/p"}` + "\n",
+}
+
+// statusWaitsRepoFx makes the repo.
+func statusWaitsRepoFx(t *testing.T) statusWaitsRepo {
+	t.Helper()
+	fx := statusWaitsRepo{statusTestFx: statusTestSetup(t, true, "120")}
+	fx.url = "https://github.com/" + storyprs.OriginRepo(fx.root+"/origin.git") + "/pull/"
+	for p, body := range statusWaitsBoard {
+		nextArmsWrite(t, fx.proj+"/"+p, body)
+	}
+	nextArmsWrite(t, fx.proj+"/.gitignore", ".swarm/\n")
+	fx.git(t, "init", "-q", "--bare", "-b", "main", fx.root+"/origin.git")
+	fx.git(t, "checkout", "-q", "-b", "main")
+	fx.commit(t, fx.proj, "the board")
+	fx.git(t, "tag", "v1.0.0")
+	fx.git(t, "push", "-q", "origin", "main")
+	fx.git(t, "remote", "set-head", "origin", "main")
+	return fx
+}
+
+// git runs git in the project.
+func (fx statusWaitsRepo) git(t *testing.T, args ...string) {
+	t.Helper()
+	nextArmsRun(t, fx.nextArmsFx, "git", args...)
+}
+
+// commit commits all of the worktree at dir.
+func (fx statusWaitsRepo) commit(t *testing.T, dir, subject string) {
+	t.Helper()
+	fx.git(t, "-C", dir, "add", "-A")
+	fx.git(t, "-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", subject)
+}
+
+// branch makes branch from main with file changed to body, in a worktree beside the project as board-pr
+// names it, and pushes it when pushed.
+func (fx statusWaitsRepo) branch(t *testing.T, branch, file, body string, pushed bool) {
+	t.Helper()
+	dir := fx.proj + "-wt/_" + strings.ReplaceAll(branch, "/", "-")
+	fx.git(t, "worktree", "add", "-q", "-b", branch, dir, "origin/main")
+	nextArmsWrite(t, dir+"/"+file, body)
+	fx.commit(t, dir, branch)
+	if pushed {
+		fx.git(t, "push", "-q", "origin", branch)
+	}
+}
+
+// row is a branch's row.
+func (fx statusWaitsRepo) row(branch string) string {
+	return "  board PR open: " + branch + ", " + strings.TrimSuffix(fx.url, "/pull/") + "/pulls?q=is:open+head:" + branch
+}
+
+// wire is a status run over the project with the merge setting given and base_branches fx.base, started, its errors going to errs.
+func (fx statusWaitsRepo) wire(t *testing.T, merge string, errs *bytes.Buffer) *statusWire {
+	t.Helper()
+	checkout, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &statusWire{c: &call{stdin: strings.NewReader(""), stdout: io.Discard, stderr: errs, store: store.Files{},
+		frame: frame{home: checkout, project: fx.proj, board: fx.proj + "/docs", boardRel: "docs/", boardInRepo: true, agentKinds: "code docs chore",
+			env: statusArmsFrameEnv(fx.nextArmsFx), eventsLog: fx.proj + "/.swarm/events.tsv", settings: []setting{{key: "merge", value: merge}, {key: "base_branches", value: fx.base}}}}}
+	if _, err := s.start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.end)
+	return s
+}
+
+// boardRows is the board PR rows status's waiting gives under the merge setting. A gh call or a line on
+// stderr fails the test.
+func (fx statusWaitsRepo) boardRows(t *testing.T, merge string) string {
+	t.Helper()
+	nextArmsWrite(t, fx.root+"/calls.log", "")
+	var errs bytes.Buffer
+	var rows []string
+	for l := range strings.SplitSeq(fx.wire(t, merge, &errs).waiting(), "\n") {
+		if strings.HasPrefix(l, "  board PR") {
+			rows = append(rows, l)
+		}
+	}
+	calls, err := os.ReadFile(fx.root + "/calls.log")
+	if err != nil || strings.Contains(string(calls), "gh ") || errs.Len() > 0 {
+		t.Errorf("waiting called\n%s(%v)\nand said %q; want no gh and nothing", calls, err, errs.String())
+	}
+	return strings.Join(rows, "\n")
+}
+
+// statusWaitsStory is a story file under epic, with extra front matter.
+func statusWaitsStory(epic, extra string) string {
+	return "---\nstatus: ready\nkind: code\nepic: " + epic + "\n" + extra + "---\n\n# s\n"
+}
+
+// Under merge = human an open board or release PR is the user's to merge, and status says so with a link.
+// If a branch origin lacks were listed, one with no worktree, one WaitingOnUser has a row for, one whose PR
+// ended, or a branch of another kind, or a name used again were left out for its earlier PR's end, this goes
+// red.
+func TestStatusWaitsBoardPR(t *testing.T) {
+	fx := statusWaitsRepoFx(t)
+	const story = "docs/stories/n1.md"
+	fx.branch(t, "board/scope-en", story, statusWaitsStory("en", ""), true)
+	fx.branch(t, "release/v1.1.0", ".claude-plugin/plugin.json", `{"version": "1.1.0"}`, true)
+	fx.branch(t, "board/unpushed", story, statusWaitsStory("en", ""), false)
+	fx.branch(t, "story/n1", story, statusWaitsStory("en", ""), true)
+	fx.branch(t, "release/notes", story, statusWaitsStory("en", ""), true)
+	fx.branch(t, "board/ended", story, statusWaitsStory("en", ""), true)
+	fx.branch(t, "board/gone", story, statusWaitsStory("en", ""), true)
+	fx.git(t, "worktree", "remove", fx.proj+"-wt/_board-gone")
+	fx.branch(t, "board/reused", story, statusWaitsStory("en", ""), true)
+	tip := nextArmsRun(t, fx.nextArmsFx, "git", "rev-parse", "origin/board/ended")
+	nextArmsWrite(t, fx.proj+"/.swarm/pr-ends.tsv", "board/ended\tMERGED\t"+fx.url+"4\t"+strings.TrimSpace(tip)+"\n"+
+		"board/reused\tMERGED\t"+fx.url+"5\t"+strings.Repeat("a", 40)+"\n")
+	// The HLD plan is due its plan, so WaitingOnUser has the row for board/plan-plan.
+	fx.branch(t, "board/plan-plan", story, statusWaitsStory("en", ""), true)
+	want := fx.row("board/reused") + "\n" + fx.row("board/scope-en") + "\n" + fx.row("release/v1.1.0")
+	if got := fx.boardRows(t, "human"); got != want {
+		t.Errorf("the board PR rows are\n%s\nwant\n%s", got, want)
+	}
+	if got, rows := statusWaitsOf(t, fx.run(t).out), "  plan PR awaiting merge: plan\n"+want; got != rows && !strings.HasSuffix(got, "\n"+rows) {
+		t.Errorf("status's Waiting on you is\n%s\nwant it to end\n%s", got, rows)
+	}
+}
+
+// An HLD's grants make a PR the swarm's, as swarm.sh grants says. If the merge setting alone decided, or a
+// PR of an HLD with no grant, of two HLDs, of a file that is no story, or one that changes a costs: line
+// were the swarm's, this goes red. So for a release: every story since the tag is under a release grant.
+func TestStatusWaitsBoardPRGrants(t *testing.T) {
+	fx := statusWaitsRepoFx(t)
+	fx.branch(t, "board/a-granted", "docs/stories/m1.md", statusWaitsStory("em", ""), true)
+	fx.branch(t, "board/b-no-grant", "docs/stories/n1.md", statusWaitsStory("en", ""), true)
+	fx.branch(t, "board/c-costs", "docs/stories/m2.md", statusWaitsStory("em", "costs: money\n"), true)
+	fx.branch(t, "board/d-other-file", "README.md", "# p\n", true)
+	fx.branch(t, "board/e-moved", "docs/epics/em.md", strings.Replace(statusWaitsBoard["docs/epics/em.md"], "hm", "hn", 1), true)
+	fx.branch(t, "release/v1.0.1", ".claude-plugin/plugin.json", `{"version": "1.0.1"}`, true)
+	rest := fx.row("board/b-no-grant") + "\n" + fx.row("board/c-costs") + "\n" + fx.row("board/d-other-file") + "\n" + fx.row("board/e-moved")
+	if got, want := fx.boardRows(t, "human"), rest+"\n"+fx.row("release/v1.0.1"); got != want {
+		t.Errorf("with no story merged since the tag the board PR rows are\n%s\nwant\n%s", got, want)
+	}
+	fx.git(t, "rm", "-q", "docs/stories/er1.md")
+	fx.commit(t, fx.proj, "Build er1 (#2)")
+	fx.git(t, "push", "-q", "origin", "main")
+	if got := fx.boardRows(t, "human"); got != rest {
+		t.Errorf("once a story whose HLD grants release merged the board PR rows are\n%s\nwant\n%s", got, rest)
+	}
+}
+
+// Under merge = agent a board PR is the swarm's until merge holds it. If one with no hold had a row, or the
+// row outlived a later merge line, a freeze only the lead lifts, the user's merge or the PR's end, or a PR
+// whose number starts as another's ended it, this goes red.
+func TestStatusWaitsBoardPRHeld(t *testing.T) {
+	fx := statusWaitsRepoFx(t)
+	fx.branch(t, "board/scope-en", "docs/stories/n1.md", statusWaitsStory("en", ""), true)
+	line := func(pr, outcome string) string {
+		return "2026-12-30T13:02:41Z\tmerge\t" + fx.url + pr + "\tw1:p1\t" + outcome + " ~~ version=0.51.2\n"
+	}
+	hold := line("33", "held: "+fx.url+"33 changes a costs: line in docs/stories/n1.md; the user merges it")
+	row := "  board PR open: " + fx.url + "33"
+	for _, c := range []struct{ name, events, ends, want string }{
+		{"no merge line", "", "", ""},
+		{"held", hold, "", row},
+		{"held for a story, by its slug", strings.Replace(hold, "\t"+fx.url+"33\t", "\tn1\t", 1), "", ""},
+		{"merged after the hold", hold + line("33", "ok"), "", ""},
+		{"held for a release freeze", line("33", "held: release freeze for v1 since 2026; rerun this merge after the lead lifts it"), "", ""},
+		{"ended", hold, "board/other\tCLOSED\t" + fx.url + "33\t" + strings.Repeat("a", 40) + "\n", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			nextArmsWrite(t, fx.proj+"/.swarm/events.tsv", c.events)
+			nextArmsWrite(t, fx.proj+"/.swarm/pr-ends.tsv", c.ends)
+			if got := fx.boardRows(t, "agent"); got != c.want {
+				t.Errorf("the board PR rows are\n%s\nwant\n%s", got, c.want)
+			}
+		})
+	}
+	nextArmsWrite(t, fx.proj+"/.swarm/events.tsv", hold)
+	nextArmsWrite(t, fx.proj+"/.swarm/pr-ends.tsv", "")
+	// With base_branches = dev the PR goes into dev, so its merge is read there.
+	fx.git(t, "push", "-q", "origin", "main:dev")
+	for _, c := range []struct{ name, subject, want string }{
+		{"PR 333 merged", "Plan en, after #33 (#333)", row},
+		{"the user merged it", "Plan en (#33)", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			fx.commit(t, fx.proj, c.subject)
+			fx.git(t, "push", "-q", "origin", "main")
+			fx.base = ""
+			if got := fx.boardRows(t, "agent"); got != c.want {
+				t.Errorf("the board PR rows are\n%s\nwant\n%s", got, c.want)
+			}
+			fx.base = "dev main"
+			if got := fx.boardRows(t, "agent"); got != row {
+				t.Errorf("before dev has the commit the board PR rows are\n%s\nwant\n%s", got, row)
+			}
+			fx.git(t, "push", "-q", "origin", "main:dev")
+			if got := fx.boardRows(t, "agent"); got != c.want {
+				t.Errorf("once dev has the commit the board PR rows are\n%s\nwant\n%s", got, c.want)
+			}
+		})
+	}
+}
+
+// next's gate and the lead queue go by WaitingOnUser. If either new row were added there, they would name a
+// wait they never did: this goes red.
+func TestStatusWaitsNotNext(t *testing.T) {
+	fx := statusWaitsRepoFx(t)
+	fx.branch(t, "board/scope-en", "docs/stories/n1.md", statusWaitsStory("en", ""), true)
+	var errs bytes.Buffer
+	s := fx.wire(t, "human", &errs)
+	s.logins = []string{statusWaitsUnchecked + "x"}
+	rows, err := s.w.wait().WaitingOnUser("", false)
+	if got := strings.Join(rows, "\n"); err != nil || strings.Contains(got, "board PR open") || strings.Contains(got, "login:") {
+		t.Errorf("WaitingOnUser gives\n%s\n%v; want neither a board PR nor a login", got, err)
+	}
+	if got := s.waiting(); !strings.Contains(got, fx.row("board/scope-en")) {
+		t.Errorf("status's waiting rows are\n%s\nwant the board PR's", got)
+	}
+}
