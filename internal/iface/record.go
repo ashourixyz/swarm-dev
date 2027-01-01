@@ -11,7 +11,7 @@ type Record interface {
 	Tables() (number int, there bool, err error)
 }
 
-// ErrRecordUnread is the error of a store that is there and could not be read.
+// ErrRecordUnread is the error of a store that could not be looked for or read, so one may be there.
 var ErrRecordUnread = errors.New("the store cannot be read")
 
 // ErrRecordBusy is the error of a write that the store's lock was not free for in time. It stored nothing.
