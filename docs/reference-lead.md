@@ -1868,6 +1868,7 @@ It never reads herdr.
 A note reaches a conductor whose only live background task is a `swarm.sh` wait, watch or `wait-pr`, once herdr reads it done or idle and its session log shows its turn ended: tell prompts it, though Claude Code still reads its session busy.
 Any other live task, such as a `make test` or a `swarm.sh merge` (which still waits for CI on main after its PR merges), keeps it busy: the note waits in its inbox, and no prompt goes.
 tell prints `noted <conductor>`, and when the prompt went, `noted <conductor>, and prompted it to read its inbox now`.
+A note is not lost when the conductor moves its inbox as tell writes, but it may arrive twice ([the inbox](reference-review-before-closing.md)).
 A note is refused, and tell exits 1, when no conductor will read it:
 
 - its name is a retired conductor's (`conduct-<epic>-done`)

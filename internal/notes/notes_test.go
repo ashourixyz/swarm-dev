@@ -131,6 +131,122 @@ func TestNoteAppendsToTheInbox(t *testing.T) {
 	notesEq(t, "the inbox", "From the lead (2026-12-18T09:00:00Z):\n\none\n\nFrom the lead (2026-12-18T09:00:01Z):\n\ntwo\n\n", r.read(r.base()+".md"))
 }
 
+// notesMover is the real store, but the conductor takes its inbox during each of the first moves appends to
+// it, between the open and the write: it moves it, reads it and deletes it. Then next, when set, is a note
+// that starts the new inbox. It counts the appends to the inbox and keeps what the conductor read. With err
+// set, the append after those moves fails.
+type notesMover struct {
+	store.Files
+	t     *testing.T
+	inbox string
+	moves int
+	next  string
+	err   error
+	tries int
+	took  string
+}
+
+func (s *notesMover) AppendLine(path, line string) error {
+	if path != s.inbox {
+		return s.Files.AppendLine(path, line)
+	}
+	s.tries++
+	if s.tries > s.moves {
+		if s.err != nil {
+			return s.err
+		}
+		return s.Files.AppendLine(path, line)
+	}
+	must := func(err error) {
+		s.t.Helper()
+		if err != nil {
+			s.t.Fatal(err)
+		}
+	}
+	must(s.MkdirAll(filepath.Dir(path)))
+	f, err := s.OpenOutput(path, false)
+	must(err)
+	reading := strings.TrimSuffix(path, ".md") + ".reading.md"
+	must(os.Rename(path, reading))
+	got, err := os.ReadFile(reading)
+	must(err)
+	s.took += string(got)
+	must(os.Remove(reading))
+	if s.next != "" {
+		must(s.Files.AppendLine(path, s.next))
+	}
+	_, err = f.Write([]byte(line + "\n"))
+	must(err)
+	return f.Close()
+}
+
+// notesMoving is a rig mid-turn whose inbox holds an old note and moves as s says.
+func notesMoving(t *testing.T, s *notesMover) *notesRig {
+	r := newNotesRig(t)
+	r.state = notesBusy
+	s.t, s.inbox = t, r.file(".swarm/inbox/"+notesName+".md", "old\n")
+	r.deps.Store = s
+	return r
+}
+
+// A note whose inbox is moved, read and deleted between the open and the write is in the new inbox, once,
+// whether another note started that one or not. With one write alone, this goes red: no inbox holds it.
+func TestANoteLandsWhenTheInboxMovesMidWrite(t *testing.T) {
+	const want = "From the lead (2026-12-18T09:00:00Z):\n\nstart s2\n\n"
+	for name, c := range map[string]struct {
+		s    notesMover
+		want string
+	}{
+		"no new inbox":                  {notesMover{moves: 1}, want},
+		"a new inbox with another note": {notesMover{moves: 1, next: "start s9\n"}, "start s9\n\n" + want},
+		"it moves until the last try":   {notesMover{moves: notesLandTries - 1}, want},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := notesMoving(t, &c.s)
+			notesEq(t, "the noted line", "noted conduct-e", r.note("start s2"))
+			notesEq(t, "what the conductor read before", "old\n", c.s.took)
+			notesEq(t, "the new inbox", c.want, r.read(c.s.inbox))
+			notesEq(t, "the writes", c.s.moves+1, c.s.tries)
+		})
+	}
+}
+
+// A note to an inbox that does not move is written once.
+func TestANoteIsWrittenOnceWhenTheInboxStays(t *testing.T) {
+	s := &notesMover{}
+	r := notesMoving(t, s)
+	r.note("start s2")
+	notesEq(t, "the writes", 1, s.tries)
+	notesEq(t, "the inbox", "old\nFrom the lead (2026-12-18T09:00:00Z):\n\nstart s2\n\n", r.read(s.inbox))
+}
+
+// A note that did not land is no noted line: a write that fails, the first or the one after a move, and an
+// inbox that moves during every try, which stops at the last.
+func TestANoteThatDidNotLandIsNotNoted(t *testing.T) {
+	full := errors.New("disk full")
+	for name, c := range map[string]struct {
+		s     notesMover
+		tries int
+		want  string
+	}{
+		"the write fails":              {notesMover{err: full}, 1, "disk full"},
+		"the write after a move fails": {notesMover{moves: 1, err: full}, 2, "disk full"},
+		"it moves every time": {notesMover{moves: notesLandTries + 1}, notesLandTries,
+			"moved during each of 5 writes, so it may have missed the note; send it again"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := notesMoving(t, &c.s)
+			line, err := Note(r.deps, notesName, r.pane, r.file("note", "start s2"))
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Errorf("Note's error = %v, want one that says %q", err, c.want)
+			}
+			notesEq(t, "the noted line", "", line)
+			notesEq(t, "the writes", c.tries, c.s.tries)
+			notesEq(t, "a later check", 0, len(r.starts))
+		})
+	}
+}
+
 // A note with a Sender is headed with it, and the next, with none, with the lead.
 func TestNoteIsHeadedWithItsSender(t *testing.T) {
 	r := newNotesRig(t)

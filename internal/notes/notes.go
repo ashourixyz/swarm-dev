@@ -7,6 +7,7 @@
 package notes
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -43,6 +44,12 @@ const (
 	notesIdle = "idle"
 	notesBusy = "busy"
 )
+
+// notesLandTries is how many times Note writes a note to an inbox that keeps moving before it gives up.
+const notesLandTries = 5
+
+// notesMoved is Note's error once it has given up: the inbox moved during every one of the tries.
+const notesMoved = "its inbox %s moved during each of %d writes, so it may have missed the note; send it again"
 
 // notesLead is who a note with no Sender is from.
 const notesLead = "the lead"
@@ -119,7 +126,7 @@ func (d Deps) report(epic string) (string, bool) {
 // state (UpgradeState, not cut) refuses it with ErrGone before anything lands, and so does a report the
 // conductor wrote (ErrReported), since it reads its inbox no more. Otherwise it appends
 // `From <sender> (<UTC time>):` (Sender, or `the lead` for none), a blank line, the file and a blank line to the inbox in one write, built
-// first so the conductor's mv never takes half a note, marks each queued: head seen (QueuedSent), gives a
+// first so the conductor's mv never takes half a note, and again when the inbox moved meanwhile (notesLand), marks each queued: head seen (QueuedSent), gives a
 // review agent's .swarm/reviews/*.stop.md its .told marker, and wakes the conductor (Wake). It gives the
 // noted line, which says when the wake prompt went.
 func Note(d Deps, name, pane, file string) (string, error) {
@@ -137,7 +144,7 @@ func Note(d Deps, name, pane, file string) (string, error) {
 	base := d.Inbox(name)
 	head := "From " + d.sender() + " (" + d.Now().UTC().Format(notesStamp) + "):\n\n"
 	msg := strings.TrimRight(head+string(body), "\n")
-	if err := d.Store.AppendLine(base+".md", msg+"\n"); err != nil {
+	if err := notesLand(d, base+notesExt, msg+"\n"); err != nil {
 		return "", err
 	}
 	QueuedSent(d, file)
@@ -147,6 +154,28 @@ func Note(d Deps, name, pane, file string) (string, error) {
 		line += notesPrompted
 	}
 	return line, nil
+}
+
+// notesLand appends text to inbox, then reads inbox back to see that text is in it. A conductor takes its
+// inbox with a plain mv, then reads and deletes it, and all of that can fall between AppendLine's open and
+// its write: the text is then in a file nobody reads again. Text that is at inbox after the write goes along
+// with any later mv, so it is read. Text that is not there may have been missed, so it is written again, up
+// to notesLandTries times. An inbox moved just after the write looks the same, so the conductor may read a
+// note twice.
+func notesLand(d Deps, inbox, text string) error {
+	for range notesLandTries {
+		if err := d.Store.AppendLine(inbox, text); err != nil {
+			return err
+		}
+		got, err := d.Store.ReadFile(inbox)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		if bytes.Contains(got, []byte(text+"\n")) {
+			return nil
+		}
+	}
+	return fmt.Errorf(notesMoved, inbox, notesLandTries)
 }
 
 // sender is who the note is from: Sender, or the lead for none.

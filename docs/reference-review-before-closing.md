@@ -397,6 +397,9 @@ fails, saying the agent may or may not have it. To reach a busy conductor, the l
 - A note from any other pane is headed `From the lead (<UTC time>):`, and so is one whose pane cannot be matched to a running agent of this project.
 - A note to a conductor that has written its report is refused with the exit: read the report, close the conductor, and start a new one with `swarm.sh conduct <epic>` or `swarm.sh conduct --backlog`.
 - That note's text goes to the lead, as does one to a conductor that has retired or is gone ([reference-lead.md](reference-lead.md#the-lead)).
+- A note is not lost when the conductor moves its inbox while `tell` writes: `tell` reads the inbox back, and writes the note again when it is not there.
+- So a note may arrive twice, under the same header both times.
+- When the inbox moved during each of 5 writes, `tell` exits 1 and says to send the note again.
 
 A conductor
 whose turn has ended (idle, or busy only with background jobs, as `upgrade` reads it) also gets a
