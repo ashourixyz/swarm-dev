@@ -126,7 +126,7 @@ func readerNonfixPortForm(c *call) int {
 // whatever it answers.
 func readerNonfixPortLine(c *call, d release.Deps, args []string, wait int, stop context.Context) (string, error) {
 	n, into, branch := args[1], args[3], args[4] // outcome-scan: ok the form's own arguments, no file
-	o, deps := droppedCmdOpts(c, wait), droppedCmdDeps(c, prFetchRepo, prFetchHost, stop).Fetch
+	o, deps := droppedCmdOpts(c, wait), droppedCmdDeps(c, prFetchRepo, waitGithubHost(c, prFetchHost), stop).Fetch
 	deps.RepoDir = func(string) (string, error) { return d.ProjectDir, nil }
 	got, err := merge.PRFetch(deps, merge.PRFetchArgs{Who: readerNonfixPort, Repo: args[0], N: n, Head: args[2], Base: into,
 		ID: o.ID, Fetch: o.Fetch, FetchSpec: o.FetchSpec, Moved: wait})

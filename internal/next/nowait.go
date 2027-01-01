@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
 )
 
 // NoWaitMinutes is how long the lead must be quiet before the line prints: no wait --lead poll and
@@ -26,15 +28,25 @@ const NoWaitMinutes = 15
 // NoWaitCommand is what a running wait --lead's ps command line holds, as lead_holder greps for it.
 const NoWaitCommand = "swarm.sh wait --lead"
 
+// The events.tsv line next logs when it prints the line, once for each time the watch stopped: wait
+// --lead's own event for a line that wakes the lead, with this line's kind. flow counts it among what the
+// swarm noticed first.
+const (
+	NoWaitEvent   = "lead-woken"
+	NoWaitTarget  = "-"
+	NoWaitOutcome = "ok (no-wait)"
+)
+
 // The line's words around its age in whole minutes.
 const (
 	noWaitHead = "no-wait: no swarm.sh wait --lead has run for "
 	noWaitTail = " min, exit: swarm.sh wait --lead, in the background"
 )
 
-// events.tsv's columns the rule reads: the time and the pane (append_event's 1st and 4th).
+// events.tsv's columns the rule reads: the time, the command and the pane (append_event's 1st, 2nd and 4th).
 const (
 	noWaitTimeCol = 0
+	noWaitCmdCol  = 1
 	noWaitPaneCol = 3
 	noWaitMinCols = 4
 )
@@ -126,11 +138,37 @@ func noWaitRunning(d NoWaitDeps) (bool, error) {
 	return strings.Contains(cmd, NoWaitCommand), nil
 }
 
+// NoWaitLogged reports whether events.tsv already has the line's event for this stop of the watch: one at
+// or after seen's mtime, the watch's last poll.
+func NoWaitLogged(st NoWaitStore, seenFile, eventsFile string) (bool, error) {
+	info, err := st.Stat(seenFile)
+	if err != nil {
+		return false, fmt.Errorf("reading %s: %w", seenFile, err)
+	}
+	at, err := noWaitNewest(st, eventsFile, info.ModTime(), noWaitOwn)
+	if err != nil {
+		return false, fmt.Errorf("reading %s: %w", eventsFile, err)
+	}
+	return !at.IsZero(), nil
+}
+
+// noWaitOwn is whether cols is the line's own event.
+func noWaitOwn(cols []string) bool {
+	return cols[noWaitCmdCol] == NoWaitEvent && eventsoutcome.Outcome(cols) == NoWaitOutcome
+}
+
 // noWaitPaneEvent is the time of the newest events.tsv line from pane at or after cutoff, the zero
+// time for none. The line's own event is no work of the lead's, so it does not count: it would hide the
+// line from the next run.
+func noWaitPaneEvent(st NoWaitStore, file, pane string, cutoff time.Time) (time.Time, error) {
+	return noWaitNewest(st, file, cutoff, func(cols []string) bool { return cols[noWaitPaneCol] == pane && !noWaitOwn(cols) })
+}
+
+// noWaitNewest is the time of the newest events.tsv line at or after cutoff that match takes, the zero
 // time for none. It reads the file's tail, newest line first, and stops at the first line older than
 // cutoff; while every line it read is newer and the file holds more, it reads a longer tail. A missing
 // file has none.
-func noWaitPaneEvent(st NoWaitStore, file, pane string, cutoff time.Time) (time.Time, error) {
+func noWaitNewest(st NoWaitStore, file string, cutoff time.Time, match func(cols []string) bool) (time.Time, error) {
 	for n := int64(noWaitTailFirst); ; n *= noWaitTailGrowth {
 		tail, size, err := st.ReadTail(file, n)
 		if errors.Is(err, fs.ErrNotExist) {
@@ -144,17 +182,17 @@ func noWaitPaneEvent(st NoWaitStore, file, pane string, cutoff time.Time) (time.
 			// The first line may be cut: only lines after its newline are whole.
 			_, tail, _ = bytes.Cut(tail, []byte("\n"))
 		}
-		found, passed := noWaitScan(tail, pane, cutoff)
+		found, passed := noWaitScan(tail, cutoff, match)
 		if !found.IsZero() || passed || whole {
 			return found, nil
 		}
 	}
 }
 
-// noWaitScan walks lines from the last: found is the time of the first line from pane at or after
+// noWaitScan walks lines from the last: found is the time of the first line match takes at or after
 // cutoff, zero for none, and passed is a line before cutoff reached first. A line with no time it can
 // read is skipped.
-func noWaitScan(tail []byte, pane string, cutoff time.Time) (found time.Time, passed bool) {
+func noWaitScan(tail []byte, cutoff time.Time, match func(cols []string) bool) (found time.Time, passed bool) {
 	lines := strings.Split(strings.TrimRight(string(tail), "\n"), "\n")
 	for i := len(lines) - 1; i >= 0; i-- {
 		cols := strings.Split(lines[i], "\t")
@@ -168,7 +206,7 @@ func noWaitScan(tail []byte, pane string, cutoff time.Time) (found time.Time, pa
 		if t.Before(cutoff) {
 			return time.Time{}, true
 		}
-		if cols[noWaitPaneCol] == pane {
+		if match(cols) {
 			return t, false
 		}
 	}

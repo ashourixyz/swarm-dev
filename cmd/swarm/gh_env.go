@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"path/filepath"
+	"slices"
 	"strconv"
 
 	"github.com/redscaresu/swarm-dev/cmd/ghshim/shim"
@@ -36,6 +37,18 @@ func ghEnvHosts(project string) (plain, conditional gh.Host) {
 	plain = gh.Host{Env: []string{rate}}
 	conditional = gh.Host{Env: []string{rate, ghEnvEtag + "=" + filepath.Join(swarm, "gh-etag")}}
 	return plain, conditional
+}
+
+// ghEnvConditional is host with its REST reads conditional, as ghEnvHosts' second one's are. A host that
+// is no gh.Host, a test's stand-in, is given as it is.
+func ghEnvConditional(host iface.CodeHost, project string) iface.CodeHost {
+	h, ok := host.(gh.Host)
+	if !ok {
+		return host
+	}
+	_, conditional := ghEnvHosts(project)
+	h.Env = append(slices.Clone(h.Env), conditional.Env...)
+	return h
 }
 
 // ghEnvPollGetenv is getenv with the poll cache's names set for one read, the overlay merge.Deps

@@ -6,6 +6,11 @@ on, run `/plug\ in/it\'s/bin/swarm.sh _red-runs s1 https://github.com/o/svc/pull
 https://github.com/o/svc/pull/7. A red run it cannot close, it records for the conductor's report and prints as `not closed:`:
 put that line in your reply, and go on whatever it exits. It runs before review, since review can
 tell the conductor its last story is done, and a record made after the conductor's report misses it.
+When the last line of a `_review-threads`, `_pr-ready`, `review` or `merge` run starts `rate limited:`,
+GitHub's GraphQL budget is spent. That is no failure to read, no `held:` and no stop note, whatever the
+lines above it say. Run `/plug\ in/it\'s/bin/swarm.sh wait-github` in the background (Bash run_in_background) and wait
+for it to exit, then run the same command once more, from the start. After a fourth such line for one
+command, wait no more: it has failed as its other lines say, so stop as this brief has it for them.
 Then hand the PR on. The builder opened it as a draft, which nobody can merge, so first run
 `/plug\ in/it\'s/bin/swarm.sh _pr-ready s1 https://github.com/o/svc/pull/7`. It marks the PR ready for review when /p r/it's proj/.swarm/reviews/s1.md is a pass of the PR's head and the PR
 is a draft, and leaves a PR that is not a draft as it is. When it exits 5 (`not marked ready:`, as

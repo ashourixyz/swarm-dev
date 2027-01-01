@@ -247,17 +247,27 @@ func TestReadHelpers(t *testing.T) {
 			t.Errorf("RepoOf(%q) = %q, want %q", in, got, want)
 		}
 	}
-	if got := Spent("10 5000 2000000\n", now); !strings.Contains(got, "10 of 5000 REST calls left") {
-		t.Errorf("Spent on a spent budget: %q", got)
-	}
-	if got := Spent("4000 5000 2000000\ngraphql 0 5000 2000000\n", now); !strings.Contains(got, "0 of 5000 GraphQL points left") {
-		t.Errorf("Spent on a spent GraphQL budget beside a REST one with calls left: %q", got)
-	}
-	if got := Spent("4000 5000 2000000\ngraphql 4000 5000 2000000\n", now) + Spent("10 5000 10\n", now); got != "" {
-		t.Errorf("Spent on a budget with calls left, or past its reset: %q", got)
-	}
 	if got := Age(59*60) + " " + Age(125*60) + " " + Age(-5); got != "59m 2h05m 0m" {
 		t.Errorf("Age: %q", got)
+	}
+}
+
+// One budget alone still reads the PRs by its own form, so stalls and the lead's drive that stopped on it
+// would miss a passed PR for up to an hour. With both spent they stop, until the sooner reset.
+func TestSpentTakesBothBudgets(t *testing.T) {
+	for _, rate := range []string{
+		"10 5000 2000000\n", "graphql 0 5000 2000000\n", "10 5000 2000000\ngraphql 4000 5000 2000000\n", "4000 5000 2000000\ngraphql 0 5000 2000000\n",
+		"10 5000 10\ngraphql 0 5000 2000000\n", "10 5000 2000000\ngraphql 0 5000 10\n", "10 5000 2000000\ngraphql none\n", "",
+	} {
+		if got := Spent(rate, now); got != "" {
+			t.Errorf("Spent(%q) = %q, want none: a budget has room, or its reset has passed", rate, got)
+		}
+	}
+	const want = "GitHub's API budgets are both spent until 1970-01-24T03:33:20Z, when the sooner resets (10 of 5000 REST calls and 0 of 5000 GraphQL points left)"
+	for _, rate := range []string{"10 5000 2000000\ngraphql 0 5000 2003600\n", "10 5000 2003600\ngraphql 0 5000 2000000\n"} {
+		if got := Spent(rate, now); got != want {
+			t.Errorf("Spent(%q) = %q, want %q", rate, got, want)
+		}
 	}
 }
 

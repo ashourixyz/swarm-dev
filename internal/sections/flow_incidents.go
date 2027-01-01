@@ -77,7 +77,8 @@ type flowIncidentsTally struct {
 //   - It prints the incidents per day and kind; after a blank line the stops per epic and kind
 //     (- for an agent with none), only that epic's with --epic; then the incidents per kind and cause
 //     (- for none); the stalled incidents and stalled step-ups with their bg, test and sign as
-//     written (- when absent) and their event; and the false stalls line.
+//     written (- when absent) and their event; the false stalls line; and who noticed first
+//     (flow_noticed.go).
 //
 // Where the Python raises, it fails through in.Fail: a row with no epic or slug column gives
 // KeyError's text, and a time whose local day leaves years 1..9999 gives OverflowError's. An
@@ -118,7 +119,7 @@ func flowIncidents(in Input) int {
 	if err != nil {
 		return in.Fail(err.Error())
 	}
-	if _, err := io.WriteString(in.Stdout, flowIncidentsReport(t, arg["epic"])); err != nil {
+	if _, err := io.WriteString(in.Stdout, flowIncidentsReport(t, arg["epic"])+flowNoticed(lines, t.causes, arg["since"], arg["until"])); err != nil {
 		return 1
 	}
 	return 0
@@ -234,7 +235,7 @@ func flowIncidentsCount(lines [][]string, epicOf map[string]string, since, until
 	return t, nil
 }
 
-// flowIncidentsReport is the section's text; epic, when set, keeps only its own stops.
+// flowIncidentsReport is the section's text up to who noticed first; epic, when set, keeps only its own stops.
 func flowIncidentsReport(t flowIncidentsTally, epic string) string {
 	var b strings.Builder
 	b.WriteString("day\tkind\tincidents\n")

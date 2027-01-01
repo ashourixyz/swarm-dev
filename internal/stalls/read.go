@@ -176,24 +176,33 @@ const graphqlWord = "graphql"
 
 // Spent is why the PR reads wait, given .swarm/gh-rate's text as the gh shim and the poll loops
 // leave it: a REST line `<remaining> <limit> <reset epoch>` and a GraphQL line `graphql <remaining>
-// <limit> <reset epoch>`, either one alone. gh pr list spends GraphQL's points, and a fallback REST's
-// calls, so a read waits while either is under rateStopPercent of its limit with its reset still
-// ahead, as rate_spent judges each. It is "" when neither is spent; a line that does not parse is
+// <limit> <reset epoch>`, either one alone. The reads go by the budget that has room, so they wait only
+// while both are under rateStopPercent of their limits with their resets still ahead, as rate_spent
+// judges each, and until the sooner reset. It is "" otherwise; a line that is missing or does not parse is
 // not spent.
 func Spent(rate string, now float64) string {
+	var left []string
+	var sooner int64
 	for _, line := range strings.Split(rate, "\n") {
 		f := strings.Fields(line)
 		api := "REST calls"
 		if len(f) == 4 && f[0] == graphqlWord {
 			f, api = f[1:], "GraphQL points"
 		}
-		left, limit, reset, ok := budget(f)
-		if ok && left*100 < rateStopPercent*limit && float64(reset) > now {
-			return fmt.Sprintf("GitHub's API budget is spent until %s, when it resets (%d of %d %s left)",
-				time.Unix(reset, 0).UTC().Format("2006-01-02T15:04:05Z"), left, limit, api)
+		n, limit, reset, ok := budget(f)
+		if !ok || n*100 >= rateStopPercent*limit || float64(reset) <= now {
+			continue
+		}
+		left = append(left, fmt.Sprintf("%d of %d %s", n, limit, api))
+		if sooner == 0 || reset < sooner {
+			sooner = reset
 		}
 	}
-	return ""
+	if len(left) < 2 {
+		return ""
+	}
+	return fmt.Sprintf("GitHub's API budgets are both spent until %s, when the sooner resets (%s left)",
+		time.Unix(sooner, 0).UTC().Format("2006-01-02T15:04:05Z"), strings.Join(left, " and "))
 }
 
 // budget is the remaining, limit and reset of a budget line's three fields, base 10, and false when
