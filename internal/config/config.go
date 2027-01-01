@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/redscaresu/swarm-dev/internal/quiethours"
 )
 
 // defaultSource is a setting's Source when no line of the file set it.
@@ -244,6 +246,10 @@ func check(name, value, home string) (string, string) {
 		// A load average per core: digits with an optional fraction, not zero.
 		if value != "off" && (!loadRE.MatchString(value) || !strings.ContainsAny(value, "123456789")) {
 			return value, bad("off or a positive number such as 1.5, a load average per core")
+		}
+	case "quiet_hours":
+		if _, err := quiethours.Parse(value); err != nil {
+			return value, bad(err.Error())
 		}
 	case "bot_logins":
 		// GitHub logins, a bot's with its [bot], separated by commas or blanks.
