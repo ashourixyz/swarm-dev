@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/events"
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -75,11 +76,13 @@ type leadCmdDeps struct {
 	agents iface.AgentRunner // its Processes reads the session's start, its ProcessesWide whether it is in the background
 	getenv func(string) string
 	now    func() time.Time
+	list   func(project string) // adds the project to the list of this machine's projects (waitsProjectsAdd)
 }
 
 func init() {
 	register("lead", entry{needsFrame: true, run: func(c *call) int {
-		return leadCmd(c, leadCmdDeps{store: c.store, agents: herdr.Runner{}, getenv: os.Getenv, now: clock.Real})
+		return leadCmd(c, leadCmdDeps{store: c.store, agents: herdr.Runner{}, getenv: os.Getenv, now: clock.Real,
+			list: func(project string) { waitsProjectsAdd(os.LookupEnv, store.Files{}, c.stderr, project) }})
 	}})
 }
 
@@ -92,7 +95,7 @@ func init() {
 //     leadCmdAgentExit, each with one line;
 //   - no board, no session id or one ValidID refuses, and a lead file Read refuses each print why no
 //     lead is recorded and exit 0, a bad file with one warning on stderr naming its line;
-//   - Claim. Already and Refused, by id, write nothing and log nothing, and read no ps but for a
+//   - Claim. Already and Refused, by id, leave the lead file and log nothing, and read no ps but for a
 //     refused id whose CLAUDE_PID is the lead row's: an old id of the lead's own process is the lead;
 //   - otherwise one ps read gives the start of CLAUDE_PID. A caller that is the lead's process under a
 //     new id rekeys: its row keeps the lead with the new id. One that is a superseded session's
@@ -104,6 +107,10 @@ func init() {
 // After an append it reads the file again and prints what the replay says: took, took-from, rekeyed,
 // or superseded when another claim landed after its own. Only took, took-over and rekeyed log a lead
 // line. A failed append warns and prints the no-lead line. Every path past the agent check exits 0.
+//
+// Each run that ends with its session the lead, a take-back's too, also adds the project to the list of this
+// machine's projects (leads) when it is not there. That says so, or why it could not, on stderr, and changes
+// neither the line on stdout nor the exit.
 //
 // --take-back is the user's typed command, which takes the lead back even for a superseded session
 // (TakeBack): it reads ps for its start, appends a take-back row unless it leads already, reads the
@@ -185,10 +192,10 @@ func (r *leadCmdRun) claim() int {
 	out := state.Claim(r.id, pid, leadfile.NoStart, r.d.now())
 	switch out.Result {
 	case leadfile.Already:
-		return leadCmdSay(r.c, leadCmdLineAlready)
+		return r.leads(leadCmdLineAlready)
 	case leadfile.Refused:
 		if r.leadsByProcess(state.LeadRow, pid) {
-			return leadCmdSay(r.c, leadCmdLineAlready)
+			return r.leads(leadCmdLineAlready)
 		}
 		return leadCmdSay(r.c, leadfile.SupersededLine(out.At))
 	}
@@ -218,7 +225,7 @@ func (r *leadCmdRun) takeBack() int {
 	start := r.start(pid)
 	out := leadfile.Replay(rows).TakeBack(r.id, pid, start, r.d.now())
 	if out.Result == leadfile.Already {
-		return leadCmdSay(r.c, leadCmdLineAlready)
+		return r.leads(leadCmdLineAlready)
 	}
 	if err := r.file.Append(*out.Row); err != nil {
 		return r.c.die(leadCmdTakeBackExit, fmt.Sprintf(leadCmdLineNoBack, err.Error()))
@@ -265,6 +272,15 @@ func (r *leadCmdRun) settle(pid int, start string) int {
 	}
 	if err := r.log.Append(r.d.now(), leadCmdCommand, r.id, outcome); err != nil {
 		_, _ = fmt.Fprintln(r.c.stderr, "lead: no "+events.LogFile+" line: "+err.Error())
+	}
+	return r.leads(line)
+}
+
+// leads ends a run whose session is the lead: the project goes on the list of this machine's projects, but
+// for the forbidden checkout, whose lead file takes no row either, and line is printed.
+func (r *leadCmdRun) leads(line string) int {
+	if !r.file.Forbidden {
+		r.d.list(r.c.frame.project)
 	}
 	return leadCmdSay(r.c, line)
 }
