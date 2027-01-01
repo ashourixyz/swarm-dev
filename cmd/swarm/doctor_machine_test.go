@@ -126,7 +126,8 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 				initMust(t, os.WriteFile(root+"/gocache/0a/x-d", make([]byte, c.cached), 0o644))
 			}
 			for k, v := range map[string]string{envPath: root + "/bin", envHerdr: c.inHerdr, envClaudeConfig: root + "/cc", envUserHome: root + "/home",
-				envCodexHome: root + "/codex", "USER": doctorOutsideUser, "GOCACHE": root + "/gocache", "GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_NOSYSTEM": "1"} {
+				envCodexHome: root + "/codex", "USER": doctorOutsideUser, "GOCACHE": root + "/gocache", "GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_NOSYSTEM": "1",
+				"CLAUDE_CODE_USE_BEDROCK": "", "CLAUDE_CODE_USE_FOUNDRY": "", "CLAUDE_CODE_USE_VERTEX": ""} {
 				t.Setenv(k, v)
 			}
 			initMust(t, exec.Command("git", "-C", root+"/proj", "init", "-q").Run())
