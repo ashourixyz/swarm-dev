@@ -30,6 +30,8 @@ Out of scope: what the store holds, a damaged or newer store, and any command th
 
 **Constraints:** the parent's Constraints and Non-goals hold here.
 
+**Releases:** none is cut between the merge of `sqlite-adapter` and the merge of `release-licences`. The driver's licences ask for their text in every binary copy, and a release in that gap would leave it out.
+
 **Areas:** go.mod:the require block, go.sum, .github/workflows/go.yml:go.sum is absent or empty, .github/workflows/go.yml:go list -m all, .github/workflows/release.yml:the licence files, .github/dependabot.yml:gomod, internal/layers/imports_test.go:the adapter rows, internal/iface/record.go, internal/adapter/sqlite/sqlite.go, scripts/build.sh:the licence files, AGENTS.md:the standard library rule, docs/reference-building.md:the driver's bumps
 
 **Your part:** none.
