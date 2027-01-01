@@ -100,7 +100,7 @@ printf '2026-10-01\treview\treview-s\tclaude\topus\thigh\tsess-r\n' >> "$P/.swar
 printf '%s\n' "conduct-e w:2 idle" "review-s w:3 idle" >> "$R/agents"; echo > "$R/pane-w:2"; echo > "$R/pane-w:3"
 echo "w:2 conduct-e" > "$P/.swarm/state/conduct-e"; echo "w:3 review-s" > "$P/.swarm/state/review-s"
 mkdir -p "$P/.swarm/reviews"; echo "$H" > "$P/.swarm/reviews/s.head"; echo "a note" > "$R/note.md"
-printf '[url "%s/github.com/"]\n\tinsteadOf = https://github.com/\n' "$R" > "$R/gitconfig"
+printf '[url "%s/github.com/"]\n\tinsteadOf = https://github.com/\n[user]\n\tname = t\n\temail = t@t\n\tuseConfigOnly = true\n' "$R" > "$R/gitconfig"
 ago 3 > "$R/updated"
 cat > "$R/pr.json" << END
 {"url":"$PR","number":7,"title":"s","body":"","state":"OPEN","isDraft":false,"draft":false,"isCrossRepository":false,"mergeable":"MERGEABLE",
