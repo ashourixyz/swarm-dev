@@ -241,6 +241,29 @@ func TestTookFrom(t *testing.T) {
 	}
 }
 
+// A lead that took over and was then resumed has its new process in LeadRow, and still took the lead from the
+// same session at the same time. If Replay put the whole new row in LeadRow, the time would be the resume's;
+// if it skipped the row, or took a row with no pid or no start, the process would be wrong: red.
+func TestReplayResumedLead(t *testing.T) {
+	const resumed = "Sun Dec 14 11:00:00 2026"
+	s := Replay([]Row{
+		{Kind: KindClaim, Session: "sess-a", Pid: 4242, Start: leadfileTestStart, At: leadfileTestAt(1)},
+		{Kind: KindClaim, Session: "sess-b", Pid: 77, Start: leadfileTestStart, At: leadfileTestAt(2)},
+		{Kind: KindClaim, Session: "sess-b", Pid: 88, Start: resumed, At: leadfileTestAt(3)},
+		{Kind: KindClaim, Session: "sess-b", Pid: 99, Start: NoStart, At: leadfileTestAt(4)},
+		{Kind: KindClaim, Session: "sess-b", Pid: 0, Start: leadfileTestStart, At: leadfileTestAt(5)},
+	})
+	want := Row{Kind: KindClaim, Session: "sess-b", Pid: 88, Start: resumed, At: leadfileTestAt(2)}
+	if s.Lead != "sess-b" || s.LeadRow != want {
+		t.Errorf("lead = %q, %+v; want sess-b, %+v", s.Lead, s.LeadRow, want)
+	}
+	from, at, ok := s.TookFrom("sess-b")
+	if !ok || from.Session != "sess-a" || from.Pid != 4242 || !at.Equal(leadfileTestAt(2)) {
+		t.Errorf("TookFrom(sess-b) = %+v, %s, %v; want sess-a (pid 4242) at %s", from, at, ok, leadfileTestAt(2))
+	}
+	leadfileTestSuperseded(t, s, "sess-a", leadfileTestAt(2), "sess-b")
+}
+
 // If a session were matched by a prefix of its id, or a ps row by a prefix of its pid, a case here
 // goes red.
 func TestMatchesWholeIDsAndPids(t *testing.T) {

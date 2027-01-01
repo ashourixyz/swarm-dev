@@ -190,6 +190,22 @@ func TestOldLeads(t *testing.T) {
 	}
 }
 
+// The lead new resumed in pid 950, and its row says so: --stop-old-lead stops the superseded session's wait and
+// nothing of the lead's. If the lead row still named 900, which has gone, the root would read as shared and 101
+// would get no TERM; if the lead's own session were listed, 951 would get one: red either way.
+func TestStopOldLeadsAfterAResume(t *testing.T) {
+	tree := strings.Replace(strings.Replace(oldleadTestTree, "900  1 "+oldleadTestRoot, "950  1 "+oldleadTestLater, 1), "901  900 ", "951  950 ", 1)
+	w := &oldstopTestWorld{reads: []oldstopTestRead{{ps: tree + oldleadTestPs("101", "100", oldleadTestLater, "swarm.sh wait --lead")}}}
+	got, err := oldstopTestRun(oldleadTestStore{text: oldleadTestRows + oldleadTestRow("new", "950", oldleadTestLater)}, w)
+	want := oldstopHead + "  session old, pid 100:\n    target  101  wait --lead  sent TERM, still running\n"
+	if err != nil || got != want {
+		t.Errorf("StopOldLeads: error %v, printed:\n%s\nwant no error and:\n%s", err, got, want)
+	}
+	if log, want := strings.Join(w.log, ", "), "ps, ps, TERM 101, sleep 2s, ps"; log != want {
+		t.Errorf("calls: %s; want %s", log, want)
+	}
+}
+
 // No text of a command line reaches the output, whatever the process is: a target, one kept, one in a
 // merge, or the root. If a line printed the command, the token or the escape byte would show.
 func TestOldLeadsPrintsNoCommandLine(t *testing.T) {
