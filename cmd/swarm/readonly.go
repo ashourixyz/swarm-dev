@@ -20,6 +20,8 @@ import (
 // the board PR that optimise --file runs log theirs. outcomes, and flow and dataset, which run it, append to
 // .swarm/outcomes-prs.tsv, their cache of finished stories' PRs. status and next each append a row to
 // .swarm/run-times.tsv (mainTimed). _step keeps next's step in .swarm/step-cache.
+// doctor writes the test row of .swarm/notified.tsv when it sends a test notification. Its --asked-file form
+// writes the yes row and logs its own doctor line, so a refused one logs none.
 var readOnly = []string{
 	"_base",
 	"_base-merged",

@@ -206,14 +206,31 @@ It prints one line per check, in this order:
 - The merge rule: with `merge = agent`, Claude Code's settings allow `swarm.sh merge`, as `swarm.sh init` checks it.
 - Go's build cache, with `go` on PATH: its size and folder, and whether it is over `go_cache_gb`. A large cache can fill the disk, but it is never `missing:`, and doctor trims nothing.
   Only `swarm.sh tidy --yes` in swarm-dev's own repo trims it ([reference-models.md § Settings](reference-models.md#settings)). In another project, `go clean -cache` empties it; run that with no build going, as it can fail one.
+- The notification: doctor sends one test desktop notification on each run until you say you saw one.
+  Its line is never `missing:`.
+  - After a test, the line is `not confirmed: notification: ...`, since a Mac can report success with its notifications off.
+    Claude asks you whether you saw it.
+  - If you did, Claude writes your words to a file and runs `swarm.sh doctor --asked-file <file>`.
+    That logs the words, and from then on the line is `ok: notification: you said on <date> that you saw the test` and no test is sent.
+  - If you did not, on a Mac allow Script Editor in System Settings > Notifications and turn off any Focus.
+    Then run doctor again.
+  - A test that could not be sent is `not confirmed:` too, with the reason.
+  - In your `quiet_hours` no test is sent, and the line says when they end.
+  - Over SSH, with no desktop session, or on Linux with no `notify-send`, the line says the machine shows none and why, so you get only the list, `swarm.sh waits`.
+  - In an agent's session, in codex's sandbox or with `SWARM_NOTIFY=off`, the line is `ok: notification: not checked (<why>)`.
 
-Each line is `ok: <check>: <what it found>` or `missing: <check>: <what it is for>. Fix: <command>`.
+`swarm.sh doctor --asked-file <file>` runs no check.
+`-` in place of the file reads the words from stdin.
+It refuses, and records nothing, when the file is missing or holds no words, when no test was sent in this project, and in an agent's session.
+
+Each line is `ok: <check>: <what it found>`, `missing: <check>: <what it is for>. Fix: <command>` or `not confirmed: <check>: <what to do>`.
 The fix command fits the machine: brew's when `brew` is on PATH, else apt's when `apt-get` is, else the project's own install link.
 Where apt has no package, the line gives the project's own install command or page, such as herdr's install script.
 An optional check says it is not needed: `ok: codex: not needed (codex = off)` with `codex = off`, the merge rule's line under `merge = human`, and the Go cache's with no `go` on PATH.
 doctor exits 0 when no line is `missing:`, and 1 otherwise.
 It installs nothing, and never changes Claude Code's settings or trust.
-It writes no file; the gh shim logs its `gh auth status` call in `.swarm/gh-calls.tsv`, as it logs every gh call.
+The one file it writes is `.swarm/notified.tsv`, where it keeps when it sent the test and when you said you saw it ([reference-logs.md](reference-logs.md#logs-and-outcomes)).
+The gh shim logs its `gh auth status` call in `.swarm/gh-calls.tsv`, as it logs every gh call.
 
 ## First run
 

@@ -39,14 +39,16 @@ func TestOnPath(t *testing.T) {
 	}
 }
 
-// If doctor starts taking an argument, so a typo such as --fix reads as a fix it never makes, this
-// or its usage line stops saying it takes none, this goes red. The call fails before any probe, printing
+// If doctor takes any argument but --asked-file <file>, so a typo such as --fix reads as a fix it never
+// makes, or its usage line stops naming that one, this goes red. The call fails before any probe, printing
 // nothing on stdout.
 func TestDoctorArguments(t *testing.T) {
-	got := runFixture(t, handoff(), "", "doctor", "--fix")
-	const want = "swarm: usage: swarm.sh doctor (it takes no arguments)\n"
-	if got.code != exitUsage || got.stdout != "" || got.stderr != want || len(got.writes) != 0 {
-		t.Errorf("doctor --fix: code %d, stdout %q, stderr %q, writes %v; want %d, nothing, %q and none", got.code, got.stdout, got.stderr, got.writes, exitUsage, want)
+	const want = "swarm: usage: swarm.sh doctor [--asked-file <file>]\n"
+	for _, args := range [][]string{{"--fix"}, {"--asked-file"}, {"--fix", "f"}, {"--asked-file", "f", "g"}} {
+		got := runFixture(t, handoff(), "", append([]string{"doctor"}, args...)...)
+		if got.code != exitUsage || got.stdout != "" || got.stderr != want || len(got.writes) != 0 {
+			t.Errorf("doctor %q: code %d, stdout %q, stderr %q, writes %v; want %d, nothing, %q and none", args, got.code, got.stdout, got.stderr, got.writes, exitUsage, want)
+		}
 	}
 }
 

@@ -178,6 +178,7 @@ One line each. The full form of each is in [docs/reference.md](docs/reference.md
 The chain:
 
 - `swarm.sh doctor`: checks this machine for everything a first run needs, and prints the command that installs or fixes each missing piece.
+- `swarm.sh doctor --asked-file <file>`: records that the user saw doctor's test notification, with their words in `<file>`; the lead runs it, never an agent ([doctor](docs/running.md#doctor)).
 - `swarm.sh next`: the next step, without doing it (also `release`, `retro v<x.y.z>`, `stage v<T>` and `idle:` lines).
 - `swarm.sh lead`: this Claude session takes the board's lead file, or learns it leads already or was superseded.
 - `swarm.sh lead --take-back`: the user types it, never the swarm or a `/loop` tick, to take the lead back from the session that superseded this one.

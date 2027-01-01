@@ -21,6 +21,7 @@ var askedForms = []string{
 	`eval 'swarm.sh merge --as\ked-file f https://github.com/o/r/pull/7'`,
 	`"$SWARMDEV_BIN" merge --asked-file f https://github.com/o/r/pull/7`,
 	`echo $(swarm.sh merge --as''ked-file f https://github.com/o/r/pull/7)`,
+	`swarm.sh doctor --asked-file f`,
 	`grep -rn -- --asked docs/`,
 	"swarm.sh merge --as\\\nked-file f https://github.com/o/r/pull/7",
 }

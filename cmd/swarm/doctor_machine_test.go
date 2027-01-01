@@ -51,6 +51,7 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 				"ok: swarm binary: fetched or built; doctor runs in it",
 				"ok: merge rule: permissions.allow lets swarm.sh merge run",
 				"ok: go cache: no build cached yet in <root>/gocache",
+				"ok: notification: not checked (SWARM_NOTIFY is off)",
 			}},
 		{name: "with pieces missing, apt-get and shasum",
 			programs: map[string]string{"apt-get": idle, "bash": idle, "go": idle, "shasum": idle,
@@ -73,6 +74,7 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 				"missing: merge rule: Claude Code's settings have no permissions.allow rule that lets swarm.sh merge run, and under merge = agent each review agent merges with it. " +
 					"Fix: add \"Bash(swarm.sh merge *)\" to permissions.allow in <root>/cc/settings.json",
 				"ok: go cache: 1 MB in <root>/gocache, within go_cache_gb = 30",
+				"ok: notification: not checked (SWARM_NOTIFY is off)",
 			}},
 		{name: "with nothing but brew on PATH", noGit: true, programs: map[string]string{"brew": idle}, inHerdr: "1", origin: "https://github.com/o/r.git",
 			claude: `{}`, settings: `{"permissions": {"allow": ["Bash(swarm.sh merge *)"]}}`, code: 1,
@@ -91,6 +93,7 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 				"ok: swarm binary: fetched or built; doctor runs in it",
 				"ok: merge rule: permissions.allow lets swarm.sh merge run",
 				"ok: go cache: not needed (go is not on PATH)",
+				"ok: notification: not checked (SWARM_NOTIFY is off)",
 			}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
