@@ -68,8 +68,7 @@ type Found struct {
 	HerdrVersion string // herdr --version's output, empty when it gave none
 	InHerdr      bool   // HERDR_ENV is 1
 
-	Gh       bool
-	GhAuthed bool // gh auth status exited 0
+	Gh bool
 
 	Logins   []logins.Checked // what a build's start would say of each login it checks
 	Provider string           // logins.Provider over this session, "" on a Claude login
