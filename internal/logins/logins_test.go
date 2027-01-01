@@ -77,19 +77,19 @@ func TestClaudeState(t *testing.T) {
 }
 
 // If a provider's session were taken for one on a Claude login, its builds would wait on a login they do not
-// use: this goes red.
-func TestOnClaude(t *testing.T) {
-	for env, want := range map[string]bool{"": true, "CLAUDE_CODE_USE_BEDROCK=1": false, "CLAUDE_CODE_USE_FOUNDRY=true": false,
-		"CLAUDE_CODE_USE_VERTEX=1": false, "CLAUDE_CODE_USE_BEDROCK=0": true} {
+// use, and doctor would name the wrong login: this goes red.
+func TestProvider(t *testing.T) {
+	for env, want := range map[string]string{"": "", "CLAUDE_CODE_USE_BEDROCK=1": "Bedrock", "CLAUDE_CODE_USE_FOUNDRY=true": "Foundry",
+		"CLAUDE_CODE_USE_VERTEX=1": "Vertex", "CLAUDE_CODE_USE_BEDROCK=0": ""} {
 		name, value, _ := strings.Cut(env, "=")
-		got := OnClaude(func(n string) string {
+		getenv := func(n string) string {
 			if n == name {
 				return value
 			}
 			return ""
-		})
-		if got != want {
-			t.Errorf("OnClaude with %q = %v, want %v", env, got, want)
+		}
+		if got := Provider(getenv); got != want || OnClaude(getenv) != (want == "") {
+			t.Errorf("with %q: Provider = %q, want %q; OnClaude = %v", env, got, want, OnClaude(getenv))
 		}
 	}
 }

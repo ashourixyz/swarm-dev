@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/desktop"
-	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
@@ -107,11 +106,10 @@ func (m *doctorOutsideMachine) run(t *testing.T, desk iface.Desktop) (string, in
 	t.Helper()
 	env := append(handoff(), envProject+"="+m.dir, "SWARMDEV_CFG_codex=off", "SWARMDEV_CFG_merge=human")
 	got := runFunc(t, env, "", func(c *call) int {
-		return doctorCmd(c, doctorDeps{host: gh.Host{}, repo: git.Repo{}, runner: herdr.Runner{}, desktop: desk, mac: m.mac,
+		return doctorCmd(c, doctorDeps{repo: git.Repo{}, runner: herdr.Runner{}, desktop: desk, mac: m.mac,
 			linger: m.root + "/linger", getenv: func(name string) string { return m.env[name] }, now: func() time.Time { return m.now }})
 	})
-	lines := strings.Split(strings.TrimSuffix(got.stdout, "\n"), "\n")
-	return strings.ReplaceAll(lines[len(lines)-1], m.root, doctorMachineRoot), got.code
+	return strings.ReplaceAll(doctorLineOf(got, "outside check"), m.root, doctorMachineRoot), got.code
 }
 
 // doctorOutsideBoth runs test on a Mac and on Linux, on either machine.
