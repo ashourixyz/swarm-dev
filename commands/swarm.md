@@ -23,7 +23,16 @@ for the sections method.md names, `${CLAUDE_PLUGIN_ROOT}/docs/reference.md` (the
 
 If neither `<board>/stories` nor `<board>/epics` is a folder, the project has no board yet. First run
 `swarm.sh doctor` from the project's git root. If it prints a `missing:` line, show the user each
-`missing:` line with its fix, and stop: the fixes are theirs. Once it prints none, offer to run
+`missing:` line with its fix, and stop: the fixes are theirs.
+
+Whenever doctor prints `not confirmed: notification: a test was sent`, ask the user whether they saw the test notification.
+If they did, write their words to a file with the Write tool, then run `swarm.sh doctor --asked-file <file>`.
+If they did not, tell them what hides it on a Mac: Script Editor not allowed in System Settings > Notifications, or a Focus that is on.
+Run doctor again once they have changed it.
+With any other reason after `not confirmed: notification:`, tell the user the reason and go on.
+This line never holds up the setup.
+
+Once doctor prints no `missing:` line, offer to run
 `swarm.sh init` from the project's git root, and wait for the user's yes before you run it. It adds
 the board, `.claude/swarm/`, the `.gitignore` lines, a CI workflow and a pre-commit hook (both also refuse files under `.swarm/`), then tells the user to run `claude` there once
 and accept the folder trust prompt. Only the user can do that, so stop after it.

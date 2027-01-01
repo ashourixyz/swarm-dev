@@ -8,12 +8,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/desktop"
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
+	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/codexstart"
 	"github.com/redscaresu/swarm-dev/internal/doctor"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/merge"
 	"github.com/redscaresu/swarm-dev/internal/trust"
 )
 
@@ -46,18 +49,34 @@ const (
 const ghShimDir = "gh-shim"
 
 // doctorUsage is doctor's usage line.
-const doctorUsage = "usage: swarm.sh doctor (it takes no arguments)"
+const doctorUsage = "usage: swarm.sh doctor [" + merge.AskedFlag + " <file>]"
+
+// doctorDeps are what doctor reaches outside the binary through, so a test can pass stubs.
+type doctorDeps struct {
+	host    iface.CodeHost
+	repo    iface.Repo
+	runner  iface.AgentRunner
+	desktop iface.Desktop
+	getenv  func(string) string // for the notification alone; the other checks read the process's own environment
+	now     func() time.Time
+}
 
 func init() {
 	register("doctor", entry{needsFrame: true, run: func(c *call) int {
-		return doctorCmd(c, gh.Host{}, git.Repo{}, herdr.Runner{})
+		return doctorCmd(c, doctorDeps{host: gh.Host{}, repo: git.Repo{}, runner: herdr.Runner{},
+			desktop: desktop.Desktop{}, getenv: os.Getenv, now: clock.Real})
 	}})
 }
 
 // doctorCmd is swarm.sh doctor: it probes this machine for everything a first /swarm-dev:swarm needs
 // and prints one line per check, as doctor.Checks gives them. It exits 0 when no check is missing and 1
-// otherwise. It installs nothing and writes no file.
-func doctorCmd(c *call, host iface.CodeHost, repo iface.Repo, runner iface.AgentRunner) int {
+// otherwise. It installs nothing. It writes one file, .swarm/notified.tsv, and only when it sends a test
+// notification (doctorNotify). With --asked-file <file> it checks nothing and records the user's yes to
+// that test (doctorNotifyYes).
+func doctorCmd(c *call, d doctorDeps) int {
+	if len(c.args) == 2 && c.args[0] == merge.AskedFlag {
+		return doctorNotifyYes(c, d, c.args[1])
+	}
 	if len(c.args) != 0 {
 		return c.die(exitUsage, doctorUsage)
 	}
@@ -79,17 +98,17 @@ func doctorCmd(c *call, host iface.CodeHost, repo iface.Repo, runner iface.Agent
 	}
 	f.CodexProvider = codexProvider(c.store)
 	var inGit bool
-	f.Root, inGit = doctorRoot(c, repo, f.Git)
+	f.Root, inGit = doctorRoot(c, d.repo, f.Git)
 	config, err := c.store.ReadFile(filepath.Join(claudeHome(), ".claude.json"))
 	f.Trusted = trust.Decide(config, err, f.Root, inGit) == 0
 	if f.Herdr {
-		f.HerdrVersion = versionOrNone(runner.Version(doctorVersionBound))
+		f.HerdrVersion = versionOrNone(d.runner.Version(doctorVersionBound))
 	}
 	if f.Gh {
-		f.GhAuthed = ghAuthed(host)
+		f.GhAuthed = ghAuthed(d.host)
 	}
 	if f.Git {
-		f.Origin = gitOrigin(c, repo)
+		f.Origin = gitOrigin(c, d.repo)
 	}
 	f.UserSettings = userSettings()
 	f.MergeAllowed = doctor.MergeAllowed(mergeSettings(c, f.UserSettings), f.Origin)
@@ -97,6 +116,7 @@ func doctorCmd(c *call, host iface.CodeHost, repo iface.Repo, runner iface.Agent
 	if f.Go {
 		f.GoCacheDir, f.GoCacheBytes, f.GoCacheErr = goCacheSize(c.store)
 	}
+	f.Notification = doctorNotify(c, d)
 	results := doctor.Checks(f)
 	for _, r := range results {
 		_, _ = fmt.Fprintln(c.stdout, r.Line())

@@ -43,6 +43,9 @@ The stall rule skips those lines, because none is a sign of life.
   A `swarm.sh review` that hands a PR to the user from the review agent's own pane, under `merge = human` with no HLD `merge` grant, retires the agent too, and its waiter writes the same line.
   A `merge --board` that lands an epic's Finish PR starts the same waiter for the epic's conductor, which logs `close-when-idle conduct-<epic>` the same way; its `left open:` also says when the lead had not yet tried collect's close.
 - `codex-review`: When `codex-review` retries codex after a rate limit, it writes a `codex-retry` line, not a second incident: target `codex-<story>` (`codex-<base>` with no `SWARM_STORY`), outcome `rate limit: retrying in <N> s`, and the same tail as its `codex-limit` incident ([§ Building](reference-building.md#building)).
+- `doctor`: `swarm.sh doctor --asked-file <file>` writes one line when it records that the user saw the test notification.
+  Its target is `-`, its outcome `confirmed`, and its `asked=` field holds the user's words, query-escaped.
+  One it refuses writes none, and neither does a plain `swarm.sh doctor`.
 - `drive`: Each step a tick of the drive runs (each `wait --lead` poll's, [reference-lead.md § The lead](reference-lead.md#the-lead)) writes one line: command `drive`, target the step's form (`close`, `tell`, `finish`, `review`, `step-up` or `tidy`), outcome `ok` or `failed`.
   It carries `on=<what it acted on>` when the step names a conductor, epic or story, and `exit=<code>` when the step's command exited non-zero.
   A wake writes a `drive tell started` line too, before its tell runs, so a tick killed while the note lands sends no second one.
@@ -229,6 +232,7 @@ Callers can pass fields of their own, which come before `version=`:
 
 - `codex-review` passes `slug=`, `role=` and `codex=` on its own line.
 - `decline-only` passes `round=` and `verdict=`.
+- `doctor` passes `asked=` on its `confirmed` line.
 - `drive` passes `on=` and, when the step's command exited non-zero, `exit=`.
 - `first-green` passes `sha=`.
 - The incident lines above pass `slug=` and `role=`.
@@ -267,6 +271,7 @@ never fails the command. Rows a log holds from before `dash` was deleted count n
 **The notified record.** `.swarm/notified.tsv` lists what the user was shown as a desktop notification, so each wait notifies once.
 `swarm.sh wait --lead` writes it ([running.md § Notifications](running.md#notifications)).
 So does `swarm.sh _outside-check` ([running.md § What the outside check sends](running.md#what-the-outside-check-sends)).
+`swarm.sh doctor` writes its `test` and `yes` rows ([running.md § doctor](running.md#doctor)).
 Each row is tab-separated: its name, then the time it was written (UTC).
 
 - `failed`: the last notification that could not be shown. None is tried for 5 minutes after it.
@@ -274,8 +279,8 @@ Each row is tab-separated: its name, then the time it was written (UTC).
 - `held`: an item held back because its check says it does not wait on the user yet. It is asked about again after 5 minutes.
 - `lead-gone:<session>:<pid>`: the lead of this session was found gone, and when. The next check that still finds it gone notifies the user. One that finds it alive drops the row. `swarm.sh _outside-check` writes it.
 - `sent`: an item that was in a notification.
-- `test`: the last test notification, for `swarm.sh doctor`.
-- `yes`: when the user said they saw the test.
+- `test`: the last test notification `swarm.sh doctor` sent.
+- `yes`: when the user said they saw the test. With it there, `swarm.sh doctor` sends no more.
 
 A `held` or `sent` row ends with what makes the item one wait: its kind, its slug, its link, and the PR's head or the time a question, a login's refusal of a build or the lead's stop began.
 For the lead's stop, the slug is its session and the link its pid.

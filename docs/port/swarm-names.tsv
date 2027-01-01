@@ -74,7 +74,7 @@ SWARM_META	handoff	cmd/swarm/outcomesjoin.go internal/outcomesjoin/join.go
 SWARM_NON_FIX_WAIT	seam	cmd/swarm/next.go internal/release/nonfix.go
 SWARM_NOTE_HERDR_WAIT	setting	cmd/swarm/conductor_note.go
 SWARM_NOTE_WAKE_SECS	setting	cmd/swarm/note_wake.go cmd/swarm/tell.go cmd/swarm/tell_check.go
-SWARM_NOTIFY	setting	cmd/swarm/outside_run.go internal/adapter/desktop/desktop.go
+SWARM_NOTIFY	setting	cmd/swarm/doctor_notify.go cmd/swarm/outside_run.go internal/adapter/desktop/desktop.go
 SWARM_NO_AGENT_STARTS	handoff	internal/flow/context.go internal/flow/testdata/context.json internal/sections/flow_lead_queue.go
 SWARM_ORIGIN_ASK_SECONDS	seam	cmd/swarm/init.go
 SWARM_OWN	handoff	cmd/swarm/panes_env.go

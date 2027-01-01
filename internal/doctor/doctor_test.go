@@ -164,7 +164,7 @@ func checksReady() Found {
 	return Found{Platform: Brew, Claude: true, Trusted: true, Root: "/p", Herdr: true, HerdrVersion: "herdr 0.9.5\n", InHerdr: true,
 		Gh: true, GhAuthed: true, Git: true, Origin: "https://github.com/o/r.git", Sha: true, Bash: true,
 		Codex: true, CodexSetting: "on", CodexWeb: "live", MergeSetting: "agent", MergeAllowed: true, UserSettings: "/cc/settings.json",
-		Go: true, GoCacheDir: "/cache", GoCacheLimit: "30"}
+		Go: true, GoCacheDir: "/cache", GoCacheLimit: "30", Notification: Notification{Yes: "2027-01-01"}}
 }
 
 // If doctor drops a check, prints them in another order, or says one is missing on a machine that has
@@ -185,6 +185,7 @@ func TestChecksWithEveryPiece(t *testing.T) {
 		"ok: swarm binary: fetched or built; doctor runs in it",
 		"ok: merge rule: permissions.allow lets swarm.sh merge run",
 		"ok: go cache: no build cached yet in /cache",
+		"ok: notification: you said on 2027-01-01 that you saw the test",
 	}
 	results := Checks(checksReady())
 	if got := checksLines(results, ""); !slices.Equal(got, want) || Exit(results) != 0 {
@@ -253,6 +254,31 @@ func TestChecksNotNeeded(t *testing.T) {
 	}
 	if Exit(results) != 0 {
 		t.Errorf("exit %d, want 0", Exit(results))
+	}
+}
+
+// If a form of the notification's line fails doctor, calls a sent test ok, or speaks for the machine when
+// only this session hides notifications, this goes red.
+func TestChecksNotification(t *testing.T) {
+	for _, c := range []struct {
+		n    Notification
+		want string
+	}{
+		{Notification{}, "not confirmed: notification: a test was sent, and only the user can say whether it showed. Ask them. " +
+			"If they saw it, write their words to a file and run swarm.sh doctor --asked-file <file>. " +
+			"If not, on a Mac they allow Script Editor in System Settings > Notifications and turn off any Focus, then run swarm.sh doctor again"},
+		{Notification{Err: "the test could not be sent: no"}, "not confirmed: notification: the test could not be sent: no"},
+		{Notification{Quiet: "07:00"}, "not confirmed: notification: quiet hours until 07:00, so no test was sent"},
+		{Notification{Yes: "2027-01-01"}, "ok: notification: you said on 2027-01-01 that you saw the test"},
+		{Notification{Hidden: "no desktop"}, "ok: notification: this machine shows none (no desktop), so you get only the list: swarm.sh waits"},
+		{Notification{Hidden: "an agent", SessionOnly: true}, "ok: notification: not checked (an agent)"},
+	} {
+		f := checksReady()
+		f.Notification = c.n
+		results := Checks(f)
+		if got := results[len(results)-1].Line(); got != c.want || Exit(results) != 0 {
+			t.Errorf("%+v: exit %d and %q; want exit 0 and %q", c.n, Exit(results), got, c.want)
+		}
 	}
 }
 

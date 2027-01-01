@@ -90,16 +90,30 @@ type Found struct {
 	GoCacheBytes int64  // its entries' size on disk
 	GoCacheErr   string // why the cache could not be read, empty when it could
 	GoCacheLimit string // the project's go_cache_gb setting
+
+	Notification Notification
+}
+
+// Notification is what doctor found and did about the test notification. At most one of Hidden, Yes, Quiet
+// and Err is set; with none, a test was sent on this run and recorded.
+type Notification struct {
+	Hidden      string // why none can be shown from here, as iface.Desktop's Hidden says it
+	SessionOnly bool   // Hidden is about this session (an agent's, or turned off), not the machine
+	Yes         string // the date the user said they saw the test
+	Quiet       string // when the quiet hours now in force end, as HH:MM
+	Err         string // why no test was sent, or why the one sent was not recorded
 }
 
 // Status is how a check came out.
 type Status int
 
-// A check is ok, missing (the run fails), or not needed under the project's settings (it never fails).
+// A check is ok, missing (the run fails), not needed under the project's settings, or not confirmed: only
+// the user can say whether it works. The last two never fail the run.
 const (
 	OK Status = iota
 	Missing
 	NotNeeded
+	NotConfirmed
 )
 
 // Result is one check's outcome. Detail says what was found, or what the missing piece is for; Fix is
@@ -111,14 +125,16 @@ type Result struct {
 	Fix    string
 }
 
-// Line is the result's printed line: `ok: <name>: <detail>`, `ok: <name>: not needed (<detail>)` or
-// `missing: <name>: <detail>. Fix: <fix>`.
+// Line is the result's printed line: `ok: <name>: <detail>`, `ok: <name>: not needed (<detail>)`,
+// `not confirmed: <name>: <detail>` or `missing: <name>: <detail>. Fix: <fix>`.
 func (r Result) Line() string {
 	switch r.Status {
 	case Missing:
 		return "missing: " + r.Name + ": " + r.Detail + ". Fix: " + r.Fix
 	case NotNeeded:
 		return "ok: " + r.Name + ": not needed (" + r.Detail + ")"
+	case NotConfirmed:
+		return "not confirmed: " + r.Name + ": " + r.Detail
 	}
 	return "ok: " + r.Name + ": " + r.Detail
 }
@@ -134,6 +150,7 @@ func Checks(f Found) []Result {
 		checkCodex(f),
 		checkBinary(), checkMergeRule(f),
 		checkGoCache(f),
+		checkNotification(f.Notification),
 	}
 }
 
@@ -392,6 +409,32 @@ func checkGoCache(f Found) Result {
 		detail += ", within go_cache_gb = " + f.GoCacheLimit
 	}
 	return ok(name, detail)
+}
+
+// notificationAsk is what the lead does once a test was sent. An exit of 0 from the program that shows it is
+// no proof that it showed: a Mac gives it with notifications off too.
+const notificationAsk = "a test was sent, and only the user can say whether it showed. Ask them. " +
+	"If they saw it, write their words to a file and run swarm.sh doctor --asked-file <file>. " +
+	"If not, on a Mac they allow Script Editor in System Settings > Notifications and turn off any Focus, then run swarm.sh doctor again"
+
+// checkNotification is the line on the test notification. It never fails doctor: without notifications the
+// user still has the list.
+func checkNotification(n Notification) Result {
+	const name = "notification"
+	notConfirmed := func(detail string) Result { return Result{Name: name, Status: NotConfirmed, Detail: detail} }
+	switch {
+	case n.Hidden != "" && n.SessionOnly:
+		return ok(name, "not checked ("+n.Hidden+")")
+	case n.Hidden != "":
+		return ok(name, "this machine shows none ("+n.Hidden+"), so you get only the list: swarm.sh waits")
+	case n.Yes != "":
+		return ok(name, "you said on "+n.Yes+" that you saw the test")
+	case n.Quiet != "":
+		return notConfirmed("quiet hours until " + n.Quiet + ", so no test was sent")
+	case n.Err != "":
+		return notConfirmed(n.Err)
+	}
+	return notConfirmed(notificationAsk)
 }
 
 // firstLine is s up to its first newline, with surrounding blanks trimmed.

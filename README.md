@@ -50,6 +50,7 @@ Then, in your project:
 2. Inside herdr, run `claude` in the project's folder and ask it to run `swarm.sh doctor`.
    Claude Code puts the plugin's `bin/` on its own PATH, not your shell's.
    doctor prints `ok` or `missing:` for each thing the swarm needs, with the command that installs or fixes each missing one.
+   It also sends a test desktop notification and prints `not confirmed:` until you say you saw it.
 3. Inside herdr, run `claude`, then `/swarm-dev:swarm`. Type the whole name.
    With your yes, it sets up the board, a CI workflow and a pre-commit hook.
    Both run `make check`, and both refuse files under `.swarm/`, the swarm's local state.

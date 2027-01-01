@@ -371,6 +371,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   The range may cross midnight.
   The start is inside the quiet hours and the end is not, so `22:00-07:00` is quiet at 22:00 and not at 07:00.
   `swarm.sh wait --lead` sends no desktop notification in them ([running.md § Notifications](running.md#notifications)).
+  `swarm.sh doctor` sends no test notification in them either ([running.md § doctor](running.md#doctor)).
   `swarm.sh config quiet_hours` prints the value in force.
   Any other value, equal ends among them, stops `swarm.sh` with the file and line and the form wanted.
 - `SWARM_FORBID_PROJECT` (not a `swarm.sh config` key, an environment variable of swarm-dev's own tests): a project `swarm.sh` refuses to act on, named directly or through a worktree of it.
