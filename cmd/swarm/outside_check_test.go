@@ -375,6 +375,38 @@ func TestOutsideCheckStops(t *testing.T) {
 	}
 }
 
+// A login that stopped a build is sent once whichever sender finds it, and a run that cannot read .swarm/logins keeps
+// its record. If the check left the file out, it would drop the record of a login that a poll has sent, or send none
+// itself: this goes red.
+func TestOutsideCheckLoginFile(t *testing.T) {
+	t.Parallel()
+	f := outsideCheckTestFix(t)
+	writeExecutable(t, f.bin+"/claude", "#!/bin/sh\necho '[]'\n") // the agents' logins are read, so only the file's can be missing
+	const line, sent = "gh\t2026-12-31T10:00:00Z\n", "proj: login gh exit: gh auth login\n"
+	f.write("proj/.swarm/logins", line)
+	if got := leadNotifyStep(f); got != sent {
+		t.Fatalf("the poll posted %q, want %q", got, sent)
+	}
+	if got := outsideCheckTestRun(f) + leadNotifyStep(f); got != "" {
+		t.Errorf("after a poll sent it, the check and the next poll posted %q, want nothing", got)
+	}
+	f.write("proj/.swarm/logins", "gh\n")
+	if code, out := f.run(outsideCheckEntry); code != 0 || !strings.Contains(out, outsideCheckEntry+": .swarm/logins cannot be read: ") || f.read("posts") != "" {
+		t.Errorf("with a file it cannot read the run exited %d, said %q and posted %q; want 0, a warning and no post", code, out, f.read("posts"))
+	}
+	f.write("proj/.swarm/logins", line)
+	if got := outsideCheckTestRun(f); got != "" {
+		t.Errorf("with the file back the run posted %q, want nothing", got)
+	}
+	f.write("proj/.swarm/logins", "gh\t2026-12-31T12:00:00Z\n")
+	if got := outsideCheckTestRun(f); got != sent {
+		t.Errorf("for the next expiry the run posted %q, want %q", got, sent)
+	}
+	if got := leadNotifyStep(f) + outsideCheckTestRun(f); got != "" {
+		t.Errorf("after the check sent it, a poll and the next check posted %q, want nothing", got)
+	}
+}
+
 // A machine with no herdr server has no agent at work, so a lead that is gone with nothing waiting is nothing to tell.
 // A herdr that fails otherwise may hold one, so it is told. If no server were a failed read, or any failure were no
 // server, this goes red.

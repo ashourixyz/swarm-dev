@@ -277,8 +277,9 @@ Each row is tab-separated: its name, then the time it was written (UTC).
 - `test`: the last test notification, for `swarm.sh doctor`.
 - `yes`: when the user said they saw the test.
 
-A `held` or `sent` row ends with what makes the item one wait: its kind, its slug, its link, and the PR's head or the time a question or the lead's stop began.
+A `held` or `sent` row ends with what makes the item one wait: its kind, its slug, its link, and the PR's head or the time a question, a login's refusal of a build or the lead's stop began.
 For the lead's stop, the slug is its session and the link its pid.
+For a login that stopped a build, the slug is the login and the link its exit.
 The link of a PR known only by its branch is that branch.
 It holds no other text of the item.
 An item that leaves the list loses its row, so one that comes back notifies again.

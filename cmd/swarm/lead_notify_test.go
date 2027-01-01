@@ -456,6 +456,44 @@ func TestNotifyUnreadStuck(t *testing.T) {
 	leadNotifyWant(f, "its next question", "question b1 w:p1", 0)
 }
 
+// A login that stopped a build is sent at once and once for each line of .swarm/logins: its refusal tried again adds no
+// line, and the line of its next expiry is a new wait even when no poll ran between the two. If its key had no time,
+// this goes red.
+func TestNotifyLoginFile(t *testing.T) {
+	t.Parallel()
+	f := leadNotifyFix(t)
+	f.write("proj/.swarm/logins", "gh\t2026-12-31T10:00:00Z\n")
+	leadNotifyWant(f, "a refused build", "login gh exit: gh auth login", 0)
+	leadNotifyWant(f, "the next poll", "", 0)
+	f.write("proj/.swarm/logins", "gh\t2026-12-31T12:00:00Z\n")
+	leadNotifyWant(f, "expired again", "login gh exit: gh auth login", 0)
+	leadNotifyWant(f, "the poll after", "", 0)
+	if calls := f.read("claude.log"); calls != "" {
+		t.Errorf("claude was called with\n%s", calls)
+	}
+}
+
+// Logins that one of their two sources could not give for a poll keep their record, and the other source's are still
+// sent. If a file that cannot be read were taken as empty, or herdr's list as the only source, a login would be sent
+// twice or not at all: this goes red.
+func TestNotifyLoginFileUnread(t *testing.T) {
+	t.Parallel()
+	f := leadNotifyFix(t)
+	const line = "gh\t2026-12-31T10:00:00Z\n"
+	f.write("proj/.swarm/logins", line)
+	leadNotifyWant(f, "a refused build", "login gh exit: gh auth login", 0)
+	f.write("proj/.swarm/logins", "gh\n")
+	if code, out := f.run(leadNotifyFixture); code != 0 || !strings.Contains(out, "wait --lead: .swarm/logins cannot be read: ") || f.read("posts") != "" {
+		t.Errorf("with a file it cannot read the step exited %d, said %q and posted %q; want 0, a warning and no post", code, out, f.read("posts"))
+	}
+	f.write("proj/.swarm/logins", line)
+	leadNotifyWant(f, "the file back", "", 0)
+	writeExecutable(t, f.bin+"/herdr", "#!/bin/sh\nexit 1\n")
+	leadNotifyWant(f, "herdr gives no list", "", 0)
+	f.write("proj/.swarm/logins", line+"Claude\t2026-12-31T11:00:00Z\n")
+	leadNotifyWant(f, "a new line with no list", "login Claude exit: /login", 0)
+}
+
 // Each kind of next's has its source, so a record of it goes once its item has. If a new kind were left out of
 // leadNotifyBoardKinds, its record would stay for ever: this goes red.
 func TestNotifyBoardKinds(t *testing.T) {
