@@ -207,6 +207,7 @@ Watching:
   It also shows the user a desktop notification of what newly waits on them ([Notifications](docs/running.md#notifications)).
 - `swarm.sh waits`: what waits on the user alone, as `status` lists it, each with its age and link.
 - `swarm.sh waits` also checks each PR on its list as `swarm.sh ready` checks it: the row ends `ready: <sha7>`, or starts `not ready:` and gives every reason.
+- `swarm.sh waits --since <time>`: what merged, what was held or escalated and what came to wait on the user from that time on, read from `events.tsv` and `waits` alone, with no gh call.
 - `swarm.sh waits --decisions`: the decisions and questions alone, oldest first, each with what it holds up.
 - `swarm.sh waits --projects`: the same for every project on this machine, which `swarm.sh lead` lists in `$HOME/.swarm/projects` ([reference-building.md](docs/reference-building.md#commands)).
 - `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens, and once when one merges.

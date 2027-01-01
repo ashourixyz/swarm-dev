@@ -54,6 +54,7 @@ Then, in your project:
 3. Inside herdr, run `claude`, then `/swarm-dev:swarm`. Type the whole name.
    With your yes, it sets up the board, a CI workflow and a pre-commit hook.
    Both run `make check`, and both refuse files under `.swarm/`, the swarm's local state.
+   A project set up before v0.54.0 keeps its old workflow and hook: [Updating](docs/running.md#updating) says how to get the new ones.
    It also tells you about any Claude Code setting to add first, such as the rule that lets agents run `swarm.sh merge`.
 4. Run `/swarm-dev:swarm` again.
    The first time, it asks a few questions for the builders: your commit trailers, where credentials live, and commands that must never run.
