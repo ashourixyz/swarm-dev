@@ -68,4 +68,8 @@ CFG_stack_on_clash=on
 SRC_stack_on_clash=edge-every-key:34
 CFG_gh_api=rest
 SRC_gh_api=edge-every-key:35
+CFG_notify_minutes=15
+SRC_notify_minutes=edge-every-key:36
+CFG_quiet_hours=22:00-07:00
+SRC_quiet_hours=edge-every-key:37
 exit 0
