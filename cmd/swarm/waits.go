@@ -206,8 +206,8 @@ func waitsText(rows []waitsRow) string {
 }
 
 // waitsRows is everything that waits on the user, worked out anew on each call: the questions, the board's
-// items, the expired logins (s.logins, which the caller read) and the open board PRs, each with its age. What
-// herdr could not say is a row too. agents is herdr's agent list, "" when there is none.
+// items, the expired logins (s.logins, which the caller read, then .swarm/logins') and the open board PRs, each
+// with its age. What herdr could not say is a row too. agents is herdr's agent list, "" when there is none.
 func (s *statusWire) waitsRows(agents string) []waitsRow {
 	b := s.waitsBoard()
 	logins := s.logins
@@ -217,7 +217,7 @@ func (s *statusWire) waitsRows(agents string) []waitsRow {
 	case agents == "":
 		logins = []waitsRow{{Text: waitsNoList, Said: true}}
 	}
-	rows := slices.Concat(s.waitsQuestions(agents), b.items, logins, b.prs)
+	rows := slices.Concat(s.waitsQuestions(agents), b.items, logins, s.loginFileRows(), b.prs)
 	s.waitsAges(rows, b.holds)
 	s.w.flush()
 	return rows
@@ -266,9 +266,9 @@ func (s *statusWire) waitsItems(holds string) (rows []waitsRow, listed []string,
 			origin = storyprsRepoOrigin(s.c, s.waitsRepo())
 		}
 		r := waitsRow{Text: it.Row, URLs: it.URLs, Branch: it.Branch, File: it.File, Decision: it.Decision, HoldsUp: it.HoldsUp}
-		r.Item = it
+		r.Item, r.Since = it, it.Since
 		switch it.Kind {
-		case next.WaitMerge, next.WaitKept, next.WaitStagePR, next.WaitPlanPR, next.WaitFinishPR:
+		case next.WaitMerge, next.WaitRefused, next.WaitKept, next.WaitStagePR, next.WaitPlanPR, next.WaitFinishPR:
 			r.PR = true
 		}
 		switch {
@@ -333,12 +333,12 @@ func (s *statusWire) waitsLogins(agents string) {
 }
 
 // waitsAges sets Since on each row that gives its age after its text: a row of PRs waits since the first of
-// them did. A time no record holds is left zero.
+// them did, but a refused merge since its note, which next.WaitItems read. A time no record holds is left zero.
 func (s *statusWire) waitsAges(rows []waitsRow, holds string) {
 	var files, urls, branches []string
 	for _, r := range rows {
 		switch {
-		case r.Said:
+		case r.Said, r.Item.Kind == next.WaitRefused:
 		case len(r.URLs) > 0:
 			urls = append(urls, r.URLs...)
 		case r.Branch != "":
@@ -355,7 +355,7 @@ func (s *statusWire) waitsAges(rows []waitsRow, holds string) {
 	s.w.warn(err)
 	for i, r := range rows {
 		switch {
-		case r.Said:
+		case r.Said, r.Item.Kind == next.WaitRefused:
 		case len(r.URLs) > 0:
 			rows[i].Sinces = byURL
 			for _, u := range r.URLs {

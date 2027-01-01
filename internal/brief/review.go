@@ -5,12 +5,13 @@ import (
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
+	"github.com/redscaresu/swarm-dev/internal/next"
 	"github.com/redscaresu/swarm-dev/internal/report"
 )
 
 // This file is the review agent's whole brief, once bash in bin/lib/build.sh: ReviewBrief puts
-// ReviewHead, RedRunsEarly, ReviewGreen, ReviewTail and the project's rules together. All but RedRunsEarly
-// are in the order the bash brief's heredoc had them. The binary's _review-brief entry (cmd/swarm/review_brief.go) runs it
+// ReviewHead, RedRunsEarly, ReviewGreen, ReviewTail and the project's rules together, with reviewRefusedMerge
+// after the pass step. All but RedRunsEarly and reviewRefusedMerge are in the order the bash brief's heredoc had them. The binary's _review-brief entry (cmd/swarm/review_brief.go) runs it
 // for review-agent's start. The round line is in _rule's table too, as round-line, for review-agent --next.
 
 // reviewRoundLineName is RoundLine's name in _rule's table, which review-agent --next runs in process.
@@ -108,7 +109,7 @@ func ReviewBrief(in ReviewBriefIn) (text, warn string) {
 	handoff := Handoff(HandoffArgs{
 		Slug: in.Slug, PR: in.PR, Findings: in.Findings, Head: in.Head, Swarm: sw, Conductor: in.Conductor,
 		Follow: follow, Merge: in.Merge, CIMinutes: in.CIMinutes, BaseRounds: in.BaseRounds,
-	})
+	}) + reviewRefusedMerge
 	tail := ReviewTail(ReviewTailIn{
 		Frame: in.Frame, Codex: codex, Slug: in.Slug, PR: in.PR, Findings: in.Findings, Head: in.Head,
 		Round: in.Round, DemoteKinds: in.Gates.DemoteKinds, Agent: agent, Handoff: handoff,
@@ -121,6 +122,15 @@ func ReviewBrief(in ReviewBriefIn) (text, warn string) {
 	}
 	return text, w.String()
 }
+
+// reviewRefusedMerge follows the pass step: what the agent does when Claude Code denies its merge. Its
+// needs-user: line is the one next.WaitItems reads, which puts the PR on the user's list.
+const reviewRefusedMerge = "When Claude Code itself denies your merge, the command never ran, and whether the PR merges is the user's\n" +
+	"to answer: run nothing in its place. Send the conductor the stop note as for any other refusal above,\n" +
+	"quoting the denial, with one more line under the first, on a line of its own:\n" +
+	"`" + next.WaitRefusedLine + " <the reason it gave>`\n" +
+	"That line puts the PR on the user's list. A stop the swarm can act on never gets it: a refusal\n" +
+	"merge itself printed, a red check, a conflict, a moved head, or any other stop this brief names.\n"
 
 // reviewStory is story's touches: and repo: as fm reads them and its **Done when** items as
 // story_items prints them, each as $( ) gave it, trailing newlines cut. A read that fails leaves its part

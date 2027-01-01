@@ -2,8 +2,8 @@
 kind: code
 status: blocked
 epic: login-check
-depends_on: [login-before-build, outside-doctor]
-needs: login-before-build (the checks of internal/logins and their words), outside-doctor (doctor's last line, which this one follows)
+depends_on: [notify-doctor, outside-doctor]
+needs: notify-doctor (the doctor lines and exact-lines test it edits first), outside-doctor (doctor's last line, which this one follows)
 touches: ["internal/doctor/doctor.go:Checks and checkGhAuth", internal/doctor/logins.go, internal/doctor/logins_test.go, "cmd/swarm/doctor.go:ghAuthed and doctorCmd", "cmd/swarm/doctor_machine_test.go:the exact lines", "internal/doctor/doctor_test.go:the gh login", docs/running.md:doctor]
 estimate_lines: 150
 easy: false
