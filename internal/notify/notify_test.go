@@ -111,7 +111,7 @@ func (r *notifyRig) read() Read { return Read{Kinds: notifyAll, At: r.now} }
 // send runs Send with a good read of items, and wants it to end with no error and want posts in all.
 func (r *notifyRig) send(d Deps, want int, items ...Item) {
 	r.t.Helper()
-	if err := Send(d, items, r.read()); err != nil {
+	if _, err := Send(d, items, r.read()); err != nil {
 		r.t.Fatalf("Send at %s: %v", r.now.Sub(notifyAt), err)
 	}
 	r.wantPosts(want)
@@ -324,7 +324,7 @@ func TestNotifyGoneAndBack(t *testing.T) {
 			d, _ := r.sender()
 			r.send(d, 1, notifyPR(1))
 			r.at(time.Minute)
-			if err := Send(d, c.items, Read{Kinds: c.kinds, At: r.now}); err != nil {
+			if _, err := Send(d, c.items, Read{Kinds: c.kinds, At: r.now}); err != nil {
 				t.Fatal(err)
 			}
 			r.at(2 * time.Minute)
@@ -356,7 +356,7 @@ func TestNotifyTwoSends(t *testing.T) {
 				return c.err
 			}
 			first.Check = func(items []Item) []Item {
-				if err := Send(second, []Item{c.second}, r.read()); !errors.Is(err, c.err) {
+				if _, err := Send(second, []Item{c.second}, r.read()); !errors.Is(err, c.err) {
 					t.Errorf("the second Send = %v, want %v", err, c.err)
 				}
 				return items
@@ -375,7 +375,7 @@ func TestNotifyLock(t *testing.T) {
 	second, _ := r.sender()
 	post := first.Post
 	first.Post = func(title, text string) error {
-		if err := Send(second, []Item{notifyPR(1)}, r.read()); !errors.Is(err, dirlock.ErrHeld) {
+		if _, err := Send(second, []Item{notifyPR(1)}, r.read()); !errors.Is(err, dirlock.ErrHeld) {
 			t.Errorf("Send beside a held lock = %v, want an error wrapping ErrHeld", err)
 		}
 		return post(title, text)
@@ -398,7 +398,7 @@ func TestNotifyFailedPost(t *testing.T) {
 	post, tries := d.Post, 0
 	failed := errors.New("no desktop")
 	d.Post = func(string, string) error { tries++; return failed }
-	if err := Send(d, []Item{notifyPR(1)}, r.read()); !errors.Is(err, failed) {
+	if _, err := Send(d, []Item{notifyPR(1)}, r.read()); !errors.Is(err, failed) {
 		t.Fatalf("Send = %v, want the post's error", err)
 	}
 	if got := r.record(); tries != 1 || strings.Contains(got, "story-1") {
@@ -426,7 +426,7 @@ func TestNotifyNoRecordNoPost(t *testing.T) {
 			r := newNotifyRig(t)
 			d, st := r.sender()
 			c.set(st)
-			if err := Send(d, []Item{notifyPR(1)}, r.read()); !errors.Is(err, broken) {
+			if _, err := Send(d, []Item{notifyPR(1)}, r.read()); !errors.Is(err, broken) {
 				t.Errorf("Send = %v, want the store's error", err)
 			}
 			r.wantPosts(0)
@@ -492,7 +492,7 @@ func TestNotifyOldListKeepsANewerRecord(t *testing.T) {
 	r.at(time.Second)
 	r.send(d, 1, notifyPR(1))
 	r.at(2 * time.Second)
-	if err := Send(d, []Item{notifyPR(2)}, old); err != nil {
+	if _, err := Send(d, []Item{notifyPR(2)}, old); err != nil {
 		t.Fatal(err)
 	}
 	r.send(d, 2, notifyPR(1), notifyPR(2))
@@ -562,7 +562,7 @@ func TestNotifySetRowBesideSend(t *testing.T) {
 		other, st := r.sender()
 		st.onRead = func() error {
 			st.onRead = nil
-			if err := Send(d, []Item{notifyPR(1)}, r.read()); err != nil && !errors.Is(err, dirlock.ErrHeld) {
+			if _, err := Send(d, []Item{notifyPR(1)}, r.read()); err != nil && !errors.Is(err, dirlock.ErrHeld) {
 				t.Error(err)
 			}
 			return nil
@@ -615,7 +615,7 @@ func TestNotifyKilledAfterItsPost(t *testing.T) {
 		}
 		return nil
 	}
-	if err := Send(dying, []Item{notifyPR(1), notifyPR(2)}, r.read()); !errors.Is(err, killed) {
+	if _, err := Send(dying, []Item{notifyPR(1), notifyPR(2)}, r.read()); !errors.Is(err, killed) {
 		t.Fatalf("the killed Send = %v, want %v", err, killed)
 	}
 	r.wantPosts(2)
