@@ -13,7 +13,7 @@ easy: false
 
 Needs from waits-command: cmd/swarm/waits.go, its row function and the way a flag registers its form.
 
-The code is written. waits-command split it off for size, and it is the draft PR 3367 on the branch `story/waits-command-decisions`, which no story lists. Merge that branch into yours (`git fetch origin story/waits-command-decisions`, then `git merge origin/story/waits-command-decisions`), bring it up to date with main, check it against the lines below and open your PR. Then close PR 3367 with a line that names yours.
+The code is written. waits-command split it off for size, and it is the draft PR 3367 on the branch `story/waits-command-decisions`, which no story lists. Merge that branch into yours (`git fetch origin story/waits-command-decisions`, then `git merge origin/story/waits-command-decisions`), bring it up to date with main, check it against the lines below and open your PR. Name PR 3367 in your PR body, then close it with no comment.
 
 - `--decisions` prints the decisions and questions alone, oldest first, each with `holds up: <slugs>` or `holds up nothing on the board`.
 - It is for reading: no prompt or brief tells the lead to ask from it.
