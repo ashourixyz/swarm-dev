@@ -10,7 +10,7 @@ import (
 // rateBackoffFile is the budget file under the frame's project, bin/lib/merge.sh's GH_RATE.
 const rateBackoffFile = ".swarm/gh-rate"
 
-// rateBackoffMode is the setting that picks whether a poll loop reads by GraphQL or REST (ghrate.Mode).
+// rateBackoffMode is the setting that picks whether a read goes by GraphQL or REST (ghrate.Mode).
 const rateBackoffMode = "gh_api"
 
 // rateBackoffREST reports whether gh_api's rule gives REST for one read made now, outside a poll loop.
