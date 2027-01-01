@@ -1656,7 +1656,7 @@ The file has one tab-separated row for each branch whose newest PR merged or clo
 A branch whose newest PR is open, or that has no PR, gets no row.
 reconcile rewrites the whole file each time GitHub answers for every branch it asked about.
 It leaves the file as it was when there is no such worktree, when git cannot list the worktrees, and when the GitHub call fails, times out, hits the rate limit or gives no answer for one of the branches.
-None of these stops the rest of reconcile, except a rate limit on a call that reads stories too.
+None of these stops the rest of reconcile.
 The read is part of the call that reads the project's stories, and costs one call of its own when there are none to read.
 
 **`swarm.sh restart <slug>`**

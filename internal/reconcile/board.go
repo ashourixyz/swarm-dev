@@ -6,7 +6,7 @@ package reconcile
 // cmd/swarm/reconcile.go runs it.
 //
 // Where it differs from the bash: a read GitHub's rate limit refused ends it with a *RateLimitError, where
-// bash took it for an unread PR.
+// bash took it for an unread PR, and a PR BranchMerged found is merged with no read of its state.
 
 import (
 	"errors"
@@ -41,8 +41,9 @@ const (
 
 // BoardDeps is what Board reads and acts through. FM reads the board's items, and BoardInRepo is bash's
 // BOARD_IN_REPO. Batch is pr_batch over reconcile_reads, whose answer PRState and BranchMerged take until
-// ClearBatch forgets it. An error of Batch, PRState, BranchMerged, KeptBuild or Combined that is a
-// *RateLimitError ends Board; any other of PRState's, BranchMerged's or KeptBuild's is an unread PR or branch.
+// ClearBatch forgets it; they read what it does not hold on their own. An error of Batch, PRState,
+// BranchMerged, KeptBuild or Combined that is a *RateLimitError ends Board; any other of PRState's,
+// BranchMerged's or KeptBuild's is an unread PR or branch.
 //
 // Combined is the package's Combined over gh's reads of the closed PR, with a PR said to be combined into
 // itself as None, and a *RateLimitError its only error. BuilderState is builder_state, one of agentnames'
@@ -157,6 +158,7 @@ func (r *boardRun) visit(file string, story bool) error {
 			return err
 		}
 		it.urls = []string{url}
+		return r.finish(it) // a read of its state would spend GraphQL, which may have refused the batch
 	}
 	closed, waiting, err := r.states(it)
 	switch {
