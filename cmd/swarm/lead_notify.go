@@ -69,7 +69,7 @@ func (w *leadWaitWire) notify(ctx context.Context, bound time.Duration) error {
 	}
 	defer s.end()
 	items, kinds := w.notifyItems(s)
-	err = notify.Send(notify.Deps{
+	_, err = notify.Send(notify.Deps{
 		File:     notify.File{Store: w.c.store, Now: clock.Real, Sleep: clock.Sleep, Project: f.project},
 		Hidden:   hidden,
 		Interval: time.Duration(minutes) * time.Minute,
