@@ -87,9 +87,11 @@ type FrontRecords struct {
 //     Right after one comes `conduct <epic>` for an epic that passes the conduct rule but for its
 //     conductor, which has reported, when a story of it turned ready after the report
 //     (frontReadiedAfter). HeldOnly leaves that line out with the other conduct lines.
-//   - `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>` for each
-//     ready lead story that holds an epic open (frontLeads), the epics that wait on it directly or
-//     through other epics. HeldOnly keeps these too: the lead's own steps start no build.
+//   - `lead <slug> is ready and holds <epics> (<n> agent stories wait on it), exit: do its steps, then
+//     swarm.sh finish <slug>` for each ready lead story that holds an epic open (frontLeads), the epics
+//     that wait on it directly or through other epics. The one most agent stories wait on comes first,
+//     then the one that names the most epics, then the store's order. HeldOnly keeps these too: the
+//     lead's own steps start no build.
 //
 // An epic with no story ready to build gets no conduct line: a conductor would start nothing, and
 // next_step names its plan, its report or the gate itself.
@@ -98,7 +100,8 @@ type FrontRecords struct {
 // HeldOnly leaves the finish lines out with the conduct lines, as a finish opens a board PR to merge
 // and nothing else merges while main is red.
 // A conductor record is never checked against herdr, so one left by a conductor whose pane closed
-// still counts. Epics and stories come in the store's order. Its error is a read that failed.
+// still counts. Epics and stories come in the store's order, but for the lead lines. Its error is a
+// read that failed.
 func Front(b FrontBoard) ([]string, error) {
 	var lines []string
 	after := map[string]bool{} // the epics whose conduct line follows their report's idle line

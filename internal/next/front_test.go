@@ -333,8 +333,8 @@ func TestFront(t *testing.T) {
 			frontSt + "c1.md": frontItem("status: blocked", "kind: code", "epic: c", "depends_on: [l2]"),
 			frontSt + "y1.md": frontItem("status: done", "kind: code", "epic: y", "depends_on: [l]"),
 		}, []string{
-			"lead l is ready and holds a b z, exit: do its steps, then swarm.sh finish l",
-			"lead l2 is ready and holds c, exit: do its steps, then swarm.sh finish l2",
+			"lead l is ready and holds a b z (1 agent story waits on it), exit: do its steps, then swarm.sh finish l",
+			"lead l2 is ready and holds c (1 agent story waits on it), exit: do its steps, then swarm.sh finish l2",
 		}},
 		{"a story whose epic waits on the lead story waits too, and so does an epic after that story", frontFiles{
 			frontEp + "a.md": frontItem("status: active"),
@@ -342,7 +342,7 @@ func TestFront(t *testing.T) {
 			frontEp + "c.md": frontItem("status: active", "depends_on: [s]"),
 			frontSt + "l.md": frontItem("status: ready", "kind: lead", "epic: a"),
 			frontSt + "s.md": frontItem("status: blocked", "kind: code", "epic: b"),
-		}, []string{"lead l is ready and holds a b c, exit: do its steps, then swarm.sh finish l"}},
+		}, []string{"lead l is ready and holds a b c (1 agent story waits on it), exit: do its steps, then swarm.sh finish l"}},
 		{"an after: story that waits on the lead story holds up no epic", frontFiles{
 			frontEp + "a.md":  frontItem("status: active"),
 			frontEp + "b.md":  frontItem("status: active"),
