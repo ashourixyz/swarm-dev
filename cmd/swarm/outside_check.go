@@ -177,7 +177,8 @@ func (o *outsideCheck) all() leadNotifyList {
 		o.list.kinds = append(o.list.kinds, notify.Question)
 	}
 	logins, ok := o.logins()
-	kept, keptRead := o.w.notifyLogins(outsideCheckEntry)
+	rows, err := loginFileRead(o.w.c) // as they stand: the scheduler's environment is no builder's, so a check here says nothing
+	kept, keptRead := o.w.notifyLogins(outsideCheckEntry, rows, err)
 	logins = append(logins, kept...)
 	if ok && keptRead { // one kind from two sources
 		o.list.kinds = append(o.list.kinds, notify.Login)

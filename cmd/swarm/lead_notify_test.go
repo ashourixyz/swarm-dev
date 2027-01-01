@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/next"
 )
 
@@ -72,7 +73,8 @@ func leadNotifyStubs(t *testing.T, bin string) []string {
 }
 
 // leadNotifyFix is waitsReadyTestFix's project inside herdr, where a notification can show. Its git and its herdr log
-// each call to the files git-calls and herdr-calls.
+// each call to the files git-calls and herdr-calls. Its gh logs each check of its login to login-calls, apart from
+// its other calls, and answers it with the sh in the file gh.login, or as it does offline with none.
 func leadNotifyFix(t *testing.T) *movedMergeGatesFix {
 	t.Helper()
 	f := waitsReadyTestFix(t)
@@ -82,6 +84,11 @@ func leadNotifyFix(t *testing.T) *movedMergeGatesFix {
 		t.Fatal(err)
 	}
 	writeExecutable(t, f.bin+"/git", "#!/bin/sh\necho \"$*\" >> '"+f.root+"/git-calls'\nexec '"+git+"' \"$@\"\n")
+	if err := os.Rename(f.bin+"/gh", f.bin+"/gh-reads"); err != nil {
+		t.Fatal(err)
+	}
+	writeExecutable(t, f.bin+"/gh", "#!/bin/bash\nif [ \"$*\" = '"+strings.Join(storyLoginsGh, " ")+"' ]; then\n  echo check >> '"+f.root+
+		"/login-calls'\n  [ ! -e '"+f.root+"/gh.login' ] || . '"+f.root+"/gh.login'\n  exit 1\nfi\nexec '"+f.bin+"/gh-reads' \"$@\"\n")
 	writeExecutable(t, f.bin+"/herdr", "#!/bin/sh\necho \"$*\" >> '"+f.root+"/herdr-calls'\n"+
 		"[ \"$1 $2\" != 'agent list' ] || cat '"+f.root+"/agents' 2>/dev/null || echo '{\"result\":{\"agents\":[]}}'\n")
 	return f
@@ -471,6 +478,60 @@ func TestNotifyLoginFile(t *testing.T) {
 	if calls := f.read("claude.log"); calls != "" {
 		t.Errorf("claude was called with\n%s", calls)
 	}
+}
+
+// A poll checks a standing row's login again at most once a minute, however often polls come, so 60 times an hour. The
+// first check that passes takes the row out, and a later refusal is a new wait. With no row no poll checks. If each
+// poll checked, or none did, this goes red.
+func TestNotifyLoginChecks(t *testing.T) {
+	t.Parallel()
+	f := leadNotifyFix(t)
+	const stamp = "proj/.swarm/logins.checked"
+	checks := func(what string, want int) {
+		t.Helper()
+		if got := strings.Count(f.read("login-calls"), "check\n"); got != want {
+			t.Errorf("%s: gh's login was checked %d times in all, want %d", what, got, want)
+		}
+	}
+	age := func(by time.Duration) {
+		t.Helper()
+		at, err := time.Parse(time.RFC3339Nano, f.read(stamp))
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.write(stamp, at.Add(-by).Format(time.RFC3339Nano))
+	}
+	leadNotifyWant(f, "no row", "", 0)
+	checks("no row", 0)
+	f.write("gh.login", storyLoginsGhBad)
+	f.write("proj/.swarm/logins", "gh\t2026-12-31T10:00:00Z\n")
+	leadNotifyWant(f, "a refused build", "login gh exit: gh auth login", 0)
+	for range 3 {
+		leadNotifyWant(f, "a poll in the same minute", "", 0)
+	}
+	checks("four polls in a minute", 1)
+	age(leadNotifyLoginsEvery)
+	leadNotifyWant(f, "a minute on", "", 0)
+	leadNotifyWant(f, "the poll after", "", 0)
+	checks("a minute on", 2)
+	f.write("gh.login", storyLoginsGhFine)
+	leadNotifyWant(f, "logged in, in the same minute", "", 0)
+	checks("logged in, in the same minute", 2)
+	age(leadNotifyLoginsEvery)
+	if code, out := f.run(leadNotifyFixture); code != 0 || out != "swarm: the gh login works again, so it is off the list\n" || f.read("posts") != "" {
+		t.Errorf("once logged in the step exited %d, said %q and posted %q", code, out, f.read("posts"))
+	}
+	if got := f.read("proj/.swarm/logins"); got != "" {
+		t.Errorf(".swarm/logins holds %q, want nothing", got)
+	}
+	age(leadNotifyLoginsEvery)
+	leadNotifyWant(f, "no row left", "", 0)
+	checks("no row left", 3)
+	f.write("proj/.swarm/logins", "gh\t2026-12-31T12:00:00Z\n")
+	f.write(stamp, clock.Real().Add(time.Hour).Format(time.RFC3339Nano)) // a clock that was set back
+	f.write("gh.login", storyLoginsGhBad)
+	leadNotifyWant(f, "expired again", "login gh exit: gh auth login", 0)
+	checks("expired again", 4)
 }
 
 // Logins that one of their two sources could not give for a poll keep their record, and the other source's are still

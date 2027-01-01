@@ -3,7 +3,8 @@ package main
 // status_waits.go is three kinds of row under Waiting on you (waits.go) that next does not have: an agent stopped
 // on an expired login (statusagents.Logins), a login that stopped a build from starting (.swarm/logins) and an
 // open board or release PR (next.WaitBoardPRs). Only status
-// and swarm.sh waits list them, so next's gate and the lead queue go by WaitingOnUser as before. No row here asks gh: whether an HLD's
+// and swarm.sh waits list them, so next's gate and the lead queue go by WaitingOnUser as before. No row here asks gh
+// but a login's that stopped a build, whose own check runs again (loginFileAgain). Whether an HLD's
 // grants cover a PR is what swarm.sh grants and merge --release decide, each run over this clone.
 
 import (
@@ -36,6 +37,8 @@ const (
 	statusWaitsUnchecked = statusWaitsLogin + "not checked: "
 	statusWaitsRelease   = "release/v"
 	statusWaitsGitBound  = 10 * time.Second
+	// statusWaitsLoginRead names the logins' checks in the skipped line, when the deadline cut them.
+	statusWaitsLoginRead = "the checks of the logins that stopped a build"
 )
 
 // The grants that make a PR the swarm's.
@@ -76,11 +79,10 @@ func (s *statusWire) loginRows(in statusagents.Input, claudeErr error) []waitsRo
 	return rows
 }
 
-// loginFileRows is a row for each login that stopped a build from starting, as the last start left them in
-// .swarm/logins. It checks no login: a start whose check passes takes the row's line out. A file that cannot be
-// read is one row that says so.
+// loginFileRows is a row for each login that stopped a build from starting and that its check does not find
+// working now (loginFileAgain). A file that cannot be read is one row that says so.
 func (s *statusWire) loginFileRows() []waitsRow {
-	kept, err := loginFileRead(s.c)
+	kept, err := s.loginFileAgain()
 	if err != nil {
 		return statusWaitsNotRead(statusWaitsLine(err) + ", exit: remove the file, and the next start writes it again")
 	}
@@ -89,6 +91,32 @@ func (s *statusWire) loginFileRows() []waitsRow {
 		rows = append(rows, waitsRow{Text: statusWaitsLogin + string(l.Login) + ", expired or missing, so no build starts, exit: " + l.Login.Exit(), Since: l.Since})
 	}
 	return rows
+}
+
+// loginFileAgain is .swarm/logins' rows once the login of each was checked again (storyLoginsAgain), which takes out
+// those that work. With no row it checks nothing. A check the report's deadline cut keeps its row.
+func (s *statusWire) loginFileAgain() ([]logins.Row, error) {
+	rows, err := loginFileRead(s.c)
+	if err != nil || len(rows) == 0 {
+		return rows, err
+	}
+	left, ok := s.w.window.Left(clock.Real())
+	if !ok {
+		s.w.cut(statusWaitsLoginRead)
+		return rows, nil
+	}
+	c := *s.c
+	ctx, cancel := context.WithTimeout(s.c.readCtx(), left)
+	defer cancel()
+	c.ctx = ctx
+	err = storyLoginsAgain(&c, rows)
+	if ctx.Err() != nil {
+		s.w.cut(statusWaitsLoginRead)
+	}
+	if err != nil {
+		s.w.warn(fmt.Errorf(".swarm/logins could not be brought up to date (%w), so it may name a login that works", err))
+	}
+	return loginFileRead(s.c)
 }
 
 // loginFileRead is the rows of c's project's .swarm/logins, its error naming the file.

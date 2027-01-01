@@ -292,6 +292,9 @@ Two senders take turns through `.swarm/notified.lock`.
 A sender killed between its notification and its record shows that notification once more.
 A handover leaves the file behind.
 
+**The login check's time.** `.swarm/logins.checked` holds when a poll of `swarm.sh wait --lead` last checked the logins in `.swarm/logins` again (UTC).
+The next poll to check them waits until a minute after it, in a new run of `wait --lead` too ([reference-lead.md](reference-lead.md#the-lead)).
+
 **The last-run file.** `$HOME/.swarm/outside-check/ran` says how the last run of the scheduler's check went.
 `_outside-run`, the entry the scheduler's job runs every 5 minutes, writes it as each run ends.
 `swarm.sh outside-check --install` installs that job ([The outside check](running.md#the-outside-check)).

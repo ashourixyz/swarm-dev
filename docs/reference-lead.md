@@ -284,12 +284,17 @@ It does so also when the poll printed a line or its read of the queue failed, si
 The list is the one `swarm.sh waits` prints, without the ages, and the questions and the stopped agents' logins are the ones the poll itself has just found.
 So a question is sent at once, and `swarm.sh waits` lists it only after `question_minutes`.
 A login that stopped a build's start is sent once for each line `.swarm/logins` gets for it, so a second refusal of the same expired login sends nothing.
+While that file has a line, a poll runs the login's check again, as `swarm.sh waits` does, and takes the line out once it passes.
+It does so at most once a minute, so a standing line costs at most 60 checks an hour for each login.
+gh's check is 1 REST call that GitHub does not count, and Claude's asks no network.
+`TestNotifyLoginChecks` in `cmd/swarm/lead_notify_test.go` holds the minute.
+A poll in quiet hours, or where no notification can show, runs no check.
 While that file cannot be read, a poll prints a `warning: wait --lead: ...` line on stderr and keeps the record of each login it sent.
 A PR the user has to merge is checked as `swarm.sh ready` checks it, just before it is sent.
 One that is ready is sent, and one that is not, or that merged or closed, is held back and checked again after 5 minutes.
 So is a release PR that an HLD's `release` grant makes the swarm's to merge.
 One whose check could not run is sent as `(not checked)`.
-A poll with nothing new asks GitHub nothing.
+A poll with nothing new asks GitHub nothing but that check of gh's login.
 A new PR costs 3 GraphQL calls once, and one that is not ready 3 more every 5 minutes: 36 an hour, and 360 with 10 such PRs.
 A row that has only a branch adds 1 `gh pr view` to each check, to find its PR.
 `TestNotifyReads` in `cmd/swarm/lead_notify_test.go` holds these numbers.
@@ -313,6 +318,7 @@ A run with nothing new asks GitHub nothing.
 These numbers are for a run every 5 minutes, as `TestOutsideReads` in `cmd/swarm/outside_check_test.go` measures them. They are no limit.
 The expired logins come from herdr and `claude agents`, as in `swarm.sh waits`, and the questions from `.swarm/lead/stuck`, for each agent herdr still shows stopped.
 A login that stopped a build's start comes from `.swarm/logins`, as in a poll.
+This run does not check it again, since the scheduler's environment is not the one a build gets.
 What could not be read keeps its records, so it is not sent again once it can be.
 The reads have 30 seconds in all.
 A run that goes well prints nothing and exits 0.

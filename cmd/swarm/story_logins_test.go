@@ -144,8 +144,13 @@ func TestStoryLoginsEnvironment(t *testing.T) {
 			if c.provider != "" {
 				env = append(env, c.provider)
 			}
+			r.write("proj/.swarm/logins", "Claude\t2026-12-31T10:00:00Z\n")
 			if code, out := r.run(env, "story", "n"); code != 1 {
 				t.Errorf("exit %d, want the refusal: %s", code, out)
+			}
+			name, rest, _ := strings.Cut(r.read("proj/.swarm/logins"), "\t") // Claude works, or is not used
+			if _, story, _ := strings.Cut(strings.TrimSuffix(rest, "\n"), "\t"); name != "gh" || (story == "n") != (c.front != "") {
+				t.Errorf(".swarm/logins has login %q of story %q, want gh's alone, with the story only when it names variables", name, story)
 			}
 			for _, program := range []string{"gh", "claude"} {
 				got := "\n" + r.read(program+".env")

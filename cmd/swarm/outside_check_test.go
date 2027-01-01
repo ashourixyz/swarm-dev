@@ -376,8 +376,8 @@ func TestOutsideCheckStops(t *testing.T) {
 }
 
 // A login that stopped a build is sent once whichever sender finds it, and a run that cannot read .swarm/logins keeps
-// its record. If the check left the file out, it would drop the record of a login that a poll has sent, or send none
-// itself: this goes red.
+// its record. It runs no check of the login, since the scheduler's environment is no builder's. If the check left the
+// file out, it would drop the record of a login that a poll has sent, or send none itself: this goes red.
 func TestOutsideCheckLoginFile(t *testing.T) {
 	t.Parallel()
 	f := outsideCheckTestFix(t)
@@ -404,6 +404,9 @@ func TestOutsideCheckLoginFile(t *testing.T) {
 	}
 	if got := leadNotifyStep(f) + outsideCheckTestRun(f); got != "" {
 		t.Errorf("after the check sent it, a poll and the next check posted %q, want nothing", got)
+	}
+	if got := f.read("login-calls"); got != "check\n" {
+		t.Errorf("gh's login was checked with\n%s\nwant the first poll's check alone", got)
 	}
 }
 

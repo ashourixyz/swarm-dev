@@ -19,7 +19,8 @@ import (
 // once per story PR, _fix-main its main-red line and _close-when-idle its close-when-idle line. The steps of
 // the board PR that optimise --file runs log theirs. outcomes, and flow and dataset, which run it, append to
 // .swarm/outcomes-prs.tsv, their cache of finished stories' PRs. status and next each append a row to
-// .swarm/run-times.tsv (mainTimed). _step keeps next's step in .swarm/step-cache.
+// .swarm/run-times.tsv (mainTimed). status and wait --lead take a login that works again out of .swarm/logins, and
+// wait --lead keeps when it last checked one in .swarm/logins.checked. _step keeps next's step in .swarm/step-cache.
 // doctor writes the test row of .swarm/notified.tsv when it sends a test notification. Its --asked-file form
 // writes the yes row and logs its own doctor line, so a refused one logs none.
 var readOnly = []string{

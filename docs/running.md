@@ -113,6 +113,7 @@ It checks each PR as `swarm.sh ready` does: a row that ends `ready: <sha7>` is y
 A `refused merge:` row is a PR whose merge Claude Code denied the swarm, with its reason: it waits for your yes.
 Outside herdr it says that the questions and logins were not checked, since only herdr knows the agents.
 A login that kept a build from starting is listed there too.
+Once you have logged in again, the next `swarm.sh waits` takes it off the list.
 `swarm.sh waits --projects` prints that list for every project you have led on this machine, each under its path.
 It names a project whose folder has gone.
 
