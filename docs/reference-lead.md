@@ -1403,9 +1403,12 @@ When the changes' kinds cannot be read, it names no patch, and its line is `rele
 The rule is in [reference-merging.md § Releases](reference-merging.md#releases).
 
 **`status` names each agent still on an older plugin.**
-herdr's agent list carries no version, so `status` reads it from `.swarm/events.tsv`.
-Every line there ends with its writer's `version=<v>`, and its fourth column is the writer's herdr pane.
-An agent's version is the one on the last line `swarm.sh` wrote from its pane.
+herdr's agent list carries no version, so `status` reads it from `.swarm/events.tsv` and `.swarm/versions/<agent>`.
+Every line in `events.tsv` ends with its writer's `version=<v>`, and its fourth column is the writer's herdr pane.
+`.swarm/versions/<agent>` holds the version the agent last started on, or the one `swarm.sh upgrade` last moved it to.
+An agent's version is the one on the last line `swarm.sh` wrote from its pane, when that line was logged after the agent's `versions` file was written.
+Otherwise it is the one in the `versions` file, so an agent that `upgrade` has just moved is not named as old.
+With no `versions` file, the last line alone gives it.
 A line the lead or a conductor wrote about the agent is not the agent's own, so it does not count.
 A line a hook wrote from the pane does not count either: the merge guard's `incident` (target `-`, outcome `merge-blocked:` or `guard-blocked:`) and the Stop hook's `lead-stop`.
 With two swarm-dev installs enabled, the other install's hooks write those lines with their own version.
@@ -1415,6 +1418,7 @@ A retired agent (`<name>-done`) is left out too, since `swarm.sh upgrade` does n
 So is an agent whose Claude session has ended, which `status` shows as gone and `swarm.sh upgrade` skips as closed.
 When an agent's last hook line is on another version than its last `swarm.sh` line, `status` prints one line for each such pair of versions after the old version lines: `hooks on <v>, swarm.sh on <w>: more than one swarm-dev install may be enabled (claude plugin list)`.
 It suggests no upgrade, which cannot fix it.
+A hook line logged before the agent's `versions` file was written is left out of that comparison.
 When the installed version or `events.tsv` cannot be read, it prints `old version: not checked, <why>` in place of those lines.
 On 2026-12-08 the backlog conductor was still on 0.39.0 a day after the update to 0.40.0, and nothing said so until its old code hung.
 

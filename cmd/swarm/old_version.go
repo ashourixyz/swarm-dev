@@ -22,7 +22,7 @@ func init() {
 // oldVersion is the _old-version entry,
 // `_old-version <state> <events.tsv> <agents> <agents.tsv> <sessions>`. <agents> is
 // herdr's agent list and <sessions> the text of `claude agents --json`, as status read them, "" for
-// a failed read. It prints oldversion.Lines over the frame's plugin root, each indented under the
+// a failed read. It prints oldversion.Lines over the frame's plugin root and versions folder, each indented under the
 // Agents rows, and exits 0; with none it prints nothing. It writes nothing. When Lines fails it prints
 // `old version: not checked, <why>` in their place and exits 1, so status still says the check did
 // not run. With any other number of arguments it exits exitUsage with one line.
@@ -31,9 +31,13 @@ func oldVersion(c *call) int {
 		return c.die(exitUsage, "_old-version takes <state> <events.tsv> <agents> <agents.tsv> <sessions>, "+
 			"and was given "+strconv.Itoa(len(c.args))+" argument(s)")
 	}
-	in := oldversion.Input{State: c.args[0], Events: c.args[1], Home: c.frame.home, Agents: c.args[2],
-		Log: c.args[3], Claude: c.args[4]} // outcome-scan: ok args[4] is claude agents --json, no events.tsv row
-	lines, err := oldversion.Lines(c.store, in)
+	var lines []string
+	versions, err := c.frame.versionsDir()
+	if err == nil {
+		in := oldversion.Input{State: c.args[0], Events: c.args[1], Versions: versions, Home: c.frame.home, Agents: c.args[2],
+			Log: c.args[3], Claude: c.args[4]} // outcome-scan: ok args[4] is claude agents --json, no events.tsv row
+		lines, err = oldversion.Lines(c.store, in)
+	}
 	rc := 0
 	if err != nil {
 		lines, rc = []string{"old version: not checked, " + err.Error()}, 1
