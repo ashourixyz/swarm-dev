@@ -110,6 +110,7 @@ Stdout does not change.
 `swarm.sh waits` lists what `swarm.sh status` has under Waiting on you, without the rest of the report.
 It checks each PR as `swarm.sh ready` does: a row that ends `ready: <sha7>` is yours to merge, and one that starts `not ready:` gives every reason.
 `swarm.sh status` checks none, so its PR rows say `(ready: not checked)`.
+A `refused merge:` row is a PR whose merge Claude Code denied the swarm, with its reason: it waits for your yes.
 Outside herdr it says that the questions and logins were not checked, since only herdr knows the agents.
 `swarm.sh waits --projects` prints that list for every project you have led on this machine, each under its path.
 It names a project whose folder has gone.
@@ -128,6 +129,7 @@ These come at once:
 
 - a question an agent asks, with its pane
 - an expired login
+- a merge that Claude Code refused the swarm, once for each PR, whatever its checks say
 - a PR that is yours to merge, once `swarm.sh ready` would call it ready
 - a decision that holds up other work, such as a `kind: lead` story that blocks another
 

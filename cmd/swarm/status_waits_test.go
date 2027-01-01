@@ -364,3 +364,57 @@ func TestStatusWaitsNotNext(t *testing.T) {
 		t.Errorf("status's waiting rows are\n%s\nwant the board PR's", got)
 	}
 }
+
+// A merge Claude Code refused waits for the user's yes, so status and waits each give its PR one row, with the
+// reason and the note's age, though the swarm merges the story's PRs itself. If WaitItems left the notes out,
+// the row took the review's age, a note with no needs-user: line gave one, or a story that is done or off the
+// board kept its own, this goes red.
+func TestStatusWaitsRefusedMerge(t *testing.T) {
+	fx := waitsTestFx(t)
+	note := func(slug, more string) {
+		t.Helper()
+		file := fx.proj + "/.swarm/reviews/" + slug + ".stop.md"
+		nextArmsWrite(t, file, "review-"+slug+" stopped on "+strings.Repeat("a", 40)+": the merge was denied\n"+more)
+		at := clock.Real().Add(-2 * time.Hour)
+		if err := os.Chtimes(file, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const line = next.WaitRefusedLine + " Undermining Oversight\n"
+	const row = "refused merge: r " + waitsTestPR + ", Claude Code refused the swarm's merge, so it waits for your yes (Undermining Oversight), waiting 2 h"
+	rows := func(when, want string) {
+		t.Helper()
+		for name, c := range map[string]struct{ out, want string }{
+			"status": {statusWaitsOf(t, fx.run(t).out), strings.ReplaceAll(want, "END", waitsReady)},
+			"waits":  {waitsTestRun(t, fx), strings.ReplaceAll(strings.ReplaceAll(want, "  refused", "  not ready: refused"), "END", waitsTestUnread)},
+		} {
+			var got []string
+			for l := range strings.SplitSeq(strings.TrimSuffix(c.out, "\n"), "\n") {
+				if strings.Contains(l, "/pull/") || strings.Contains(l, "refused") {
+					got = append(got, l)
+				}
+			}
+			if strings.Join(got, "\n") != c.want {
+				t.Errorf("%s: %s gives the PR rows\n%s\nwant\n%s", when, name, strings.Join(got, "\n"), c.want)
+			}
+		}
+	}
+	note("r", line)
+	note("gone", line)
+	rows("a refused merge", "  "+row+"END")
+	note("r", "")
+	if got := waitsTestRun(t, fx); strings.Contains(got, "refused") || !strings.Contains(got, "awaiting your merge: r ") {
+		t.Errorf("with no needs-user: line waits printed\n%s\nwant r's merge row", got)
+	}
+	note("r", line)
+	nextArmsWrite(t, fx.proj+"/docs/stories/r.md", "---\nstatus: review\nkind: code\nprs: "+waitsTestPR+" "+waitsTestPR+"1\n---\n\n# r\n")
+	if got := waitsTestRun(t, fx); strings.Count(got, "(Undermining Oversight), waiting 2 h") != 2 {
+		t.Errorf("for a story of two PRs waits printed\n%s\nwant a row for each, with the note's age", got)
+	}
+	nextArmsWrite(t, fx.proj+"/docs/stories/r.md", "---\nstatus: done\nkind: code\nprs: "+waitsTestPR+"\n---\n\n# r\n")
+	rows("the story done", "")
+	if err := os.Remove(fx.proj + "/docs/stories/r.md"); err != nil {
+		t.Fatal(err)
+	}
+	rows("the story off the board", "")
+}

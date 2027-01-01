@@ -37,7 +37,8 @@ const (
 //     login, or the lead's pid.
 //   - Since is when it began to wait. Only a question's and a lead's are part of the key.
 //   - Decision and HoldsUp are next.WaitItem's.
-//   - Head is the head a PR's review or its hold names in the board's own records, "" when none does.
+//   - Head is the head a PR's review or its hold names in the board's own records, "" when none does. A refused
+//     merge's is no part of the key.
 //   - Unchecked says the check of a PR could not run. Only Deps.Check sets it.
 type Item struct {
 	Kind      next.WaitKind
@@ -70,6 +71,7 @@ var classes = map[next.WaitKind]class{
 	LeadQuiet: urgent,
 
 	next.WaitMerge:    urgent,
+	next.WaitRefused:  urgent,
 	next.WaitStagePR:  urgent,
 	next.WaitPlanPR:   urgent,
 	next.WaitFinishPR: urgent,
@@ -112,11 +114,14 @@ func (it Item) ForUser() bool {
 const keySep = "\t"
 
 // key is what makes it one wait: its kind, slug and link, then a PR's head or when a question or a lead's
-// stop began. It
+// stop began. A refused merge has neither, as a new head leaves it waiting on the same yes. It
 // never holds a row's text, which changes each minute.
 func (it Item) key() string {
 	mark := it.Head
-	if (it.Kind == Question || it.ofLead()) && !it.Since.IsZero() {
+	switch {
+	case it.Kind == next.WaitRefused:
+		mark = ""
+	case (it.Kind == Question || it.ofLead()) && !it.Since.IsZero():
 		mark = it.Since.UTC().Format(time.RFC3339Nano)
 	}
 	return strings.Join([]string{clean(string(it.Kind)), clean(it.Slug), clean(it.Link), clean(mark)}, keySep)

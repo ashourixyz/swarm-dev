@@ -1410,6 +1410,7 @@ When `swarm.sh merge` refuses with `base merge unchecked:` (GitHub merged the ba
 It then reviews the new head in the same session, with the green step and the round `--next` printed.
 Only when `--next` refuses, as the worktree has uncommitted changes or is off the PR's line, does it nudge the builder to pull its branch (`git pull --ff-only origin story/<slug>`) and follow the new head.
 When that nudge's tell refuses with `could not reach`, no builder is open, and the agent stops with a stop note to its conductor naming both refusals.
+When Claude Code denies the agent's merge, it runs nothing in its place and adds a `needs-user:` line to its stop note, which puts the PR on your list ([a merge Claude Code refused](reference-merging.md#merging)).
 On a pass it runs `swarm.sh review <slug> --head <SHA> <PR URL>` with the head it reviewed, then merges the PR with `swarm.sh merge --head` under `merge = agent` or a `merge` grant, or leaves it for you ([§ Building](reference-building.md#building)).
 
 **`swarm.sh review-agent --next <slug> <PR URL>`**
@@ -1476,6 +1477,11 @@ Outside herdr, `questions and logins: not checked; run this inside a herdr pane`
 Under Waiting on you, `login: <agent>, its login expired, exit: <exit>` is an agent the agents section calls auth.
 Its exit is the one `wait --lead` gives that agent's `prompt: <agent> (login)` line: `/login`, or a fresh session on Bedrock and Foundry, where the row names the token too.
 `login: not checked: <why>` means status could not read the agents' sessions, so an expired login may be waiting unseen.
+Under Waiting on you, `refused merge: <slug> <PR URL>, Claude Code refused the swarm's merge, so it waits for your yes (<reason>)` is a PR whose review passed and whose merge Claude Code denied the review agent.
+The reason is the one Claude Code gave, and the wait counts from the review agent's stop note.
+It is the PR's only row: a story with one has no `awaiting your merge` row.
+It stays when the PR's head moves, and goes once the story leaves the board or a new review agent starts on it.
+It comes from the `needs-user:` line of `.swarm/reviews/<slug>.stop.md` ([a merge Claude Code refused](reference-merging.md#merging)).
 Under Waiting on you, `board PR open: <branch>, <link>` is a board or release PR the user merges, with GitHub's search for its open PR as the link.
 It comes with `merge = human`, for a pushed `board/*` or `release/v*` branch that still has a worktree here, unless an HLD's `merge` or `release` grant covers the PR.
 `board PR open: <PR URL>` is a PR the swarm was to merge and `swarm.sh merge` held for the user, as its last `merge` line in events.tsv says.

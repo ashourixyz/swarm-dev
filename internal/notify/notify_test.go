@@ -179,6 +179,7 @@ func TestNotifyClasses(t *testing.T) {
 		{Login, false, urgent, urgent},
 		{BoardPR, false, urgent, urgent},
 		{next.WaitMerge, false, urgent, urgent},
+		{next.WaitRefused, false, urgent, urgent},
 		{next.WaitStagePR, false, urgent, urgent},
 		{next.WaitPlanPR, false, urgent, urgent},
 		{next.WaitFinishPR, false, urgent, urgent},
@@ -624,4 +625,18 @@ func TestNotifyKilledAfterItsPost(t *testing.T) {
 	r.wantLast("merge story-2")
 	r.now = r.now.Add(time.Minute)
 	r.send(d, 3, notifyPR(1), notifyPR(2))
+}
+
+// If a refused merge's key held the PR's head, each merge of the base into a PR that waits for the user's yes
+// would notify again: this goes red.
+func TestNotifyRefusedMergeOnce(t *testing.T) {
+	r := newNotifyRig(t)
+	d, _ := r.sender()
+	it := notifyPR(1)
+	it.Kind = next.WaitRefused
+	r.send(d, 1, it)
+	r.wantLast("refused merge story-1 https://github.com/o/r/pull/1")
+	r.at(time.Minute)
+	it.Head = "bbbb"
+	r.send(d, 1, it)
 }

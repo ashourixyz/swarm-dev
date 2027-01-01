@@ -93,8 +93,8 @@ type WaitDeps struct {
 // its PRs. An item it gives no entry for, a read that failed, is "review: <name> (its merge rows could
 // not be read)", never left out, and never a merge row a reader of them could merge.
 //
-// It reads nothing of what an item holds up, which WaitItems adds, so neither the cost nor an error of
-// that read reaches next or the lead's queue.
+// It reads nothing of what an item holds up, nor the review agents' stop notes, which WaitItems adds, so
+// neither the cost nor an error of those reads reaches next or the lead's queue.
 func (d WaitDeps) WaitingOnUser(holds string, given bool) ([]string, error) {
 	w := d.waitRun()
 	w.items(holds, given)
@@ -106,12 +106,13 @@ func (d WaitDeps) WaitingOnUser(holds string, given bool) ([]string, error) {
 }
 
 // waitRun is one WaitingOnUser or WaitItems call: the ready rules' reads and their errors, and the
-// items so far.
+// items so far. notes says to give a refused merge its item (refused).
 type waitRun struct {
-	d    WaitDeps
-	r    *readyRun
-	out  []WaitItem
-	dues map[string]string
+	d     WaitDeps
+	r     *readyRun
+	out   []WaitItem
+	dues  map[string]string
+	notes bool
 }
 
 func (d WaitDeps) waitRun() *waitRun {
@@ -166,6 +167,15 @@ func (w *waitRun) items(holds string, given bool) {
 		case readyLater:
 			w.add(WaitItem{Kind: WaitLaterStory, Slug: slug, File: f, Row: "  later story: " + slug})
 		case readyReview:
+			if w.notes {
+				if it, ok := w.refused(f, slug); ok {
+					w.add(it)
+					if kepts[i] == "" {
+						r++ // past its merge rows, which this item stands in for
+					}
+					continue
+				}
+			}
 			if kepts[i] != "" {
 				prs := w.r.fm(f, waitKeyPRs)
 				w.add(WaitItem{Kind: WaitKept, Slug: slug, File: f, URLs: waitURLs(prs), Why: waitNotReviewed,
