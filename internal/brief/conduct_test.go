@@ -9,6 +9,7 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/config"
+	"github.com/redscaresu/swarm-dev/internal/logins"
 	"github.com/redscaresu/swarm-dev/internal/redscan"
 )
 
@@ -184,5 +185,21 @@ func TestConductBriefParts(t *testing.T) {
 		"stops with no PR (close), stalls (`wait --stall`), is sent findings round 4 of its build\n" +
 		"(tell), or its PR's checks go red on " + strconv.Itoa(redscan.RedHeads) + " heads of its build (`watch --epic` or\n"; !strings.Contains(out, want) {
 		t.Errorf("the ladder paragraph lacks %q:\n%s", want, out)
+	}
+}
+
+// If a conductor's brief lost the login rule, for an epic or the backlog, it would try each of its stories
+// against a login only the user can renew, or stop for good where waiting would have gone on: this goes red.
+func TestConductBriefLogin(t *testing.T) {
+	const want = "On one that says a login `has expired or is missing`, start no other story: wait 5 minutes (`sleep 300`, in the background) " +
+		"and try the same story again, for as long as it takes"
+	for _, epic := range []string{"e", conductMergeBacklogArg} {
+		in := conductInput(t, conductCase{epic: epic})
+		if out, _ := ConductBrief(in, epic, conductInbox(in, epic)); !strings.Contains(out, want) {
+			t.Errorf("%s: the brief lacks %q", epic, want)
+		}
+	}
+	if !strings.Contains(logins.Refusal("s", []logins.Checked{{Login: logins.Gh, State: logins.Bad}}), "has expired or is missing") {
+		t.Error("story's refusal no longer says what the brief's rule looks for")
 	}
 }

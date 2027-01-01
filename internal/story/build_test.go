@@ -38,8 +38,8 @@ const (
 )
 
 // buildPlain is the steps a plain start reaches, in bash's order, up to its start.
-var buildPlain = []string{"under_lead_hold", "clash_parent", "touches_overlap", "story_role", "story_env", "policy", "repo_dir",
-	"require_trusted", "goal_preflight", "base_for", "story_unpushed", "build_exists", "open_parents", "worktree_add", "stack_allow",
+var buildPlain = []string{"under_lead_hold", "clash_parent", "touches_overlap", "story_role", "story_env", "policy", "logins",
+	"repo_dir", "require_trusted", "goal_preflight", "base_for", "story_unpushed", "build_exists", "open_parents", "worktree_add", "stack_allow",
 	"story_brief", "start_agent"}
 
 // buildStrictFront is what --strict adds: its fix-main- slug check first, and the load hold after the lead's.
@@ -64,6 +64,7 @@ type buildFake struct {
 	role                  string // code when ""
 	roleErr, envErr       error
 	policyErr, repoErr    error
+	loginsErr             error
 	trustErr              error
 	goal                  string
 	goalErr, baseErr      error
@@ -148,6 +149,7 @@ func (f *buildFake) deps(board string) BuildDeps {
 		Role:   func() (string, error) { f.log("story_role"); return cmpOr(f.role, RoleCode), f.roleErr },
 		Env:    func() (string, error) { f.log("story_env"); return "", f.envErr },
 		Policy: func(string) error { f.log("policy"); return f.policyErr },
+		Logins: func(string) error { f.log("logins"); return f.loginsErr },
 		RepoDir: func(string) (string, error) {
 			f.log("repo_dir")
 			return src, f.repoErr
@@ -364,6 +366,9 @@ func TestBuildRefusals(t *testing.T) {
 		{"env", buildFake{envErr: errors.New("s: env: names FOO, which is not allowed")}, buildWant{
 			err: "s: env: names FOO, which is not allowed", calls: buildUpTo(false, "story_env")}},
 		{"policy", buildFake{policyErr: exit}, buildWant{err: "exit 1", calls: buildUpTo(false, "policy")}},
+		{"login", buildFake{loginsErr: errors.New("s was not started: the gh login has expired")}, buildWant{
+			err: "s was not started: the gh login has expired", calls: buildUpTo(false, "logins")}},
+		{"login, --strict", buildFake{strict: true, loginsErr: exit}, buildWant{err: "exit 1", calls: buildUpTo(true, "logins")}},
 		{"repo", buildFake{repoErr: errors.New("no repo svc in /repos")}, buildWant{err: "s: no repo svc in /repos", calls: buildUpTo(false, "repo_dir")}},
 		{"trust", buildFake{trustErr: exit}, buildWant{err: "exit 1", calls: buildUpTo(false, "require_trusted")}},
 		{"goal", buildFake{goalErr: errors.New("s: its /goal message is over GOAL_SEND_MAX")}, buildWant{

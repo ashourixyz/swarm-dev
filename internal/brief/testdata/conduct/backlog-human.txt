@@ -236,7 +236,7 @@ of another epic (in review, or with its builder open) touches the same part (or 
 file, or both name the bare file. On a refusal
 that says the named story `is open`, start yours in a later wave, after the named story merges. On
 one that says it `cannot tell` (herdr could not list its agents, or the board's touches could not
-be read), nothing is known to be open: retry the story in a later wave. Without --strict, story only
+be read), nothing is known to be open: retry the story in a later wave. On one that says a login `has expired or is missing`, start no other story: wait 5 minutes (`sleep 300`, in the background) and try the same story again, for as long as it takes, since only the user can log in. Builds already running go on. Without --strict, story only
 warns and starts it as the epic says.
 
 A `could not reach <name>:` refusal from `swarm.sh tell` is final: the agent has no pane, or its
