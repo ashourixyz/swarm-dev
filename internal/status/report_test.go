@@ -114,14 +114,14 @@ func (f *reportFake) deps(t *testing.T, out, errOut *bytes.Buffer) Deps {
 		Upgrade: func(agents string) string { f.read(t, "upgrade", agents); return c.Upgrade },
 		Stacked: func() string { f.read(t, "stacked"); return c.Stacked },
 		// status_report prints Waiting on you's heading before its reads, and Next's after next_lines.
-		Waiting: func() string {
+		Waiting: func(agents string) string {
 			if !strings.HasSuffix(out.String(), reportWaiting+"\n") {
 				t.Errorf("Waiting read before its heading was printed; stdout so far:\n%s", out.String())
 			}
 			f.read(t, "waiting")
-			return c.Waiting
+			f.read(t, "questions", agents)
+			return reportJoin(reportTrim(c.Questions), reportTrim(c.Waiting)) // the bash joined them here
 		},
-		Questions: func(agents string) string { f.read(t, "questions", agents); return c.Questions },
 		Next: func(noAgent string) string {
 			if strings.HasSuffix(out.String(), reportNext+"\n") {
 				t.Errorf("Next's heading printed before next's lines were read")

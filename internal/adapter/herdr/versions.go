@@ -32,6 +32,16 @@ func (r Runner) ClaudeVersion(bound time.Duration) (string, error) {
 	return string(out), err
 }
 
+// ClaudeLogin runs claude auth status --json from PATH with env as its whole environment, stdin closed, and
+// gives its stdout, stderr and exit apart. claude is killed once bound passes.
+func (r Runner) ClaudeLogin(env []string, bound time.Duration) iface.HerdrCall {
+	ctx, cancel := context.WithTimeout(r.parent(), bound)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "claude", "auth", "status", "--json")
+	cmd.Env = append([]string{}, env...) // never nil, which exec takes for this process's own
+	return waitsRun(ctx, r, bound, cmd)
+}
+
 // ClaudeAgentsWithin runs claude agents --json from PATH, stdin closed, and gives its stdout, stderr
 // and exit apart, as require_listed read them. claude is killed once bound passes.
 func (r Runner) ClaudeAgentsWithin(bound time.Duration) iface.HerdrCall {

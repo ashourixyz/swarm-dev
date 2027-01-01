@@ -13,10 +13,10 @@ and so on). An unknown one fails and lists them all.
 That line feeds the next release's retro. Each release removes the entries it fixes, so the list
 should get shorter.
 
-## A conductor's merge refused by the permission classifier
+## A merge refused by the permission classifier
 
-**Symptom.** A conductor reports that `swarm.sh merge` was refused by auto mode.
-**Step.** Run the same merge from the lead's pane.
+**Symptom.** A conductor or a review agent reports that `swarm.sh merge` was refused by auto mode.
+**Step.** Run nothing in its place: tell the user the PR and the reason, as the answer is theirs.
 **Issue.** [#699](https://github.com/ashourixyz/swarm-dev/issues/699).
 
 ## Rolling back the prerelease
@@ -73,6 +73,8 @@ claude plugin uninstall swarm-dev@swarm-dev
 swarm.sh version
 ```
 
+   If the outside check is installed on this machine, install it again now, as its job names the plugin it came from ([The outside check](running.md#the-outside-check)).
+
 5. At the stage's end, once stable has moved, go back. Install stable:
 
 ```bash
@@ -86,6 +88,7 @@ claude plugin uninstall swarm-dev@swarm-dev-pre
 ```
 
 7. Restart every session. `swarm.sh version` then prints stable's version, which also checks that stable updates.
+   If the outside check is installed on this machine, install it again now, as its job names the plugin it came from ([The outside check](running.md#the-outside-check)).
 
 **Issue.** [#1153](https://github.com/ashourixyz/swarm-dev/issues/1153).
 

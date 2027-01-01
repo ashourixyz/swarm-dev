@@ -249,13 +249,14 @@ func (f *movedMergeGatesFix) calls(parts ...string) []string {
 }
 
 // environ is the environment of a command or a git the test starts: nothing of the caller's but PATH,
-// with the stubs first on it, and waits with no nap in them.
+// with the stubs first on it, waits with no nap in them, and no desktop notification.
 func (f *movedMergeGatesFix) environ() []string {
 	return append([]string{"PATH=" + f.bin + ":" + os.Getenv("PATH"), "HOME=" + f.root, "CLAUDE_CONFIG_DIR=" + f.root + "/claude",
 		"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t",
 		runMainEnv + "=1", envHome + "=" + f.home, envDispatched + "=1", "SWARMDEV_BIN=" + os.Args[0],
 		mergeEnvPlugin + "=swarm-dev@swarm-dev", mergeEnvMarket + "=swarm-dev", mainWorkflowCacheVar + "=", ghEnvSharedCache + "=",
-		mergePollVar + "=0", "SWARM_CLOSE_IDLE_POLL=0.1", mergeReadWaitVar + "=0", mergeGraceVar + "=0", mergeCISecondsVar + "=60", mergeReleaseWait + "=0", "SWARM_SLEEP_SCALE=0.01"}, f.extra...)
+		mergePollVar + "=0", "SWARM_CLOSE_IDLE_POLL=0.1", mergeReadWaitVar + "=0", mergeGraceVar + "=0", mergeCISecondsVar + "=60", mergeReleaseWait + "=0", "SWARM_SLEEP_SCALE=0.01",
+		"SWARM_NOTIFY=off"}, f.extra...)
 }
 
 // git runs git in dir and gives what it printed.
@@ -1834,28 +1835,55 @@ func (f *movedMergeGatesFix) kinds() string {
 	return strings.Join(got, "|")
 }
 
-// mergeRows are status's rows on PRs that wait on the user's merge.
+// mergeRows are status's rows on PRs that wait on the user's merge, which it prints with no gh call, each less
+// the age and the ready: word it must end with. A held PR's age is known, as the merge that held it has just
+// run. swarm.sh waits lists the same PRs, one to a row, each with swarm.sh ready's answer: its gh calls are
+// dropped from the log, so a test counts only those of the command it runs.
 func (f *movedMergeGatesFix) mergeRows() string {
 	f.t.Helper()
-	f.mu.Lock()
-	n := len(f.log)
-	f.mu.Unlock()
-	_, out := f.run("status")
-	f.mu.Lock()
-	if got := f.log[n:]; len(got) != 0 {
-		f.t.Errorf("status calls gh: %q", got)
-	}
-	f.mu.Unlock()
-	_, rows, _ := strings.Cut(out, "\nWaiting on you\n")
-	rows, _, _ = strings.Cut(rows, "\n\n")
-	var got []string
-	for _, l := range strings.Split(rows, "\n") {
-		if l = strings.TrimSpace(l); strings.HasPrefix(l, "awaiting your merge") {
-			got = append(got, l)
+	rows := func(cmd string, end *regexp.Regexp) (got, calls []string) {
+		n := 0
+		f.locked(func() { n = len(f.log) })
+		_, out := f.run(cmd)
+		f.locked(func() { calls, f.log = slices.Clone(f.log[n:]), f.log[:n] })
+		_, list, _ := strings.Cut("\n"+out, "\nWaiting on you\n")
+		list, _, _ = strings.Cut(list, "\n\n")
+		for _, l := range strings.Split(list, "\n") {
+			l = strings.TrimPrefix(strings.TrimSpace(l), "not ready: ")
+			if !strings.HasPrefix(l, "awaiting your merge") {
+				continue
+			}
+			age := end.FindString(l)
+			held := strings.Contains(l, "(protected path)") || strings.Contains(l, "(review required)")
+			if age == "" || held && !strings.HasPrefix(age, ", waiting ") || cmd == waitsEntry && strings.HasSuffix(age, waitsReady) {
+				f.t.Errorf("%s's row %q does not end with how long it has waited and its ready: word", cmd, l)
+			}
+			got = append(got, strings.TrimSuffix(l, age))
 		}
+		return got, calls
+	}
+	got, calls := rows("status", movedMergeGatesAge)
+	if len(calls) != 0 {
+		f.t.Errorf("status calls gh: %q", calls)
+	}
+	var want []string
+	for _, l := range got {
+		what, urls, _ := strings.Cut(l, " https://")
+		for _, u := range strings.Split(urls, " https://") {
+			want = append(want, what+" https://"+u)
+		}
+	}
+	if alone, _ := rows(waitsEntry, movedMergeGatesAnswer); !slices.Equal(alone, want) {
+		f.t.Errorf("waits lists\n%s\nwant status's PRs\n%s", strings.Join(alone, "\n"), strings.Join(want, "\n"))
 	}
 	return strings.Join(got, "\n")
 }
+
+// movedMergeGatesAge ends each of status's rows, and movedMergeGatesAnswer each of waits'.
+var (
+	movedMergeGatesAge    = regexp.MustCompile(`, (waiting [0-9]+ (min|h|d)|age not known) \(ready: not checked\)$`)
+	movedMergeGatesAnswer = regexp.MustCompile(`, (waiting [0-9]+ (min|h|d)|age not known)(, ready: [0-9a-f]{7}| \(.+\))$`)
+)
 
 // If merge recorded a hold on no item or at no head, status or wait --lead read it wrong, named it twice for
 // a story and its epic, or kept it past a push or a merge that passes the hold, the user would not be told

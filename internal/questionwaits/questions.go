@@ -2,13 +2,18 @@
 // question: rows under Waiting on you, one for each agent wait --lead found on a prompt question_minutes
 // or more ago that is still stopped there. It is the Go of the function's inline Python, and takes its
 // candidate rows from stuckrows.Rows, the rows the prompt: lines read too, so herdr's status
-// is read in one place. status's wiring (cmd/swarm/status.go) runs it.
+// is read in one place. status's wiring (cmd/swarm/status.go) runs it. Stops gives the same agents, and the
+// ones on an expired login, as data and at once, for wait --lead's notification (cmd/swarm/lead_notify.go)
+// and the outside check's (cmd/swarm/outside_check.go).
 package questionwaits
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -18,7 +23,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/stuckrows"
 )
 
-// Input is what Questions reads. The paths are the caller's, so this package holds no second copy of
+// Input is what Questions and Stops read. The paths are the caller's, so this package holds no second copy of
 // LEAD_STUCK's, LEAD_SEEN's or agents.tsv's place.
 type Input struct {
 	Store     iface.Store
@@ -28,8 +33,8 @@ type Input struct {
 	AgentsLog string // agents.tsv
 	Projects  string // Claude Code's projects folder, where each session's log is
 	Stuck     string // LEAD_STUCK, the record wait --lead last wrote
-	Seen      string // LEAD_SEEN, the lines wait --lead last saw
-	Minutes   int    // question_minutes
+	Seen      string // LEAD_SEEN, the lines wait --lead last saw; Stops does not read it
+	Minutes   int    // question_minutes; Stops does not read it
 }
 
 // The words the lines are made of.
@@ -41,13 +46,24 @@ const (
 	questionsKeySep = ":"
 )
 
-// LEAD_STUCK's prompt line: agent, pane, key, kind, read time and the time the prompt was first found.
+// LEAD_STUCK's line: agent, pane, key, kind and read time, then, for a prompt, the time it was first found.
 const (
-	questionsStuckFields = 6
+	questionsStuckFields = 5
 	questionsKindField   = 3
 	questionsSinceField  = 5
-	questionsKind        = "prompt"
 )
+
+// The kinds of Stop, as LEAD_STUCK names them.
+const (
+	KindPrompt = "prompt" // a question or a permission prompt
+	KindLogin  = "login"  // an expired login
+)
+
+// errQuestionsNoAgents is an empty agent list: who is still stopped is not known.
+var errQuestionsNoAgents = errors.New("questionwaits: no agent list")
+
+// errQuestionsRows is an agent list stuckrows cannot read.
+var errQuestionsRows = errors.New("questionwaits: the agent list could not be read")
 
 // secondsPerMinute turns question_minutes and a wait into each other.
 const secondsPerMinute = 60
@@ -62,18 +78,8 @@ const secondsPerMinute = 60
 // stuckrows cannot read, where the bash's `|| return 0` and `|| true` give none. The error is the
 // clock's alone.
 func Questions(in Input) ([]string, error) {
-	if len(in.Agents) == 0 {
-		return nil, nil
-	}
-	if info, err := in.Store.Stat(in.Stuck); err != nil || info.Size() == 0 {
-		return nil, nil
-	}
-	stuck, err := in.Store.ReadFile(in.Stuck)
-	if err != nil {
-		return nil, nil
-	}
-	live, ok := questionsLive(in, stuck)
-	if !ok {
+	stops, _ := Stops(in)
+	if len(stops) == 0 {
 		return nil, nil
 	}
 	now, err := clock.Now()
@@ -82,46 +88,89 @@ func Questions(in Input) ([]string, error) {
 	}
 	exits := questionsExits(in.Store, in.Seen)
 	var out []string
-	for _, l := range pytext.Lines(pytext.Text(stuck, pytext.DecodeReplace)) {
-		f := strings.Split(strings.TrimRight(l, "\n"), "\t")
-		if len(f) != questionsStuckFields || f[questionsKindField] != questionsKind {
+	for _, s := range stops {
+		waited := now.Unix() - s.Since.Unix()
+		if s.Kind != KindPrompt || s.Since.IsZero() || waited < int64(in.Minutes)*secondsPerMinute {
 			continue
 		}
-		waited, ok := questionsWaited(now.Unix(), f[questionsSinceField], in.Minutes)
-		if !ok {
-			continue
-		}
-		work, listed := live[[2]string{f[0], f[1]}]
-		if !listed || work != questionsAfterSep(f[2]) {
-			continue
-		}
-		exit, seen := exits[f[0]]
+		exit, seen := exits[s.Agent]
 		if !seen {
-			exit = questionsInPane + f[1]
+			exit = questionsInPane + s.Pane
 		}
-		out = append(out, fmt.Sprintf(questionsFormat, f[0], waited/secondsPerMinute, exit))
+		out = append(out, fmt.Sprintf(questionsFormat, s.Agent, waited/secondsPerMinute, exit))
 	}
 	return out, nil
 }
 
+// Stop is an agent wait --lead found stopped on something only the user can answer, and that sits there still.
+type Stop struct {
+	Agent, Pane string
+	Kind        string    // KindPrompt or KindLogin
+	Since       time.Time // when a prompt was first found; zero for a login, which LEAD_STUCK does not date
+}
+
+// Stops is each prompt and login line of LEAD_STUCK, in its order, whose agent still sits at that stop, as
+// Questions says, from the moment it was found. An error says a read failed, of LEAD_STUCK, the agent list, agents.tsv or
+// an agent's session log, so others may wait too; with no LEAD_STUCK nobody does.
+func Stops(in Input) ([]Stop, error) {
+	if len(in.Agents) == 0 {
+		return nil, errQuestionsNoAgents
+	}
+	stuck, err := in.Store.ReadFile(in.Stuck)
+	if errors.Is(err, fs.ErrNotExist) || err == nil && len(stuck) == 0 {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("questionwaits: %w", err)
+	}
+	live, err := questionsLive(in, stuck)
+	var out []Stop
+	for _, l := range pytext.Lines(pytext.Text(stuck, pytext.DecodeReplace)) {
+		f := strings.Split(strings.TrimRight(l, "\n"), "\t")
+		if len(f) < questionsStuckFields || f[questionsKindField] != KindPrompt && f[questionsKindField] != KindLogin {
+			continue
+		}
+		if work, listed := live[[2]string{f[0], f[1]}]; !listed || work != questionsAfterSep(f[2]) {
+			continue
+		}
+		s := Stop{Agent: f[0], Pane: f[1], Kind: f[questionsKindField]}
+		if s.Kind == KindPrompt && len(f) == questionsSinceField+1 {
+			s.Since = questionsSince(f[questionsSinceField])
+		}
+		out = append(out, s)
+	}
+	return out, err
+}
+
 // questionsLive is each agent and pane stuckrows.Rows keys by its stop, with its work: the key past
-// its status. A carry row, which has no status, is left out. false is Rows' failure, where
-// question_waits prints nothing.
-func questionsLive(in Input, stuck []byte) (map[[2]string]string, bool) {
+// its status. A carry row, which has no status, is left out. The error is a read that failed: of the agent
+// list, which leaves no agent, or of agents.tsv or a session log, which counts as no work, as the prompt:
+// lines' read does.
+func questionsLive(in Input, stuck []byte) (map[[2]string]string, error) {
+	var failed error
+	log, err := in.Store.ReadFile(in.AgentsLog)
+	if err != nil {
+		log = nil
+		if !errors.Is(err, fs.ErrNotExist) {
+			failed = fmt.Errorf("questionwaits: %w", err)
+		}
+	}
 	rows, err := stuckrows.Rows(stuckrows.Input{
-		Agents: in.Agents, Own: in.Own, Roles: in.Roles,
-		AgentsLog: questionsReadOrNil(in.Store, in.AgentsLog), Stuck: stuck,
+		Agents: in.Agents, Own: in.Own, Roles: in.Roles, AgentsLog: log, Stuck: stuck,
 		Work: func(session string) (int64, bool) {
 			path := report.Logs{Store: in.Store}.SessionLog(in.Projects, session, "")
 			if path == "" {
 				return 0, false
 			}
 			t, ok, err := sessiontail.LastWork(in.Store, path)
+			if err != nil {
+				failed = fmt.Errorf("questionwaits: %w", err)
+			}
 			return t, ok && err == nil
 		},
 	})
 	if err != nil {
-		return nil, false
+		return nil, errQuestionsRows
 	}
 	live := map[[2]string]string{}
 	for _, r := range rows {
@@ -130,7 +179,7 @@ func questionsLive(in Input, stuck []byte) (map[[2]string]string, bool) {
 			live[[2]string{f[0], f[1]}] = questionsAfterSep(f[2])
 		}
 	}
-	return live, true
+	return live, failed
 }
 
 // questionsExits is the exit each agent's last prompt: line in seen names, the text after its first
@@ -153,19 +202,18 @@ func questionsExits(store iface.Store, seen string) map[string]string {
 	return exits
 }
 
-// questionsWaited is how many seconds have passed since since, and true when that is minutes or more.
-// since is the record's epoch second: ASCII digits alone, as prompt_lines writes it from date +%s.
-// Any other text, and digits past an int64, which Python reads as a time far ahead, are false.
-func questionsWaited(now int64, since string, minutes int) (int64, bool) {
+// questionsSince is the time since names, the record's epoch second: ASCII digits alone, as prompt_lines writes
+// it from date +%s. Any other text, and digits past an int64, which Python reads as a time far ahead, give the
+// zero time.
+func questionsSince(since string) time.Time {
 	if since == "" || strings.Trim(since, "0123456789") != "" {
-		return 0, false
+		return time.Time{}
 	}
 	t, err := strconv.ParseInt(since, 10, 64)
 	if err != nil {
-		return 0, false
+		return time.Time{}
 	}
-	waited := now - t
-	return waited, waited >= int64(minutes)*secondsPerMinute
+	return time.Unix(t, 0)
 }
 
 // questionsAfterSep is key past its first ":", or all of key with none, as Python's
@@ -176,14 +224,4 @@ func questionsAfterSep(key string) string {
 		return key
 	}
 	return after
-}
-
-// questionsReadOrNil is path's bytes through store, or nil for a read that failed, which stuckrows
-// takes as an empty file, as the prompt: lines' read does.
-func questionsReadOrNil(store iface.Store, path string) []byte {
-	data, err := store.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	return data
 }

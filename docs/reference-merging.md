@@ -905,6 +905,13 @@ head may be a builder's push, a merge made by hand, or GitHub's own merge of the
 file the PR changed too. When that review sends findings, the builder pulls its branch first, since
 a merge commit on the branch is not in its worktree and its push would be refused.
 
+**A merge Claude Code refused.**
+Claude Code can deny a review agent's `swarm.sh merge` before it runs, and then only you can answer.
+The agent runs nothing in its place.
+It sends its conductor the stop note as for any other refusal, with one more line: `needs-user: merge refused by Claude Code: <the reason it gave>`.
+While the story is in review with a PR, `swarm.sh status` and `swarm.sh waits` list it as `refused merge: <slug> <PR URL>, ...`, and a [notification](running.md#notifications) comes at once.
+No other stop gets that line: a refusal `swarm.sh merge` itself prints is the swarm's to act on, or has a row of its own.
+
 **init's Claude Code checks.** An agent's `swarm.sh merge` runs only when a `permissions.allow`
 rule in Claude Code's settings allows it. Without one, under `merge = agent` or an HLD that grants
 `merge`, Claude Code refuses every `swarm.sh merge` an agent runs. In v0.28.0 that left 8 approved
@@ -1054,6 +1061,8 @@ In swarm-dev's own repo, the required `macos-tests` check runs on macOS only on 
 On `main` one of its runs goes at a time and only the newest waits: a merge cancels the run still waiting for an older commit, which passed macOS in its own merge group.
 It is green only when each of its 4 `macos-shard` jobs passed, each running a quarter of `cmd/swarm`'s tests.
 On a PR, macos.yml runs each shard as a quick Linux job that passes, since a PR must pass its required checks before it can join the queue.
+A merge group that changes only files under `board/` skips macOS too: a `scope` job in macos.yml diffs the group's base against its head, and each shard then runs as a quick Linux job that passes.
+It fails closed: an empty diff, a base it cannot read, a failed git or a `scope` job that did not succeed runs the macOS tests, and so does a group that changes macos.yml or a version bump.
 The merge queue's run skips each test named `TestBashCompare`, which checks a package's Go against the bash it replaced, and the run on `main` keeps them.
 It also skips each test whose name starts with `TestMoved`, a check of a whole command, which `go-checks` runs on Linux in the queue, and the run on `main` keeps them.
 

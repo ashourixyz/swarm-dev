@@ -315,7 +315,7 @@ func TestNextLinesLeadBlocked(t *testing.T) {
 		t.Errorf("next printed %q, stderr %q; want the wait and one also: line, for hand", lines, errs)
 	}
 	lines, errs, _ = nextLinesTestRun(t, fx, statusEntry, func(c *call) { c.args = []string{"--all"} })
-	if want := "  blocked: on-hand (by hand, which no agent builds)"; !slices.Contains(lines, want) {
+	if want := "  blocked: on-hand (by hand, which no agent builds), age not known, docs/stories/on-hand.md"; !slices.Contains(lines, want) {
 		t.Errorf("status --all printed %q, stderr %q; want %q", lines, errs, want)
 	}
 }

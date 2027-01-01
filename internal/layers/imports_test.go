@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// allowedStd is every standard package a package outside the four adapters may import. A package
+// allowedStd is every standard package a package outside the five adapters may import. A package
 // not named here fails, so a standard package Go adds later fails until someone lists it. os,
 // path/filepath and fmt pass here; their names are judged by name (go-layer-names), and time's by
 // the time check (go-time-check).
@@ -23,7 +23,7 @@ var allowedStd = []string{
 	"unicode/utf8",
 }
 
-// The files outside the four adapters that may import a standard package allowedStd leaves out. Each
+// The files outside the five adapters that may import a standard package allowedStd leaves out. Each
 // is wiring, named by its slash path relative to the root.
 const (
 	// bridgeFile is cmd/swarm's bridge, which runs a form of a ported command that is still bash
@@ -94,7 +94,7 @@ func inModule(imp, module string) bool {
 }
 
 // importFindings applies the import rule to the walk's records of the module named module. In every
-// package but the four adapters a dot import fails; a standard import must be on allowedStd (import
+// package but the five adapters a dot import fails; a standard import must be on allowedStd (import
 // "C" is not), unless the file's leave names it; an import of internal/adapter/... fails except in
 // wiring; and a path neither standard nor in the module fails.
 func importFindings(records []fileRecord, module string) []importFinding {
@@ -238,7 +238,7 @@ func TestRealTreeImports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("standard packages a package outside the four adapters may import: %s", strings.Join(allowedStd, " "))
+	t.Logf("standard packages a package outside the five adapters may import: %s", strings.Join(allowedStd, " "))
 	for _, file := range slices.Sorted(maps.Keys(leaves)) {
 		t.Logf("and %s alone may import %s", file, strings.Join(leaves[file], " "))
 	}

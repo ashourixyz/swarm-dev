@@ -1,8 +1,9 @@
 package main
 
-// status_waits.go is the rows status adds under Waiting on you after next's: an agent stopped on an expired
-// login (statusagents.Logins) and an open board or release PR (next.WaitBoardPRs). They are status's alone,
-// so next's gate and the lead queue go by WaitingOnUser as before. No row here asks gh: whether an HLD's
+// status_waits.go is three kinds of row under Waiting on you (waits.go) that next does not have: an agent stopped
+// on an expired login (statusagents.Logins), a login that stopped a build from starting (.swarm/logins) and an
+// open board or release PR (next.WaitBoardPRs). Only status
+// and swarm.sh waits list them, so next's gate and the lead queue go by WaitingOnUser as before. No row here asks gh: whether an HLD's
 // grants cover a PR is what swarm.sh grants and merge --release decide, each run over this clone.
 
 import (
@@ -10,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/url"
 	"os"
@@ -17,12 +19,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/hld"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/leadprompt"
+	"github.com/redscaresu/swarm-dev/internal/logins"
 	"github.com/redscaresu/swarm-dev/internal/next"
 	"github.com/redscaresu/swarm-dev/internal/release"
 	"github.com/redscaresu/swarm-dev/internal/statusagents"
@@ -45,22 +47,22 @@ const (
 // loginRows is a row for each agent the Agents section calls auth, in, read as that section read it, with
 // the exit wait --lead's prompt: line gives for its provider; claudeErr is why claude agents failed, nil
 // when it did not. A read that failed is one row that says the logins were not checked.
-func (s *statusWire) loginRows(in statusagents.Input, claudeErr error) []string {
+func (s *statusWire) loginRows(in statusagents.Input, claudeErr error) []waitsRow {
 	if claudeErr != nil {
-		return []string{statusWaitsUnchecked + "claude agents failed: " + statusWaitsLine(claudeErr)}
+		return statusWaitsNotRead("claude agents failed: " + statusWaitsLine(claudeErr))
 	}
-	logins, err := statusagents.Logins(statusagents.Deps{Store: s.c.store, Runner: herdr.Runner{Ctx: s.c.ctx}, Now: clock.Real}, in)
+	stopped, err := statusagents.Logins(statusagents.Deps{Store: s.c.store, Runner: herdr.Runner{Ctx: s.c.ctx}, Now: clock.Real}, in)
 	if err != nil {
-		return []string{statusWaitsUnchecked + statusWaitsLine(err)}
+		return statusWaitsNotRead(statusWaitsLine(err))
 	}
-	if len(logins) == 0 {
+	if len(stopped) == 0 {
 		return nil
 	}
 	token := promptLinesToken(os.Getenv)
 	x := newPromptLinesWire(s.c, promptLinesQuery{}, 0, nil) // for its exits alone, which read no name length and no list
 	defer x.flush()
-	var rows []string
-	for _, l := range logins {
+	var rows []waitsRow
+	for _, l := range stopped {
 		stop := leadprompt.LoginStop{Name: l.Agent, Pane: l.Pane, Token: token}
 		what := "its login expired"
 		if token != "" {
@@ -68,22 +70,59 @@ func (s *statusWire) loginRows(in statusagents.Input, claudeErr error) []string 
 			stop.Slug, stop.Builder = m.Slug, m.Builder
 			what += " (the " + token + " token, which only a fresh session renews)"
 		}
-		rows = append(rows, statusWaitsLogin+l.Agent+", "+what+", exit: "+leadprompt.LoginExit(stop, x.noAgentExit))
+		rows = append(rows, waitsRow{Text: statusWaitsLogin + l.Agent + ", " + what + ", exit: " + leadprompt.LoginExit(stop, x.noAgentExit),
+			Since: l.At, Link: "pane " + l.Pane})
 	}
 	return rows
 }
 
+// loginFileRows is a row for each login that stopped a build from starting, as the last start left them in
+// .swarm/logins. It checks no login: a start whose check passes takes the row's line out. A file that cannot be
+// read is one row that says so.
+func (s *statusWire) loginFileRows() []waitsRow {
+	kept, err := loginFileRead(s.c)
+	if err != nil {
+		return statusWaitsNotRead(statusWaitsLine(err) + ", exit: remove the file, and the next start writes it again")
+	}
+	var rows []waitsRow
+	for _, l := range kept {
+		rows = append(rows, waitsRow{Text: statusWaitsLogin + string(l.Login) + ", expired or missing, so no build starts, exit: " + l.Login.Exit(), Since: l.Since})
+	}
+	return rows
+}
+
+// loginFileRead is the rows of c's project's .swarm/logins, its error naming the file.
+func loginFileRead(c *call) ([]logins.Row, error) {
+	rows, err := logins.File{Store: c.store, Project: c.frame.project}.Rows()
+	if err != nil {
+		return nil, fmt.Errorf(".swarm/logins cannot be read: %w", err)
+	}
+	return rows, nil
+}
+
+// statusWaitsNotRead is the one row that says why the logins were not checked.
+func statusWaitsNotRead(why string) []waitsRow {
+	return []waitsRow{{Text: statusWaitsUnchecked + why, Said: true}}
+}
+
+// statusWaitsNoPanes is that row when herdr gave no list to find the agents in.
+func statusWaitsNoPanes() []waitsRow { return statusWaitsNotRead("herdr gave no agent or pane list") }
+
 // statusWaitsLine is err on one line.
 func statusWaitsLine(err error) string { return strings.Join(strings.Fields(err.Error()), " ") }
 
-// boardPRRows is next.WaitBoardPRs' rows, given listed, WaitingOnUser's.
-func (s *statusWire) boardPRRows(listed []string) []string {
-	rows, err := next.WaitBoardPRs{
-		Repo: git.Repo{}, Store: s.w.base, Project: s.c.frame.project, Base: s.boardPRBase(), Listed: listed,
+// boardPRRows is next.WaitBoardPRs' rows, given listed, WaitingOnUser's, and whether every read worked.
+func (s *statusWire) boardPRRows(listed []string) ([]string, bool) {
+	d := next.WaitBoardPRs{
+		Repo: s.waitsRepo(), Store: s.w.base, Project: s.c.frame.project, Base: s.boardPRBase(), Listed: listed,
 		Human: s.c.frame.setting(mergeKey) == readerReleaseHuman, Granted: s.boardPRGranted,
-	}.Rows()
-	s.w.warn(err)
-	return rows
+	}
+	if s.polled {
+		d.History = func(r next.WaitBoardPRRef) bool { return s.boardPRRelease(r.Branch) }
+	}
+	rows, err := d.Rows()
+	s.waitsWarn(err)
+	return rows, err == nil
 }
 
 // boardPRBase is this clone's ref of the branch the lead's PRs go into: the first of base_branches, else
@@ -103,14 +142,10 @@ func (s *statusWire) boardPRGranted(r next.WaitBoardPRRef) bool {
 	if strings.HasPrefix(r.Branch, statusWaitsRelease) {
 		grant = statusWaitsGrantRelease
 	}
-	reader := readerHLDReader(s.w.c)
-	if !slices.ContainsFunc(s.w.files(grantsHLDDir), func(f string) bool {
-		g, _ := hld.Grants(reader, f) // one it cannot read grants nothing, as merge has it
-		return slices.Contains(g, grant)
-	}) {
+	if !s.boardPRHLD(grant) {
 		return false
 	}
-	h := statusWaitsHost{repo: git.Repo{}, dir: s.c.frame.project, base: s.boardPRBase(), tip: r.Tip}
+	h := statusWaitsHost{repo: s.waitsRepo(), dir: s.c.frame.project, base: s.boardPRBase(), tip: r.Tip}
 	if grant == statusWaitsGrantRelease {
 		return s.releaseGranted(h)
 	}
@@ -121,9 +156,24 @@ func (s *statusWire) boardPRGranted(r next.WaitBoardPRRef) bool {
 	var out bytes.Buffer
 	sub := *s.w.c
 	sub.args, sub.stdout, sub.stderr, sub.kept = []string{"https://github.com/" + h.name + "/pull/0"}, &out, io.Discard, nil
-	code := grantsRun(&sub, h, git.Repo{})
+	code := grantsRun(&sub, h, h.repo)
 	lines := nextLines(out.String())
 	return code == 0 && len(lines) > 1 && slices.Contains(lines[1:], statusWaitsGrantMerge)
+}
+
+// boardPRHLD reports whether an HLD on the board has grant.
+func (s *statusWire) boardPRHLD(grant string) bool {
+	reader := readerHLDReader(s.w.c)
+	return slices.ContainsFunc(s.w.files(grantsHLDDir), func(f string) bool {
+		g, _ := hld.Grants(reader, f) // one it cannot read grants nothing, as merge has it
+		return slices.Contains(g, grant)
+	})
+}
+
+// boardPRRelease reports whether branch is a release that an HLD's grant may make the swarm's to merge, which
+// only releaseGranted's read of the stories merged since the last tag can say.
+func (s *statusWire) boardPRRelease(branch string) bool {
+	return strings.HasPrefix(branch, statusWaitsRelease) && s.boardPRHLD(statusWaitsGrantRelease)
 }
 
 // releaseGranted is merge --release's own test under merge = human, release.Deps.Grant, from this clone's
@@ -131,7 +181,7 @@ func (s *statusWire) boardPRGranted(r next.WaitBoardPRRef) bool {
 // as in the release and has to be covered too.
 func (s *statusWire) releaseGranted(h statusWaitsHost) bool {
 	d := s.w.releaseDeps(nil)
-	d.Host = statusWaitsNoHost{}
+	d.Host, d.Repo = statusWaitsNoHost{}, h.repo
 	manifest, err := h.git("show", h.base+":"+readerPluginJSON)
 	if err != nil {
 		return false

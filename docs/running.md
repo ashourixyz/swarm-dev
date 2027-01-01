@@ -73,6 +73,7 @@ The board is plain Markdown in your repo, so a run can stop anywhere and the nex
 | a retro before a minor release (`retro v<x.y.z>`) | do the `retro-v<x-y-z>` lead story's **You:** steps with the lead: pick the version, decide what becomes of each item `swarm.sh retro` lists, and land `retros/v<version>.md` by board PR. Then `next` offers `release v<version>` |
 | a `blocked` or `later` item | nothing, or set it `ready` / `active` to start it. For a `later` epic, say go and the lead sets it `active` with `agreed: <today>` |
 | an agent's login expired | run `/login`, then tell `/swarm-dev:swarm` it's done |
+| `<slug> was not started: the gh login has expired or is missing` (or `the Claude login`) | run the exit it names, `gh auth login` or `/login`. Each conductor tries its story again every 5 minutes, so its builds then go on by themselves. If you started the story by hand, start it again |
 | an agent says "Not logged in · run /login" on Bedrock or Foundry | close the pane and start a fresh session: `/login` does nothing there, and a resume keeps the dead token |
 | `swarm.sh review` refuses with "also has <url>" after a repo move | run `swarm.sh review <slug>` again with both PR URLs |
 | "API rate limit exceeded" (HTTP 403) | nothing for a read `gh_api` covers: it goes by GitHub's other budget. For any other call, wait for the reset and run it again; `gh api rate_limit` can show GraphQL with room while GitHub refuses it. With REST alone spent, create a PR with `gh pr create`, which spends GraphQL |
@@ -92,6 +93,8 @@ The board is plain Markdown in your repo, so a run can stop anywhere and the nex
 | Command | What it shows |
 |---|---|
 | `swarm.sh status` | First, a No agent section for any story whose build started but has no agent working on it, or whose PR's review agent never started or went, each with the command that fixes it. Then agents that need a look, each with its pane, workspace and tab, what waits on you, and what runs next, with any `idle:` lines `next` prints for blocked stories, ready stories with no build, epics that can start and active epics with no plan running. |
+| `swarm.sh waits` | What waits on you and nothing else: each merge, decision, question and expired login, with how long it has waited and its link. |
+| `swarm.sh waits --decisions` | Only what you have to decide or answer, oldest first, each with the stories and epics it holds up. Read it before you leave the swarm to run. |
 | `swarm.sh where <agent>` | Which workspace and tab one of this project's agents is in, and its pane id. `<agent>` is a story's slug, `review-<slug>`, `conduct-<epic>` or the agent's herdr name. |
 | `swarm.sh swarms` | Every swarm running on this machine, whichever project you run it from: each `swarm-lead · <project>` workspace with the folder its lead runs in, then that project's other workspaces with their agents. |
 | `swarm.sh flow` | Cost, CI health and the flaky tests, where stories spent their time (including how long a ready story waited for its build, how long a green PR waited for its next review round, and how long ready work sat with no build while its conductor ran), how each model did, how well the planner guessed which stories were easy and how big, what each review round found, and which agents spend GitHub's API budget. Finished GitHub history is cached in `.swarm/gh-cache/`, so a second run asks GitHub only for what is open or new (`--no-cache` reads it all again). |
@@ -104,8 +107,121 @@ To see where a slow `swarm.sh status` run spends its time, run `SWARM_REPORT_TIM
 It writes one `time: <section> <seconds>` line to stderr per section, in order (no-agent, agents, stacked, waiting, next, idle), then `time: total <seconds>`.
 Stdout does not change.
 
+`swarm.sh waits` lists what `swarm.sh status` has under Waiting on you, without the rest of the report.
+It checks each PR as `swarm.sh ready` does: a row that ends `ready: <sha7>` is yours to merge, and one that starts `not ready:` gives every reason.
+`swarm.sh status` checks none, so its PR rows say `(ready: not checked)`.
+A `refused merge:` row is a PR whose merge Claude Code denied the swarm, with its reason: it waits for your yes.
+Outside herdr it says that the questions and logins were not checked, since only herdr knows the agents.
+A login that kept a build from starting is listed there too.
+`swarm.sh waits --projects` prints that list for every project you have led on this machine, each under its path.
+It names a project whose folder has gone.
+
 The other commands are ones the lead runs. [reference.md § Commands](reference.md#commands)
 links to the Commands section at the end of each reference file.
+
+## Notifications
+
+While `swarm.sh wait --lead` runs, it shows you a desktop notification when something new waits on you, so you need not watch the lead's pane.
+Each thing is sent once, and everything new at one moment comes in one notification.
+One item gives its name and link, such as `shop: merge add-cart https://github.com/o/shop/pull/7`.
+Several give a count of each kind, such as `shop: 4 new: 4 merge. See swarm.sh waits`.
+
+These come at once:
+
+- a question an agent asks, with its pane
+- an expired login that stopped an agent or kept a build from starting
+- a merge that Claude Code refused the swarm, once for each PR, whatever its checks say
+- a PR that is yours to merge, once `swarm.sh ready` would call it ready
+- a decision that holds up other work, such as a `kind: lead` story that blocks another
+
+A PR that could not be checked comes with `(not checked)`, so it may not be ready.
+A PR comes again when it is reviewed at a new head.
+
+These are grouped, and come at most once every `notify_minutes` (30 by default):
+
+- a `kind: lead` story that holds up nothing
+- a story or an epic set `later`
+- a draft epic or HLD that waits for you
+- an HLD that cannot be planned
+- a PR that closing its agent left open with no review
+
+Two settings in `.claude/swarm/config` change when they come:
+
+- `notify_minutes`: the least time between two grouped notifications.
+- `quiet_hours`: when none comes, such as `22:00-07:00` in local time. What is new then comes after the quiet hours end.
+
+To turn them off, set `SWARM_NOTIFY=off` in the environment of the session that runs `swarm.sh wait --lead`.
+None comes over SSH or from an agent's session either.
+
+On a Mac the sender's name is Script Editor, since macOS's own `osascript` shows them.
+If none shows, allow Script Editor in System Settings, under Notifications.
+On Linux they go through `notify-send`, which has not been tried on a real desktop.
+
+### What the outside check sends
+
+When the lead itself stops, no `swarm.sh wait --lead` is left to tell you anything. The outside check covers that case.
+It runs outside any Claude session, every 5 minutes, and looks at each project by itself.
+It only sends notifications. It starts no session or agent, and never merges, answers or stops anything.
+[The outside check](#the-outside-check) says how it is installed and removed.
+
+It sends these at once:
+
+- The lead's session has ended. It waits for a second run to find the same, so this takes up to 10 minutes.
+- The lead's session is open, but no `swarm.sh wait --lead` has run and the lead has done nothing for 15 minutes. A long turn looks the same from outside, so it says only that the lead is quiet.
+
+Each stop is sent once, and only when an agent is at work or something waits on you.
+The same notification counts what waits on you, such as `shop: the lead has been quiet for 20 min: in its session, run swarm.sh wait --lead. 12 waiting on you, 12 new: 12 merge. See swarm.sh waits`.
+
+While no `swarm.sh wait --lead` runs, it also sends what newly waits on you, by the rules and settings above.
+While one runs, it sends those things itself and the check leaves them out.
+
+Some things it cannot see:
+
+- A question an agent asked after the last `swarm.sh wait --lead` ended is in no record. You hear only that the lead has stopped.
+- A lead you resumed but have not yet told to run `/swarm-dev:swarm` still counts as ended.
+- When `gh`'s only login is a token set in a shell, the check has none. It then sends each PR as `(not checked)`.
+
+## The outside check
+
+When the lead's session ends, or stops watching, nothing inside Claude Code can tell you.
+The outside check can, as your system's scheduler runs it: launchd on macOS, systemd on Linux.
+It looks at all your projects every 5 minutes, starts no session and only ever shows you a desktop notification.
+
+The lead installs it once you say yes.
+It writes your words to a file and runs `swarm.sh outside-check --install --asked-file <file>` from a swarm project.
+You need it once for each machine: every run of the job looks up the installed version of the plugin, so an update needs no new install.
+If you switch to another install of the plugin, such as the prerelease, run it again from there, and the new job takes the old one's place.
+
+The install makes these files and prints each one:
+
+- `~/.swarm/outside-check/swarm`, a copy of the plugin's binary, which no plugin update removes.
+- On macOS, `~/Library/LaunchAgents/swarm-dev.outside-check.plist`.
+  When it is loaded, macOS shows a notice of its own about a background item, which is this job.
+- On Linux, `swarm-dev.outside-check.service` and `swarm-dev.outside-check.timer` in `~/.config/systemd/user`.
+  systemd adds its own link to the timer in `timers.target.wants` there.
+  The Linux job has been tested only against a stand-in for systemd, never with a real one.
+
+The job's runs keep one more file, `~/.swarm/outside-check/ran`, with when the last one began and what it could not check.
+
+To take it all out, run `swarm.sh outside-check --remove` from a swarm project.
+It unloads the job, then deletes those files and the `outside-check` folder.
+It works with any of them missing, and says so when nothing was installed.
+Do this before you uninstall the plugin: the command goes with the plugin, and the job would stay.
+
+When one of them stops, it prints one line that says why and exits 1:
+
+- `--install` changes nothing, and leaves a job that is already there loaded, when:
+  - the file is missing or holds no words;
+  - this is not the copy Claude Code's record names for your user: restart Claude Code after an update, and do not run it from a checkout;
+  - `SWARMDEV_BIN` names another binary than the plugin's own;
+  - this version's binary has no `_outside-run`, the command the job runs;
+  - no notification can be shown from here, such as over SSH;
+  - other users can write to a folder that one of the files goes in.
+- If the job cannot be written or loaded, `--install` takes out all it wrote.
+  The old job has gone by then, so nothing is installed.
+- If the scheduler still holds the old job after 70 seconds, or gives no answer, both keep every file. Run the command again.
+- `--remove` deletes nothing in a folder that other users can write to, and names what it left there. The job is unloaded all the same.
+- Neither runs in an agent's session.
 
 ## Workspace labels
 

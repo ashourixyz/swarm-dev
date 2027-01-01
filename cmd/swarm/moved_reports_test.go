@@ -155,8 +155,9 @@ Stacked
   child: merge origin/story/p
 
 Waiting on you
-  awaiting your merge: p https://github.com/o/r/pull/1
+  awaiting your merge: p https://github.com/o/r/pull/1, age not known (ready: not checked)
   1 blocked stories wait on others (swarm.sh status --all lists them)
+  swarm.sh waits prints this list alone
 
 Next
   gate

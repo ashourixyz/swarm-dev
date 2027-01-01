@@ -513,6 +513,7 @@ Repeat until a step below says stop:
      line: a `head moved:` why gets `swarm.sh review-agent <slug> <PR URL>` again, a `held: <slug>
      waits for <p> to merge` why (after `swarm: `) waits for <p>'s merge, and a builder that pushed nothing gets one
      nudge.
+     A note with a `needs-user:` line is a merge Claude Code refused, and the answer is the user's: tell them the PR and the reason, and run nothing in its place.
      A why that quotes a line from the agent's `swarm.sh merge` goes by **Your own story merges**, below step 3.
      The line goes once a review agent starts on the story again, the story is no longer `ready` or in `review` (you blocked it, say), or it leaves the board.
      A `review-idle: <slug> (review-<slug> idle <N> min, no review file), exit: <exit>` line is a review agent whose turn ended the stop grace ago (`SWARM_STOP_GRACE`, 120 s by default) with no review file and no stop note, often on a question to nobody.
@@ -1100,6 +1101,7 @@ More rules for the lead:
   Call it ready only on a `ready:` line, since the user may merge on your word.
   On a `not ready:` line, tell the user each reason it gives, in plain words.
   `not checked: <what>` means that read failed: run it again, and if it still fails, say what could not be checked.
+- To tell the user what waits on them, run `swarm.sh waits` and go by its rows: each has its age and link, and each PR has `swarm.sh ready`'s answer.
 - Plan epics whose plans do not depend on each other at the same time, not one after another.
   Do not wait for one epic's approval or build before planning the next independent one: whenever
   fewer plans run than `swarm.sh config plan_parallel` prints, start the next independent

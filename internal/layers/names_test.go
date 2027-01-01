@@ -8,7 +8,7 @@ import (
 )
 
 // judgedNames is, for each standard package whose names the rule judges, every name a package
-// outside the four adapters may use: names that reach no file, no process and no standard stream. A
+// outside the five adapters may use: names that reach no file, no process and no standard stream. A
 // name not listed fails, so a name Go adds later fails until someone lists it. Each name is written
 // out in full, never matched by prefix.
 var judgedNames = map[string][]string{
@@ -105,7 +105,7 @@ func (f nameFinding) String() string {
 	return fmt.Sprintf("%s:%d: %s %s %s.%s: not on %s's names for %s", f.file, f.line, f.pkg, verb, f.imp, f.name, f.imp, f.class)
 }
 
-// nameFindings applies the names rule to the walk's records. In every package but the four adapters,
+// nameFindings applies the names rule to the walk's records. In every package but the five adapters,
 // a selector on a package judgedNames covers, under whatever name the file imports it, must be on
 // allowedNames for the package's kind, whether it is called or only passed or read.
 func nameFindings(records []fileRecord) []nameFinding {

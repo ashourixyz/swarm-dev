@@ -5,6 +5,7 @@
 package leadwait
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"regexp"
@@ -99,6 +100,10 @@ type Deps struct {
 	// Fold is lw-lines-go's Fold: it saves the queue as seen and prints the new lines, true when it
 	// printed one. quiet is the first poll with no seen yet.
 	Fold func(lines string, quiet bool) bool
+	// Notify shows the user a desktop notification of what newly waits on them, once a poll. Its reads have
+	// bound; its post, past them, has a bound of its own. ctx ends both when a signal comes. Its error is a
+	// warning, and changes nothing else.
+	Notify func(ctx context.Context, bound time.Duration) error
 }
 
 // loopRun is one run's state from poll to poll.
@@ -108,8 +113,10 @@ type loopRun struct {
 	origin  time.Time // the run's start, which its whole seconds count from (bash's SECONDS)
 	ended   bool      // the run has said why it ends, or ends silent by design (LEAD_ENDED)
 	sig     Signal    // the signal that ends the run, 0 for none
+	stopped bool      // a signal came, also one that changes nothing as the run has said why it ends
 	headsAt int64     // the whole second of the last heads pass, -1 before the first (LEAD_HEADS_AT)
 	prsAt   int64     // the epoch second the last heads pass that wrote the rows started (LEAD_PRS_AT)
+	start   int64     // the whole second this timeout's period started
 	ps      Procs
 }
 
@@ -142,13 +149,13 @@ func (r *loopRun) run(s Settings) int {
 		r.d.Die(err.Error())
 		return 1
 	}
-	start := r.secs()
+	r.start = r.secs()
 	if end, code := r.poll(!r.d.Store.IsFile(r.path(pollSeen))); end {
 		return code
 	}
 	for {
-		for (r.secs()-start)*1000 < v.timeout {
-			left := (v.timeout+999)/1000 - (r.secs() - start)
+		for (r.secs()-r.start)*1000 < v.timeout {
+			left := r.left()
 			times, wait := r.d.Rate.Backoff(ghrate.ViaLead)
 			pause := wait
 			if pause <= 0 {
@@ -166,7 +173,7 @@ func (r *loopRun) run(s Settings) int {
 		if s.Timeout != "" || v.timeout == 0 || !r.d.Idle() {
 			break
 		}
-		start = r.secs()
+		r.start = r.secs()
 	}
 	r.ended = true
 	if v.timeout != 0 {
@@ -185,6 +192,9 @@ func (r *loopRun) pause(seconds int64) bool {
 		return r.sig == 0
 	}
 }
+
+// left is the whole seconds the timeout has left, rounded up.
+func (r *loopRun) left() int64 { return (r.v.timeout+999)/1000 - (r.secs() - r.start) }
 
 // secs is the whole seconds since the run started, as bash's SECONDS counts them.
 func (r *loopRun) secs() int64 {

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
@@ -174,5 +175,85 @@ func TestWaitMergeItemTags(t *testing.T) {
 	row := MergeRows(waitItemURL+"1", "epic e", waitItemURL+"1 bin/x.sh", " (costs money)", true)[0]
 	if got, want := waitMergeItem("/b/epics/e.md", row).Why, "costs money, protected path"; got != want {
 		t.Errorf("Why of %q = %q, want %q", row, got, want)
+	}
+}
+
+// TestWaitItemsRefused: a stop note with the needs-user: line gives its story one item with every PR, the
+// reason and the note's time, in place of the story's merge rows or its kept one. If a note with no such line,
+// or one of a story that is done, has no PR or has left the board gave an item, the story after it lost its own
+// merge row, an epic's row named a refused PR again, or WaitingOnUser dropped a merge row the lead's queue reads, this goes red.
+func TestWaitItemsRefused(t *testing.T) {
+	const line = "needs-user: merge refused by Claude Code: "
+	review := func(n string, more ...string) string {
+		return frontItem(append([]string{"status: review", "prs: " + waitItemURL + n}, more...)...)
+	}
+	d := waitItemDeps(t, map[string]string{
+		"stories/a-two.md":    review("1 " + waitItemURL + "2"),
+		"stories/b-plain.md":  review("3"),
+		"stories/c-done.md":   frontItem("status: done", "prs: "+waitItemURL+"4"),
+		"stories/d-no-pr.md":  frontItem("status: review"),
+		"stories/e-kept.md":   review("5", "kept: 2027-01-01"),
+		"stories/f-silent.md": review("6"),
+		"stories/g-last.md":   review("7"),
+		"stories/h-waits.md":  frontItem("status: blocked", "depends_on: [a-two]"),
+		"epics/both.md":       review("1 " + waitItemURL + "8"),
+		"epics/commas.md":     frontItem("status: review", "prs: "+waitItemURL+"8,"+waitItemURL+"1,"+waitItemURL+"9"),
+		"epics/list.md":       frontItem("status: review", `prs: ["`+waitItemURL+`1", "`+waitItemURL+`8"]`),
+		"epics/same.md":       review("2"),
+	})
+	d.StageWorktrees = func() ([]string, error) { return nil, nil }
+	at := time.Date(2027, 1, 1, 9, 0, 0, 0, time.UTC)
+	for slug, more := range map[string]string{
+		"a-two": line + "\x1b[31mUndermining Oversight\r\n", "b-plain": "the user decides\n", "c-done": line + "x\n",
+		"d-no-pr": line + "x\n", "e-kept": line + "y", "f-silent": line + "\n", "gone": line + "x\n",
+	} {
+		note := d.Graph.Reader.ProjectDir + "/.swarm/reviews/" + slug + ".stop.md"
+		if err := os.MkdirAll(filepath.Dir(note), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(note, []byte("review-"+slug+" stopped on abc: denied\n"+more), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(note, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	items, err := d.WaitItems("", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, it := range items {
+		if it.Kind == WaitBlocked {
+			continue
+		}
+		if refused := it.Kind == WaitRefused; refused != it.Since.Equal(at) || refused == it.Since.IsZero() {
+			t.Errorf("%s, a %s, waits since %v, want the note's time for a refused merge alone", it.Slug, it.Kind, it.Since)
+		}
+		got = append(got, it.Row)
+	}
+	said := func(slug, prs, why string) string {
+		return "  refused merge: " + slug + " " + prs + ", Claude Code refused the swarm's merge, so it waits for your yes (" + why + ")"
+	}
+	want := []string{
+		said("a-two", waitItemURL+"1 "+waitItemURL+"2", "[31mUndermining Oversight"),
+		"  awaiting your merge: b-plain " + waitItemURL + "3",
+		"  awaiting your merge: d-no-pr ",
+		said("e-kept", waitItemURL+"5", "y"),
+		said("f-silent", waitItemURL+"6", "it gave no reason"),
+		"  awaiting your merge: g-last " + waitItemURL + "7",
+		"  awaiting your merge: epic both " + waitItemURL + "8",
+		"  awaiting your merge: epic commas " + waitItemURL + "8 " + waitItemURL + "9",
+		"  awaiting your merge: epic list " + waitItemURL + "8",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the rows are\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if it := items[0]; it.Why != "[31mUndermining Oversight" || !slices.Equal(it.URLs, []string{waitItemURL + "1", waitItemURL + "2"}) || !slices.Equal(it.HoldsUp, []string{"h-waits"}) {
+		t.Errorf("the first item is %+v, want the reason, both PRs and h-waits held up", it)
+	}
+	rows, err := d.WaitingOnUser("", false)
+	if all := strings.Join(rows, "\n"); err != nil || strings.Contains(all, "refused merge") || !strings.Contains(all, "awaiting your merge: a-two ") {
+		t.Errorf("WaitingOnUser gives\n%s\n%v; want a-two's merge row and no refused one", all, err)
 	}
 }

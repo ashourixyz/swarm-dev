@@ -262,6 +262,7 @@ func (w *leadWaitWire) deps() leadwait.Deps {
 		Usage:  w.usage,
 		PS:     func() (string, error) { return herdr.Runner{}.ProcessesWide(leadWaitPSColumns, leadWaitPsBound) },
 		Fold:   w.fold,
+		Notify: w.notify,
 	}
 }
 

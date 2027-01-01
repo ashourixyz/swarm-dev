@@ -95,6 +95,7 @@ The detail is in [docs/method.md](docs/method.md) and the `docs/reference*.md` p
 - From round 2 (the round cap) it sends only a regression the PR introduces or a line now false about the code, and declines the rest as deferred.
 - Whatever the codex setting, a round passes only once `swarm.sh _review-threads <PR URL>` prints no open review-bot thread: each one is a finding, and the agent resolves each it logs with `_review-threads --resolve`. `_pr-ready` refuses while one is open or the threads cannot be read.
 - A round with nothing to fix is a pass. The review agent then merges with `merge = agent` or an HLD `merge` grant, and otherwise hands the PR to the user.
+- When Claude Code denies its merge, it runs nothing in its place and adds a `needs-user:` line to its stop note, which puts the PR on the user's list ([a merge Claude Code refused](docs/reference-merging.md#merging)).
 - Before it hands a passed PR on, it marks the draft ready with `swarm.sh _pr-ready <slug> <PR URL>`, which refuses a PR whose findings file is no pass on its head.
 - The full flow (dropped-lines check, ladder, rounds) is in [reference-building.md](docs/reference-building.md).
 
@@ -193,6 +194,8 @@ Watching:
 - `swarm.sh status [--all]`: agents that need a look and what waits on the user.
 - `swarm.sh ready <PR URL>...`: whether each PR may be called ready, with every reason one is not; exit 0 only when all are ([Is a PR ready](docs/reference-merging.md#is-a-pr-ready)).
 - `swarm.sh stalls`: every stall `next`'s 30-second limit can cut, one line each with its age and exit; read-only.
+- `swarm.sh outside-check --install --asked-file <file>`: on the user's yes, whose words are in `<file>`, has the system's scheduler check every project from outside any session; the lead runs it, never an agent ([the outside check](docs/running.md#the-outside-check)).
+- `swarm.sh outside-check --remove`: takes that job and its files out again; run it before the plugin is uninstalled.
 - `swarm.sh where <agent>`, `swarm.sh swarms`: where an agent is, and every swarm on this machine.
 - `swarm.sh tidy [--yes]`: close empty panes, retired agents' panes and done agents' panes whose story or epic left the board, and remove the worktrees whose story left the board and that hold nothing uncommitted or unpushed ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy [--yes]` also removes a board or release worktree, and its local branch, once its PR ended at the worktree's HEAD; a plan, scope or stage PR must have merged ([reference-lead.md](docs/reference-lead.md#commands)).
@@ -200,6 +203,11 @@ Watching:
 - `swarm.sh tidy --delete-origin`: the user or the lead types it, never the drive, to delete each `board/*` and `release/v*` branch on origin whose PR merged or closed at its tip and that no open PR is stacked on ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy --stop-old-lead`: the user or the lead types it, never the drive, to send TERM to each `wait --lead` and `watch` still running under a superseded lead; a running merge is left alone ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh wait --lead`: returns when the lead has something to do; [reference-lead.md](docs/reference-lead.md#the-lead) lists every line it prints.
+  It also shows the user a desktop notification of what newly waits on them ([Notifications](docs/running.md#notifications)).
+- `swarm.sh waits`: what waits on the user alone, as `status` lists it, each with its age and link.
+- `swarm.sh waits` also checks each PR on its list as `swarm.sh ready` checks it: the row ends `ready: <sha7>`, or starts `not ready:` and gives every reason.
+- `swarm.sh waits --decisions`: the decisions and questions alone, oldest first, each with what it holds up.
+- `swarm.sh waits --projects`: the same for every project on this machine, which `swarm.sh lead` lists in `$HOME/.swarm/projects` ([reference-building.md](docs/reference-building.md#commands)).
 - `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens, and once when one merges.
   It returns too, with a `base-green:` line, when a red base that reviewed PRs waited on takes merges again.
 - `swarm.sh wait-github`: after a command whose last line is `rate limited: ...`, wait in the background until GitHub's GraphQL budget resets, then run that command again; it makes no gh call ([merging](docs/reference-merging.md#merging)).
@@ -271,7 +279,7 @@ cmd/swarm/            the Go command, the wiring layer: the table of entries by 
 cmd/ghshim/           the gh shim's lean binary, which bin/gh-shim/gh runs from beside the swarm binary; its
                       wiring is cmd/ghshim/shim, which the swarm binary's _gh-shim entry runs where there is none
 cmd/releaseplan/      prints the steps a push to main needs to release, over internal/release/publish.go; both jobs of release.yml run it
-internal/iface/       the four interfaces the rules packages take (agent runner, code host, repo, store),
+internal/iface/       the five interfaces the rules packages take (agent runner, code host, repo, store, desktop),
                       the store's methods for reading, stating, resolving and appending to a file, for listing, writing and removing one and making a folder, and the store's types
                       the store also makes a file only where none is, removes an empty folder and checks a pid
                       the store also makes a folder only where none is, as mkdir(2) does
@@ -282,6 +290,7 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
                       the store also writes a file whose new mode is a perm less the umask, as cp does, and runs make -n to say whether a folder's make has a target
                       stamp.go's StampStore is the store with two more methods: it makes a temp file beside a path and sets a file's times
                       stable_store.go's StableStore is the store with two more methods: it runs the plugin's scripts/build.sh --list and makes a folder at 0700 only where none is
+                      regular.go's RegularStore is the OwnerStore with two more methods: it reads and appends to a regular file alone, following no last symlink
                       disk.go's DiskUsage gives a folder's size on disk in KB, each inode counted once, as du -sk does
                       move.go's Mover moves a file to a new name only where nothing is, as mv -n does, through a hard link
                       owner.go's OwnerStore is the store with one more method: it says whether this user owns a path, without following a last symlink
@@ -289,9 +298,15 @@ internal/iface/       the four interfaces the rules packages take (agent runner,
                       gocache.go's GoCacheStore is the store with three more methods: it finds Go's build cache folder without starting go, lists its entries with their size and last use, and reads the free disk
                       load.go's LoadStore is the store with one more method: it reads the 1-minute load average from the kernel, starting no process
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
+                      desktop.go's Desktop shows a notification on this machine, and says why when it cannot
+                      it also loads a job file into the user's scheduler, unloads a job and says whether one is loaded
+                      job_reload.go's JobDesktop is the desktop with two more methods: it says which scheduler it has, and has it read its folders again once a job's files are gone
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, and a file bash names,
                       such as .claude.json)
+                      desktop/ shows a notification, with osascript on macOS and notify-send on Linux
+                      desktop/job.go loads and unloads a job, with launchctl on macOS and systemctl --user on Linux
+                      desktop/job_reload.go says whether the scheduler is launchd, and runs systemctl --user daemon-reload on Linux
 internal/boardonly/   the rules cmd/boardonly runs: whether a pull request changes only the board's files, or only
                       plugin.json's version on a main whose CI is green
 internal/clock/       the one package that may read the time
@@ -347,10 +362,11 @@ Development rules for anyone, agent or person, working in this repository:
   A new command is a binary entry (its own file under `cmd/swarm/`), with its rules in a rules package under `internal/`.
   New logic in an area a Go package already has goes in that package.
   Bash stays on purpose in the starter and the hooks (`bin/swarm.sh`, `bin/binary.sh`, `bin/gh-shim/gh`, `hooks/*.sh`, `scripts/*.sh`, `scripts/pre-commit`): a fix there lands in place, with a Go test.
-- Go layers: a rules package (every package but `cmd/` and those under it, `internal/iface`, `internal/clock` and the four adapters under `internal/adapter/`) starts no process, touches no file, uses no network and imports no adapter.
+- Go layers: a rules package (every package but `cmd/` and those under it, `internal/iface`, `internal/clock` and the five adapters under `internal/adapter/`) starts no process, touches no file, uses no network and imports no adapter.
   Only `internal/clock` reads the time.
   Wiring imports no `os/exec` either, except `cmd/swarm/bridge.go`, which runs another command through `bin/swarm.sh`.
   `bridge.go` also starts the binary's own detached form (`_report-read --fill`) in a process group of its own, so a report read cut at `next`'s deadline still lands in the cache.
+  `bridge.go`'s `bridgeProgram` runs the installed version's binary for the scheduler's job (`_outside-run`), and a TERM, HUP or INT to the job ends that run and each check under it; `TestOutsideRunSignal` in `cmd/swarm/outside_run_test.go` holds it.
   Nor does it import `os/signal` or `syscall`, except `cmd/swarm/signals.go`, which catches TERM, HUP and INT while ci_gate's queued waits and ignores them while its stop runs.
   `_board-lock` runs its take and release under the same ignore, so a signal never leaves a board lock half taken.
   `_state-set` runs its take, its write and its release under it too, so a signal never leaves an item's state half written or its lock held.
@@ -401,6 +417,8 @@ Development rules for anyone, agent or person, working in this repository:
   A process start in the module is an `exec.Command` or `exec.CommandContext` call and nothing else: `os.StartProcess`, the `syscall` starts, an `exec.Cmd` literal and a dot import of `os`, `os/exec` or `syscall` fail the process-start check.
   So does an `exec.Cmd` literal whose type an outer array, slice or map literal leaves out, and a conversion to `exec.Cmd` or `*exec.Cmd`.
   A start of `gh`, `herdr`, `curl` or `claude` needs a context from `context.WithTimeout` or `context.WithDeadline`, made in the function that starts it.
+  So does a start of `osascript` or `notify-send`, which show a desktop notification.
+  So does a start of `launchctl` or `systemctl`, which load and unload the scheduler's job.
   So does a start of a shell that runs a `-c` script, and of a wrapper such as `env`, `nohup`, `time`, `command`, `exec`, `nice` or `xargs`.
   The program must be a string literal or a module constant, or the deadline check fails the start; a line that ends `// no-timeout: <reason>` passes, and one with no reason fails.
   The pattern of a regexp compile or match, or of a `path.Match`, `filepath.Match` or glob, is string literals, constants and `regexp.QuoteMeta` calls; a variable in one fails the variable-pattern check unless the line ends `// loose-match: ok <reason>`.
@@ -437,10 +455,13 @@ Development rules for anyone, agent or person, working in this repository:
 `cmd/swarm`'s `TestMain` keeps its Go tests off the real project, herdr, git config and signing key (`mainKeepOff`), and `TestMainKeepsOffThePanesProject` holds it.
 It drops every `SWARM_`, `SWARMDEV_` and `HERDR_` name a builder's pane exports.
 It sets `SWARM_WORKFLOW_CACHE` and `SWARM_SHARED_CACHE` empty, so no test reads the workflow-file cache or makes the machine-wide poll cache under the real `$HOME`.
+It sets `SWARM_PROJECTS` empty too, so no test adds a project to the real `$HOME/.swarm/projects`.
 It names the checkout the tests run from (its main checkout, from a worktree) in `SWARM_FORBID_PROJECT`, and `swarm.sh` refuses to act on that project, named directly or through a worktree of it, before it writes.
 A Go test there that counts git calls, or stubs git with one that hangs, sets `SWARM_FORBID_PROJECT` empty for its child, since that check runs git.
 The hooks' own event lines (`hooks/merge-guard.sh` through the binary's `_guard`, and `hooks/lead-stop.sh` through its `_lead-stop`) are not `swarm.sh` calls.
 So each of those entries checks `SWARM_FORBID_PROJECT` itself and writes no line to that project; `TestMovedHooksForbid` in `cmd/swarm/moved_hooks_forbid_test.go` holds it.
+`TestMain` also sets `SWARM_NOTIFY=off` (`desktopOff`), which hides every desktop notification, so no test puts one on the user's screen; `TestDesktopOff` in `cmd/swarm/desktop_off_test.go` holds it.
+A test that builds its child's environment from nothing passes `SWARM_NOTIFY=off` too.
 A test that sets `SWARMDEV_REPORT_BUDGET=off` lets `flow`, `outcomes`, `dataset`, `optimise` and `retro` skip their budget read. No agent gets that variable, and `TestLaunchTextReadBack` in `internal/agentenv/launch_test.go` holds it.
 
 No file in `bin/` or `hooks/` calls python, awk, sed, perl, curl or grep, the programs the Go port removed from what a user runs.
@@ -475,6 +496,7 @@ It is green only when `go-checks-main` (every check but `cmd/swarm`'s tests) and
 `build-check` (`.github/workflows/build-check.yml`) is required on `main` too: on a PR that changes `.claude-plugin/plugin.json` it builds the eight binaries and checks them against `scripts/build.sh --list`, and on every other PR it skips those steps and passes.
 `macos-tests` (`.github/workflows/macos.yml`) runs the Go tests on macOS arm64, with macOS's bash 3.2 first on `PATH` for those that run `bin/swarm.sh` and the hooks.
 It is green only when each of the 4 `macos-shard` jobs passed: each runs a quarter of `cmd/swarm`'s tests (`GO_TEST_SHARD=i/4`), and shard 1 also runs every other package's.
+A merge group whose every changed file is under `board/` skips them: its `scope` job says so, each shard runs on Linux and passes, and any doubt (empty diff, unreadable base, a changed macos.yml) runs macOS.
 The merge queue's run skips each test named `TestBashCompare` (a package's Go against the bash it replaced) to keep the run short, and the run on `main` keeps them.
 It also skips each test whose name starts with `TestMoved` (a check of a whole command, in `cmd/swarm`), which `go-checks` runs on Linux on each PR and in the queue, and the run on `main` keeps them.
 A test in a `moved_*_test.go` file starts with `TestMoved` and no other test does: `TestWorkflowTriggersMovedTests` in `internal/layers/workflow_triggers_test.go` fails, naming the test, on one that breaks this.

@@ -1,7 +1,7 @@
-// Package iface holds the four interfaces the rules packages take in place of starting a process or
-// touching a file: the agent runner, the code host, the repo and the store. Each has exactly one
-// implementation, under internal/adapter/. The types an interface's methods take or give sit here
-// beside it.
+// Package iface holds the five interfaces the rules packages take in place of starting a process or
+// touching a file: the agent runner, the code host, the repo, the store and the desktop. Each has
+// exactly one implementation, under internal/adapter/. The types an interface's methods take or give
+// sit here beside it.
 //
 // Each interface holds only the methods a ported command calls: a port adds the ones it needs.
 package iface
@@ -73,6 +73,10 @@ type AgentRunner interface {
 	// ends, so the caller's deadline bounds it. The error is for a claude that could not start, that
 	// failed, or that ctx cut short.
 	ClaudeAgents(ctx context.Context) ([]byte, error)
+	// ClaudeLogin runs claude auth status --json from PATH with env as its whole environment, and gives
+	// its stdout, stderr and exit apart. Its output names the user's account, so a caller prints and keeps
+	// none of it. Its Err wraps context.DeadlineExceeded when bound cut it short.
+	ClaudeLogin(env []string, bound time.Duration) HerdrCall
 }
 
 // EventStream is one connection to herdr's socket, which reads and writes one line at a time.

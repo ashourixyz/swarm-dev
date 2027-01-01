@@ -1,6 +1,6 @@
 package next
 
-// waitboardpr.go is status's board PR rows under Waiting on you: an open board or release PR the user
+// waitboardpr.go is status's and swarm.sh waits' board PR rows under Waiting on you: an open board or release PR the user
 // merges. next's gate and the lead queue read WaitingOnUser, which does not have these rows.
 //
 // Who merges a PR decides its row. Under merge = human it is the user, unless an HLD's grants make it the
@@ -63,6 +63,10 @@ type WaitBoardPRs struct {
 	Listed  []string
 	Human   bool
 	Granted func(WaitBoardPRRef) bool
+	// History, when it is there, makes Rows read no git log, for a caller that lists often and checks a PR before it
+	// tells the user of it. It says that only history can tell whose merge the PR is, so Rows gives the user's row
+	// and a held one's both, and a held PR keeps its row though the base may have it.
+	History func(WaitBoardPRRef) bool
 }
 
 // Rows is a row for each open board or release PR that waits on the user's merge, in the branches' order:
@@ -93,9 +97,12 @@ func (d WaitBoardPRs) Rows() ([]string, error) {
 		if ends[r.Branch].Head == r.Tip || waitBoardPRListed(listed, r.Branch) {
 			continue
 		}
-		if d.Human && !d.Granted(r) {
+		unsure := d.History != nil && d.History(r)
+		if d.Human && (unsure || !d.Granted(r)) {
 			mine = append(mine, r.Branch)
-			continue
+			if !unsure {
+				continue
+			}
 		}
 		swarms = true
 	}
@@ -106,11 +113,7 @@ func (d WaitBoardPRs) Rows() ([]string, error) {
 	repo := storyprs.OriginRepo(origin)
 	rows := make([]string, 0, len(mine))
 	for _, b := range mine {
-		link := waitBoardPRNoLink
-		if repo != "" {
-			link = waitBoardPRGitHub + repo + waitBoardPRSearch + strings.ReplaceAll(url.QueryEscape(b), "%2F", "/")
-		}
-		rows = append(rows, waitBoardPRRow+b+", "+link)
+		rows = append(rows, waitBoardPRRow+b+", "+WaitBoardPRLink(repo, b))
 	}
 	if !swarms || repo == "" {
 		return rows, errors.Join(err, oerr)
@@ -120,6 +123,15 @@ func (d WaitBoardPRs) Rows() ([]string, error) {
 		rows = append(rows, waitBoardPRRow+u)
 	}
 	return rows, errors.Join(err, oerr, herr)
+}
+
+// WaitBoardPRLink is GitHub's search for the open PR of repo (owner/name) whose head is branch, or why there
+// is no link when repo is "".
+func WaitBoardPRLink(repo, branch string) string {
+	if repo == "" {
+		return waitBoardPRNoLink
+	}
+	return waitBoardPRGitHub + repo + waitBoardPRSearch + strings.ReplaceAll(url.QueryEscape(branch), "%2F", "/")
 }
 
 // pushed is each board/* and release/v* branch that is checked out in a worktree and that origin has, in
@@ -208,8 +220,8 @@ func (d WaitBoardPRs) held(repo string, ends map[string]tidy.End) ([]string, err
 			numbers = append(numbers, pr.FindStringSubmatch(strings.ToLower(u))[1])
 		}
 	}
-	if len(urls) == 0 {
-		return nil, nil
+	if len(urls) == 0 || d.History != nil {
+		return urls, nil
 	}
 	merged, err := d.merged(numbers)
 	open := urls[:0]
@@ -250,7 +262,7 @@ func (d WaitBoardPRs) git(args ...string) (string, error) {
 	case err != nil:
 		return "", fmt.Errorf("%s could not start: %w", what, err)
 	case got.TimedOut:
-		return "", fmt.Errorf("%s ran past %s", what, waitBoardPRBound)
+		return "", fmt.Errorf("%s ran out of time", what)
 	case got.Code != 0:
 		return "", fmt.Errorf("%s exited %d", what, got.Code)
 	}
