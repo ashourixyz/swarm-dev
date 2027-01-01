@@ -1,0 +1,1 @@
+writes nothing but what its PR reads keep (the log of gh calls) and the temp files it removes: it reads the board, .swarm, git, herdr, ps, the builders' session logs and worktrees, and gh

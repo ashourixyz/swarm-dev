@@ -112,10 +112,38 @@ type stallsRead struct {
 	repo  iface.Repo
 	host  iface.CodeHost
 	ready bool // --ready: read what stalls.ReadyLines needs too
+	// unread is swarm.sh work's, nil for stalls: it is told why a file could not be read, with the item the
+	// file is of ("stories/<slug>" or "epics/<slug>", "" for every item), and board goes on without it, where
+	// stalls fails, or leaves out a findings file. With it, board lists no README.md as an epic and asks git
+	// for no branch.
+	unread func(item, why string)
 }
 
 // warn says on stderr that a read failed and what that leaves out.
 func (r stallsRead) warn(msg string) { _, _ = fmt.Fprintln(r.c.stderr, "warning: stalls: "+msg) }
+
+// What lost calls a story's or an epic's own file, and a story's worktree.
+const (
+	stallsBoardFile = "its board file"
+	stallsWorktree  = "its worktree"
+)
+
+// lost is err, or nil once unread has it: why the file what, of item, could not be read.
+func (r stallsRead) lost(item, what string, err error) error {
+	if err == nil || r.unread == nil {
+		return err
+	}
+	r.unread(item, what+": "+err.Error())
+	return nil
+}
+
+// probe tells unread why it is not known whether path, what of item, is there, which exists and isDir take
+// as not there.
+func (r stallsRead) probe(item, what, path string) {
+	if _, err := r.c.store.Stat(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		_ = r.lost(item, what, err)
+	}
+}
 
 // project is a path under the project.
 func (r stallsRead) project(parts ...string) string {
@@ -132,7 +160,7 @@ func (r stallsRead) board(now float64) (stalls.Board, error) {
 		Stories:        map[string]stalls.Story{}, Epics: map[string]string{}, EpicFM: map[string]map[string]string{},
 		Reports: map[string]bool{}, HLDs: map[string]map[string]string{}, Held: r.c.nextFrontHeld()}
 	events, err := touchesrows.OkEvents(st, r.project(".swarm", "events.tsv"))
-	if err != nil {
+	if err = r.lost("", "events.tsv", err); err != nil {
 		return b, err
 	}
 	b.Events = events
@@ -141,11 +169,14 @@ func (r stallsRead) board(now float64) (stalls.Board, error) {
 		return b, err
 	}
 	for _, p := range epics {
-		fm, err := touchesrows.Front(st, p, r.project(".swarm", "board-state", "epics"))
-		if err != nil {
-			return b, err
+		if r.unread != nil && filepath.Base(p) == "README.md" {
+			continue
 		}
 		slug := strings.TrimSuffix(filepath.Base(p), boardFileExt)
+		fm, err := touchesrows.Front(st, p, r.project(".swarm", "board-state", "epics"))
+		if err = r.lost("epics/"+slug, stallsBoardFile, err); err != nil {
+			return b, err
+		}
 		b.Epics[slug] = fm["status"]
 		b.EpicFM[slug] = fm
 		b.Reports[slug] = r.exists(r.project(".swarm", "conduct-"+slug+".report.md"))
@@ -164,20 +195,28 @@ func (r stallsRead) board(now float64) (stalls.Board, error) {
 		slug := strings.TrimSuffix(filepath.Base(p), boardFileExt)
 		state := r.project(".swarm", "board-state", "stories", slug)
 		fm, err := touchesrows.Front(st, p, filepath.Dir(state))
-		if err != nil {
+		if err = r.lost("stories/"+slug, stallsBoardFile, err); err != nil {
 			return b, err
 		}
 		src := r.checkout(fm["repo"])
+		tree := filepath.Join(filepath.Dir(src), filepath.Base(src)+"-wt", slug)
+		if r.unread != nil {
+			r.probe("stories/"+slug, "its stop note", r.project(".swarm", "reviews", slug+".stop"+boardFileExt))
+			r.probe("stories/"+slug, "its review brief", r.project(".swarm", stepUpBriefsDir, reviewBriefPrefix+slug+boardFileExt))
+			r.probe("stories/"+slug, stallsWorktree, tree)
+		}
 		s := stalls.Story{FM: fm, Entries: touchesrows.Entries(st, fm, f.project, f.setting(reposDirKey)),
 			Changed:  max(r.mtime(p), r.mtime(state)),
-			Worktree: r.isDir(filepath.Join(filepath.Dir(src), filepath.Base(src)+"-wt", slug))}
-		if fm["status"] == "ready" {
+			Worktree: r.isDir(tree)}
+		if fm["status"] == "ready" && r.unread == nil {
 			s.Branch = r.branched(branches, src, slug)
 			noEpic = noEpic || fm["epic"] == ""
 		}
 		if fm["status"] == "ready" || r.ready && fm["status"] == "review" {
 			if text, err := st.ReadFile(r.project(".swarm", "reviews", slug+boardFileExt)); err == nil {
 				s.Review = &stalls.Review{Text: string(text), MTime: r.mtime(r.project(".swarm", "reviews", slug+boardFileExt))}
+			} else if !errors.Is(err, fs.ErrNotExist) {
+				_ = r.lost("stories/"+slug, "its findings file", err) // stalls leaves it out
 			}
 		}
 		if fm["status"] == "ready" || fm["status"] == "review" {
@@ -185,7 +224,7 @@ func (r stallsRead) board(now float64) (stalls.Board, error) {
 		}
 		if r.ready {
 			text, err := st.ReadFile(p)
-			if err != nil {
+			if err = r.lost("stories/"+slug, stallsBoardFile, err); err != nil {
 				return b, err
 			}
 			s.Costs = stalls.CostsValue(string(text))
@@ -200,7 +239,7 @@ func (r stallsRead) board(now float64) (stalls.Board, error) {
 	}
 	if r.ready {
 		text, err := st.ReadFile(r.project(".swarm", "events.tsv"))
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err != nil && !errors.Is(err, fs.ErrNotExist) && r.lost("", "events.tsv", err) != nil {
 			return b, err
 		}
 		b.BaseMerged, b.BaseAccepted = stalls.Carried(string(text))
@@ -246,7 +285,7 @@ func (r stallsRead) hlds(b *stalls.Board) error {
 	}
 	for _, p := range files {
 		text, err := r.c.store.ReadFile(p)
-		if err != nil {
+		if err = r.lost("", "the HLD "+filepath.Base(p), err); err != nil {
 			return err
 		}
 		b.HLDs[strings.TrimSuffix(filepath.Base(p), boardFileExt)] = touchesrows.FrontText(string(text))
