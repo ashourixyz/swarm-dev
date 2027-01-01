@@ -124,6 +124,9 @@ The stall rule skips those lines, because none is a sign of life.
   Every line adds `version=`, the plugin's version from its `.claude-plugin/plugin.json`.
   A field the guard cannot read is left out, and a failed read or write never changes its verdict.
   Neither hook (this one and `lead-stop`) writes to the checkout the tests run from (`SWARM_FORBID_PROJECT`), or to a worktree of it.
+- `outside-check`: `_outside-check` writes one line when it showed the user a notification, target `-` and outcome `ok (<what> <how many>, ...)`, such as `ok (lead-quiet 1, waits 12)`.
+  `lead-gone` is a lead whose session has ended, `lead-quiet` a lead that does nothing, and `waits` the things that newly wait on the user.
+  A run that showed none writes no line ([the outside check's reads](reference-lead.md#the-lead)).
 - `pane-closed`: A `pane-closed` line records a pane `swarm.sh` closed.
   It is not a command of its own.
   Its target is the agent name the pane was closed under, or `-` when its tab record names none, and its outcome is `ok`.
@@ -260,12 +263,13 @@ never fails the command. Rows a log holds from before `dash` was deleted count n
 
 **The notified record.** `.swarm/notified.tsv` lists what the user was shown as a desktop notification, so each wait notifies once.
 `swarm.sh wait --lead` writes it ([running.md § Notifications](running.md#notifications)).
+So does `swarm.sh _outside-check` ([running.md § What the outside check sends](running.md#what-the-outside-check-sends)).
 Each row is tab-separated: its name, then the time it was written (UTC).
 
 - `failed`: the last notification that could not be shown. None is tried for 5 minutes after it.
 - `group`: the last notification that held an item of the kinds that are grouped.
 - `held`: an item held back because its check says it does not wait on the user yet. It is asked about again after 5 minutes.
-- `lead-gone:<session>:<pid>`: the lead of this session was found gone, and when. The next check that still finds it gone notifies the user. One that finds it alive drops the row. `internal/outsidecheck` writes it, and no command calls that package yet.
+- `lead-gone:<session>:<pid>`: the lead of this session was found gone, and when. The next check that still finds it gone notifies the user. One that finds it alive drops the row. `swarm.sh _outside-check` writes it.
 - `sent`: an item that was in a notification.
 - `test`: the last test notification, for `swarm.sh doctor`.
 - `yes`: when the user said they saw the test.
