@@ -112,6 +112,48 @@ Outside herdr it says that the questions and logins were not checked, since only
 The other commands are ones the lead runs. [reference.md § Commands](reference.md#commands)
 links to the Commands section at the end of each reference file.
 
+## The outside check
+
+When the lead's session ends, or stops watching, nothing inside Claude Code can tell you.
+The outside check can, as your system's scheduler runs it: launchd on macOS, systemd on Linux.
+It looks at all your projects every 5 minutes, starts no session and only ever shows you a desktop notification.
+
+The lead installs it once you say yes.
+It writes your words to a file and runs `swarm.sh outside-check --install --asked-file <file>` from a swarm project.
+You need it once for each machine: every run of the job looks up the installed version of the plugin, so an update needs no new install.
+If you switch to another install of the plugin, such as the prerelease, run it again from there, and the new job takes the old one's place.
+
+The install makes these files and prints each one:
+
+- `~/.swarm/outside-check/swarm`, a copy of the plugin's binary, which no plugin update removes.
+- On macOS, `~/Library/LaunchAgents/swarm-dev.outside-check.plist`.
+  When it is loaded, macOS shows a notice of its own about a background item, which is this job.
+- On Linux, `swarm-dev.outside-check.service` and `swarm-dev.outside-check.timer` in `~/.config/systemd/user`.
+  systemd adds its own link to the timer in `timers.target.wants` there.
+  The Linux job has been tested only against a stand-in for systemd, never with a real one.
+
+The job's runs keep one more file, `~/.swarm/outside-check/ran`, with when the last one began and what it could not check.
+
+To take it all out, run `swarm.sh outside-check --remove` from a swarm project.
+It unloads the job, then deletes those files and the `outside-check` folder.
+It works with any of them missing, and says so when nothing was installed.
+Do this before you uninstall the plugin: the command goes with the plugin, and the job would stay.
+
+When one of them stops, it prints one line that says why and exits 1:
+
+- `--install` changes nothing, and leaves a job that is already there loaded, when:
+  - the file is missing or holds no words;
+  - this is not the copy Claude Code's record names for your user: restart Claude Code after an update, and do not run it from a checkout;
+  - `SWARMDEV_BIN` names another binary than the plugin's own;
+  - this version's binary has no `_outside-run`, the command the job runs;
+  - no notification can be shown from here, such as over SSH;
+  - other users can write to a folder that one of the files goes in.
+- If the job cannot be written or loaded, `--install` takes out all it wrote.
+  The old job has gone by then, so nothing is installed.
+- If the scheduler still holds the old job after 70 seconds, or gives no answer, both keep every file. Run the command again.
+- `--remove` deletes nothing in a folder that other users can write to, and names what it left there. The job is unloaded all the same.
+- Neither runs in an agent's session.
+
 ## Workspace labels
 
 Every herdr workspace swarm.sh opens for a conductor or the lead's agents, and the lead's own, is

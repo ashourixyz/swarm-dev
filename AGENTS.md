@@ -192,6 +192,8 @@ Watching:
 - `swarm.sh status [--all]`: agents that need a look and what waits on the user.
 - `swarm.sh ready <PR URL>...`: whether each PR may be called ready, with every reason one is not; exit 0 only when all are ([Is a PR ready](docs/reference-merging.md#is-a-pr-ready)).
 - `swarm.sh stalls`: every stall `next`'s 30-second limit can cut, one line each with its age and exit; read-only.
+- `swarm.sh outside-check --install --asked-file <file>`: on the user's yes, whose words are in `<file>`, has the system's scheduler check every project from outside any session; the lead runs it, never an agent ([the outside check](docs/running.md#the-outside-check)).
+- `swarm.sh outside-check --remove`: takes that job and its files out again; run it before the plugin is uninstalled.
 - `swarm.sh where <agent>`, `swarm.sh swarms`: where an agent is, and every swarm on this machine.
 - `swarm.sh tidy [--yes]`: close empty panes, retired agents' panes and done agents' panes whose story or epic left the board, and remove the worktrees whose story left the board and that hold nothing uncommitted or unpushed ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy [--yes]` also removes a board or release worktree, and its local branch, once its PR ended at the worktree's HEAD; a plan, scope or stage PR must have merged ([reference-lead.md](docs/reference-lead.md#commands)).
@@ -288,11 +290,13 @@ internal/iface/       the five interfaces the rules packages take (agent runner,
                       the code host's Run, which runs gh and gives a GhResult (its output, exit code and how it ended)
                       desktop.go's Desktop shows a notification on this machine, and says why when it cannot
                       it also loads a job file into the user's scheduler, unloads a job and says whether one is loaded
+                      job_reload.go's JobDesktop is the desktop with two more methods: it says which scheduler it has, and has it read its folders again once a job's files are gone
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, and a file bash names,
                       such as .claude.json)
                       desktop/ shows a notification, with osascript on macOS and notify-send on Linux
                       desktop/job.go loads and unloads a job, with launchctl on macOS and systemctl --user on Linux
+                      desktop/job_reload.go says whether the scheduler is launchd, and runs systemctl --user daemon-reload on Linux
 internal/boardonly/   the rules cmd/boardonly runs: whether a pull request changes only the board's files, or only
                       plugin.json's version on a main whose CI is green
 internal/clock/       the one package that may read the time
