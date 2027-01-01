@@ -11,6 +11,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/agentenv"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/codexstart"
 	"github.com/redscaresu/swarm-dev/internal/doctor"
@@ -82,7 +83,7 @@ func doctorCmd(c *call, d doctorDeps) int {
 	}
 	environ := os.Environ()
 	session := storyWire{c: c, env: agentEnvMap(environ), environ: environ}
-	checked, err := session.loginsChecked("")
+	checked, err := doctorLogins(session)
 	if err != nil {
 		return c.die(1, err.Error())
 	}
@@ -229,6 +230,21 @@ func versionOrNone(out string, err error) string {
 		return ""
 	}
 	return out
+}
+
+// doctorLogins is what the check of each login says in what an agent gets of w's environment. It is the check
+// that a build's start makes (storyWire's logins), for a story whose env: names nothing.
+func doctorLogins(w storyWire) ([]logins.Checked, error) {
+	lists, err := agentenv.Load()
+	if err != nil {
+		return nil, err
+	}
+	env := w.loginsEnv(lists, "")
+	var checked []logins.Checked
+	for _, l := range []logins.Login{logins.Gh, logins.Claude} {
+		checked = append(checked, logins.Checked{Login: l, State: w.loginsState(l, env)})
+	}
+	return checked, nil
 }
 
 // gitOrigin is the project's origin URL, or empty when it has none or git cannot say.
