@@ -6,9 +6,10 @@ package main
 //
 //   - Questions and expired logins come from the record this poll has just written (.swarm/lead/stuck), over the
 //     poll's own herdr list, each from the moment it was found.
-//   - A login that stopped a build comes from .swarm/logins, from the time of its first refusal.
+//   - A login that stopped a build comes from .swarm/logins, from the time of its first refusal. A poll runs its check
+//     again, as swarm.sh waits does, but at most once a minute (leadNotifyLoginRows).
 //   - The rest are the rows swarm.sh waits prints (waitsBoard), with no age. So a poll with nothing new runs no
-//     git log of the board, no claude, no second herdr list and no gh.
+//     git log of the board, no second herdr list and, but for that check, no claude and no gh.
 //   - A PR the user has to merge is checked as swarm.sh waits checks it (waitsReadyAnswers), only when it is about
 //     to be sent. One whose merge Claude Code refused is sent unchecked, as a question is.
 //
@@ -28,6 +29,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/desktop"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/dirlock"
+	"github.com/redscaresu/swarm-dev/internal/logins"
 	"github.com/redscaresu/swarm-dev/internal/next"
 	"github.com/redscaresu/swarm-dev/internal/notify"
 	"github.com/redscaresu/swarm-dev/internal/questionwaits"
@@ -44,6 +46,12 @@ const (
 
 // leadNotifySender is the poll's name in its warnings.
 const leadNotifySender = "wait --lead"
+
+// A project's file of when a poll last checked the logins in .swarm/logins, and how long the next check waits.
+const (
+	leadNotifyLoginsFile  = "/.swarm/logins.checked"
+	leadNotifyLoginsEvery = time.Minute
+)
 
 // leadNotifyBoardKinds is every kind waitsBoard's items have.
 var leadNotifyBoardKinds = []next.WaitKind{
@@ -142,7 +150,8 @@ func (w *leadWaitWire) notifyItems(s *statusWire) (items []notify.Item, read []n
 	if stopsRead {
 		read = append(read, notify.Question)
 	}
-	kept, keptRead := w.notifyLogins(leadNotifySender)
+	rows, err := leadNotifyLoginRows(s)
+	kept, keptRead := w.notifyLogins(leadNotifySender, rows, err)
 	items = append(items, kept...)
 	if stopsRead && keptRead { // one kind from two sources
 		read = append(read, notify.Login)
@@ -198,10 +207,30 @@ func (w *leadWaitWire) notifyStops(who string) ([]notify.Item, bool) {
 	return items, err == nil
 }
 
-// notifyLogins is the logins that stopped a build from starting, and whether the file that keeps them was read. who
-// starts the warning of a read that failed.
-func (w *leadWaitWire) notifyLogins(who string) ([]notify.Item, bool) {
-	rows, err := loginFileRead(w.c)
+// leadNotifyLoginRows is .swarm/logins' rows, their logins checked again when no poll has for a minute. The time is
+// kept in a file, so runs of wait --lead one after another share it, and is written before the check. With no row
+// it checks and writes nothing, and where the time cannot be kept it checks nothing.
+func leadNotifyLoginRows(s *statusWire) ([]logins.Row, error) {
+	rows, err := loginFileRead(s.c)
+	if err != nil || len(rows) == 0 {
+		return rows, err
+	}
+	file, now := s.c.frame.project+leadNotifyLoginsFile, clock.Real()
+	last, _ := s.c.store.ReadFile(file) // one that is missing or cannot be read holds no time
+	at, err := time.Parse(time.RFC3339Nano, string(last))
+	if ago := now.Sub(at); err == nil && ago >= 0 && ago < leadNotifyLoginsEvery {
+		return rows, nil
+	}
+	if err := s.c.store.WriteAtomic(file, []byte(now.UTC().Format(time.RFC3339Nano))); err != nil {
+		s.w.warn(fmt.Errorf("the logins that stopped a build were not checked again: %w", err))
+		return rows, nil
+	}
+	return s.loginFileAgain()
+}
+
+// notifyLogins is rows, the logins that stopped a build from starting, as items, and whether they were read: err is
+// why not. who starts that warning.
+func (w *leadWaitWire) notifyLogins(who string, rows []logins.Row, err error) ([]notify.Item, bool) {
 	if err != nil {
 		_, _ = fmt.Fprintln(w.c.stderr, nextWarnHead+who+": "+statusWaitsLine(err))
 	}

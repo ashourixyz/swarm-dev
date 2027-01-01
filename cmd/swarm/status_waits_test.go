@@ -134,25 +134,58 @@ func statusWaitsBoth(t *testing.T, fx statusTestFx) map[string]string {
 	return map[string]string{"status": statusWaitsOf(t, fx.run(t).out), "waits": waitsTestRun(t, fx)}
 }
 
-// statusWaitsLogins is how often gh and claude were called in the fixture since the last ask.
-func statusWaitsLogins(t *testing.T, fx statusTestFx) (gh, claude int) {
+// statusWaitsLoginStubs makes the fixture's gh and claude answer the login check with gh and claude, a line of sh
+// each. They log every call to login-calls, a login check's with its GH_TOKEN, and answer nothing else. A check has
+// no variable of the fixture's, so they name its folder themselves.
+func statusWaitsLoginStubs(t *testing.T, fx statusTestFx, gh, claude string) {
 	t.Helper()
-	calls, err := os.ReadFile(fx.root + "/calls.log")
-	if err != nil {
-		t.Fatal(err)
+	for name, c := range map[string]struct{ args, answer, rest string }{
+		"gh":     {strings.Join(storyLoginsGh, " "), gh, "exit 1"},
+		"claude": {"auth status --json", claude, "echo '[]'"},
+	} {
+		closeTestWrite(t, fx.root+"/bin/"+name, "#!/bin/sh\nif [ \"$*\" = '"+c.args+"' ]; then\n  echo \""+name+" token=$GH_TOKEN\" >> '"+fx.root+
+			"/login-calls'\n  "+c.answer+"\nfi\n"+c.rest+"\n")
 	}
-	if err := os.Remove(fx.root + "/calls.log"); err != nil {
-		t.Fatal(err)
-	}
-	return strings.Count("\n"+string(calls), "\ngh "), strings.Count("\n"+string(calls), "\nclaude ")
 }
 
-// A login that stopped a build is one row on both lists, in herdr and out of it, and costs no call. If either list
-// left .swarm/logins out, lost its age or its exit, or checked the login itself, this goes red.
+// statusWaitsLoginEnv takes what a login check goes by out of the test's environment: a token, and each switch to a
+// provider, which the session that runs the tests may have on.
+func statusWaitsLoginEnv(t *testing.T) {
+	t.Helper()
+	for _, name := range []string{"GH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_FOUNDRY", "CLAUDE_CODE_USE_VERTEX"} {
+		t.Setenv(name, "") // back as it was once the test ends
+		if err := os.Unsetenv(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// statusWaitsLogins is the login checks in the fixture since the last ask, in order.
+func statusWaitsLogins(t *testing.T, fx statusTestFx) string {
+	t.Helper()
+	calls, err := os.ReadFile(fx.root + "/login-calls")
+	if errors.Is(err, os.ErrNotExist) {
+		return ""
+	}
+	if err = errors.Join(err, os.Remove(fx.root+"/login-calls")); err != nil {
+		t.Fatal(err)
+	}
+	return string(calls)
+}
+
+// A login that stopped a build and that its check cannot tell of is one row on both lists, in herdr and out of it,
+// and costs each list one check. With no row neither list checks a login. If either list left .swarm/logins out,
+// lost its age or its exit, or checked a login that stopped nothing, this goes red.
 func TestStatusWaitsLoginFile(t *testing.T) {
 	fx := statusTestSetup(t, true, "120")
+	statusWaitsLoginEnv(t)
+	statusWaitsLoginStubs(t, fx, storyLoginsGhOff, "exit 1")
 	_ = statusWaitsBoth(t, fx)
-	gh, claude := statusWaitsLogins(t, fx)
+	nextArmsWrite(t, fx.proj+"/.swarm/logins", "")
+	_ = statusWaitsBoth(t, fx)
+	if got := statusWaitsLogins(t, fx); got != "" {
+		t.Errorf("with no row the two checked\n%s\nwant no check", got)
+	}
 	ago := func(h int) string { return clock.Real().Add(-time.Duration(h) * time.Hour).UTC().Format(time.RFC3339) }
 	nextArmsWrite(t, fx.proj+"/.swarm/logins", "gh\t"+ago(4)+"\nClaude\t"+ago(50)+"\n")
 	const want = "  login: gh, expired or missing, so no build starts, exit: gh auth login, waiting 4 h\n" +
@@ -162,14 +195,142 @@ func TestStatusWaitsLoginFile(t *testing.T) {
 			t.Errorf("%s lists\n%s\nwant\n%s", name, rows, want)
 		}
 	}
-	if g, c := statusWaitsLogins(t, fx); g != gh || c != claude {
-		t.Errorf("with the file the two called gh %d and claude %d times, want %d and %d as without it", g, c, gh, claude)
+	if got, want := statusWaitsLogins(t, fx), strings.Repeat("gh token=\nclaude token=\n", 2); got != want {
+		t.Errorf("with two rows the two lists checked\n%s\nwant\n%s", got, want)
 	}
 	t.Setenv(nextEnvHerdr, "")
 	for name, got := range statusWaitsBoth(t, fx) {
 		if !strings.Contains(got, waitsOutside+"\n"+want) {
 			t.Errorf("outside herdr %s lists\n%s\nwant in it\n%s", name, got, want)
 		}
+	}
+}
+
+// A login's row leaves both lists and .swarm/logins once its check passes, or once no start here checks it, and the
+// list says so on stderr. It stays while the login is bad, and when the check cannot tell: offline, cut at the
+// deadline, or without the token its story names. If the lists ran no check, as they once did, took a failed check
+// for a pass, kept an unused login, or checked with another environment than the builder's, a case goes red.
+func TestStatusWaitsLoginClears(t *testing.T) {
+	const (
+		ghWorks     = "swarm: the gh login works again, so it is off the list\n"
+		claudeWorks = "swarm: the Claude login works again, so it is off the list\n"
+		unused      = "swarm: no build here uses the Claude login, so it is off the list\n"
+		ghGone      = `printf 'HTTP/2.0 200 OK\r\n'; exit 0`
+		since       = "\t2026-12-31T10:00:00Z"
+	)
+	for _, c := range []struct {
+		name, row, gh, claude, env string
+		said, calls                string // "" in said: the row stays
+	}{
+		{name: "gh works again", row: "gh" + since, gh: ghGone, said: ghWorks, calls: "gh token=\n"},
+		{name: "gh is still bad", row: "gh" + since, gh: storyLoginsGhBad, calls: "gh token=\n"},
+		{name: "gh has no login", row: "gh" + since, gh: "exit 4", calls: "gh token=\n"},
+		{name: "gh is offline", row: "gh" + since, gh: storyLoginsGhOff, calls: "gh token=\n"},
+		{name: "a token in this session alone", row: "gh" + since, gh: ghGone, env: "GH_TOKEN=made-up", said: ghWorks, calls: "gh token=\n"},
+		{name: "the token its story names", row: "gh" + since + "\ttok", gh: ghGone, env: "GH_TOKEN=made-up", said: ghWorks, calls: "gh token=made-up\n"},
+		{name: "its story's token is not set here", row: "gh" + since + "\ttok", gh: ghGone},
+		{name: "its story is gone", row: "gh" + since + "\tgone", gh: ghGone, said: ghWorks, calls: "gh token=\n"},
+		{name: "Claude works again", row: "Claude" + since, claude: storyLoginsClaudeFine, said: claudeWorks, calls: "claude token=\n"},
+		{name: "Claude is still bad", row: "Claude" + since, claude: storyLoginsClaudeBad, calls: "claude token=\n"},
+		{name: "on Bedrock", row: "Claude" + since, claude: storyLoginsClaudeBad, env: "CLAUDE_CODE_USE_BEDROCK=1", said: unused},
+		{name: "on Bedrock, without its story's token", row: "Claude" + since + "\ttok", env: "CLAUDE_CODE_USE_BEDROCK=1", said: unused},
+		{name: "on Vertex", row: "Claude" + since, claude: storyLoginsClaudeBad, env: "CLAUDE_CODE_USE_VERTEX=1", said: unused},
+	} {
+		for _, list := range []string{"waits", "status"} {
+			t.Run(c.name+", "+list, func(t *testing.T) {
+				fx := statusTestSetup(t, true, "120")
+				statusWaitsLoginEnv(t)
+				if name, value, ok := strings.Cut(c.env, "="); ok {
+					t.Setenv(name, value)
+				}
+				statusWaitsLoginStubs(t, fx, c.gh, c.claude)
+				nextArmsWrite(t, fx.proj+"/docs/stories/tok.md", "---\nstatus: blocked\nkind: code\ndepends_on: [s1]\nenv: [GH_TOKEN]\n---\n\n# tok\n")
+				nextArmsWrite(t, fx.proj+"/.swarm/logins", c.row+"\n")
+				var out, errs string
+				if list == "waits" {
+					var o, e bytes.Buffer
+					if code := waitsCmd(fx.call(t, &o, &e)); code != 0 {
+						t.Errorf("waits exited %d", code)
+					}
+					out, errs = o.String(), e.String()
+				} else {
+					r := fx.run(t)
+					out, errs = r.out, r.errs
+				}
+				kept := c.row + "\n"
+				if c.said != "" {
+					kept = ""
+				}
+				if got := strings.Contains(out, "so no build starts"); got != (kept != "") {
+					t.Errorf("the row is listed: %v, want %v:\n%s", got, kept != "", out)
+				}
+				if errs != c.said {
+					t.Errorf("it said %q, want %q", errs, c.said)
+				}
+				if file, err := os.ReadFile(fx.proj + "/.swarm/logins"); err != nil || string(file) != kept {
+					t.Errorf(".swarm/logins holds %q, %v; want %q", file, err, kept)
+				}
+				if got := statusWaitsLogins(t, fx); got != c.calls {
+					t.Errorf("it checked %q, want %q", got, c.calls)
+				}
+			})
+		}
+	}
+}
+
+// A check that the report's deadline cuts keeps its row, and the list names the check it cut. If the check ran on
+// past the deadline, or went unsaid, this goes red.
+func TestStatusWaitsLoginCut(t *testing.T) {
+	fx := statusTestSetup(t, true, "2")
+	statusWaitsLoginStubs(t, fx, "exec sleep 60", "")
+	nextArmsWrite(t, fx.proj+"/.swarm/logins", "gh\t2026-12-31T10:00:00Z\n")
+	began := clock.Real()
+	got := waitsTestRun(t, fx)
+	if took := clock.Real().Sub(began); took > storyLoginsBound {
+		t.Errorf("waits took %v with a deadline of 2 s", took)
+	}
+	if !strings.Contains(got, "  login: gh, expired or missing, so no build starts, ") || !strings.Contains(got, statusWaitsLoginRead) {
+		t.Errorf("waits printed\n%s\nwant gh's row, and its check among those skipped", got)
+	}
+}
+
+// A refusal that a start records while the check of an older row runs stays, on the list and in the file. If the check's
+// pass dropped it, a login that stops builds would go unsaid: this goes red.
+func TestStatusWaitsLoginReplaced(t *testing.T) {
+	fx := statusTestSetup(t, true, "120")
+	statusWaitsLoginEnv(t)
+	const newer = "gh\t2026-12-31T12:00:00Z"
+	statusWaitsLoginStubs(t, fx, "printf '"+newer+"\\n' > '"+fx.proj+"/.swarm/logins'; "+storyLoginsGhFine, "")
+	nextArmsWrite(t, fx.proj+"/.swarm/logins", "gh\t2026-12-31T10:00:00Z\n")
+	var out, errs bytes.Buffer
+	if code := waitsCmd(fx.call(t, &out, &errs)); code != 0 || !strings.Contains(out.String(), "  login: gh, expired or missing, so no build starts, ") {
+		t.Errorf("waits exited %d and printed\n%s\nwant the newer row", code, out.String())
+	}
+	if file, err := os.ReadFile(fx.proj + "/.swarm/logins"); err != nil || string(file) != newer+"\n" {
+		t.Errorf(".swarm/logins holds %q, %v; want %q", file, err, newer+"\n")
+	}
+}
+
+// A row whose file another process has locked stays, with a warning, and the list ends by its deadline. If the wait for
+// the lock took its own 10 seconds, this goes red. On a machine so slow that the check itself is cut, the list names
+// it in the warning's place.
+func TestStatusWaitsLoginLocked(t *testing.T) {
+	fx := statusTestSetup(t, true, "6")
+	statusWaitsLoginEnv(t)
+	statusWaitsLoginStubs(t, fx, storyLoginsGhFine, "")
+	nextArmsWrite(t, fx.proj+"/.swarm/logins", "gh\t2026-12-31T10:00:00Z\n")
+	if err := os.Mkdir(fx.proj+"/.swarm/logins.lock", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var out, errs bytes.Buffer
+	began := clock.Real()
+	code := waitsCmd(fx.call(t, &out, &errs))
+	if took := clock.Real().Sub(began); code != 0 || took > storyLoginsBound {
+		t.Errorf("waits exited %d after %v with a deadline of 6 s", code, took)
+	}
+	if !strings.Contains(out.String(), "  login: gh, expired or missing, so no build starts, ") ||
+		!strings.Contains(errs.String(), "swarm: .swarm/logins could not be brought up to date (") && !strings.Contains(out.String(), statusWaitsLoginRead) {
+		t.Errorf("waits printed\n%s\nand said\n%s\nwant gh's row and the warning", out.String(), errs.String())
 	}
 }
 

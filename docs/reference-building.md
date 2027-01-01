@@ -542,7 +542,10 @@ With both bad, it names each with its exit.
 The refusal makes no worktree, branch or pane, and counts no attempt.
 A check that finds no network, gets an error from GitHub or has no answer in 10 seconds stops nothing: `story` prints `<slug>: the <gh|Claude> login could not be checked, which does not stop its start` and goes on.
 `.swarm/logins` has one line for each login that stopped a build: its name, a tab and the time of the first refusal (UTC).
+When the refused story has an `env:`, a tab and the story's slug follow, so a later check runs with those variables too.
 A start whose check passes takes that login's line out, and a check that got no answer leaves it.
+So does a start on Bedrock, Foundry or Vertex for Claude's line, since no build there uses that login.
+While the file has a line, `swarm.sh status`, `swarm.sh waits` and the polls of `wait --lead` run that login's check again too ([Commands](#commands)).
 While the line is there, `swarm.sh status` and `swarm.sh waits` list the login, and `wait --lead` notifies you of it once.
 `story` prints and keeps no other word of what gh or Claude Code says, since both name your account.
 On this refusal a conductor starts no other story, and tries the same one again every 5 minutes until you have logged in.
@@ -1482,7 +1485,12 @@ Its exit is the one `wait --lead` gives that agent's `prompt: <agent> (login)` l
 `login: not checked: <why>` means status could not read the agents' sessions, so an expired login may be waiting unseen.
 `login: <gh|Claude>, expired or missing, so no build starts, exit: <gh auth login|/login>, waiting <age>` is a login that refused a build's start, from `.swarm/logins` ([The login check](#building)).
 Its age counts from the first refusal.
-The list runs no check of its own, so the row goes when a start's check next passes, which a waiting conductor tries every 5 minutes.
+Each `swarm.sh status` and `swarm.sh waits` runs that login's check again, as a start from the same session would, and drops the row when it passes.
+It drops Claude's row too when the session runs on Bedrock, Foundry or Vertex, where no build uses that login.
+It says so on stderr: `swarm: the <gh|Claude> login works again, so it is off the list`, or `swarm: no build here uses the Claude login, so it is off the list`.
+The row stays while the login is bad, and when the check cannot tell: offline, with no answer in 10 seconds, or in a session without a variable the refused story's `env:` names.
+A check that the report's deadline cuts keeps the row too, and the `skipped` line names it.
+With no row, neither command checks a login.
 It shows outside herdr too.
 `login: not checked: .swarm/logins cannot be read: <why>, exit: remove the file, and the next start writes it again` stands in its place when that file cannot be read.
 Under Waiting on you, `refused merge: <slug> <PR URL>, Claude Code refused the swarm's merge, so it waits for your yes (<reason>)` is a PR whose review passed and whose merge Claude Code denied the review agent.

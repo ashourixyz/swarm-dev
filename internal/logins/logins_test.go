@@ -111,7 +111,7 @@ func TestRefusalAndUnchecked(t *testing.T) {
 			"s: the Claude login could not be checked, which does not stop its start"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			checked := []Checked{{Gh, c.gh}, {Claude, c.claude}}
+			checked := []Checked{{Login: Gh, State: c.gh}, {Login: Claude, State: c.claude}}
 			if got := Refusal("s", checked); got != c.refusal {
 				t.Errorf("Refusal = %q, want %q", got, c.refusal)
 			}
@@ -131,8 +131,8 @@ func loginsFile(t *testing.T, now *time.Time) File {
 }
 
 // If a second refusal took a new time, the list would say the user has waited 5 minutes for ever; if a read
-// that was cut dropped the row, the list would say the login works; if a pass kept it, the list would never
-// end. Each goes red.
+// that was cut dropped the row, the list would say the login works; if a pass kept it, or a login no start checks any more
+// kept its own, the list would never end. Each goes red.
 func TestRecordKeepsTheFirstTime(t *testing.T) {
 	now := loginsAt
 	f := loginsFile(t, &now)
@@ -148,9 +148,11 @@ func TestRecordKeepsTheFirstTime(t *testing.T) {
 		{"the other refused too", Bad, Bad, first + "Claude\t2027-01-01T12:15:00Z\n"},
 		{"gh passes", Fine, NotChecked, "Claude\t2027-01-01T12:15:00Z\n"},
 		{"both pass", Fine, Fine, ""},
-		{"refused once more", Bad, Fine, "gh\t2027-01-01T12:30:00Z\n"},
+		{"Claude refused", Fine, Bad, "Claude\t2027-01-01T12:30:00Z\n"},
+		{"Claude no longer used", NotChecked, Unused, ""},
+		{"refused once more", Bad, Fine, "gh\t2027-01-01T12:40:00Z\n"},
 	} {
-		if err := f.Record([]Checked{{Gh, step.gh}, {Claude, step.claude}}); err != nil {
+		if err := f.Record([]Checked{{Login: Gh, State: step.gh}, {Login: Claude, State: step.claude}}); err != nil {
 			t.Fatalf("%s: Record: %v", step.name, err)
 		}
 		data, err := os.ReadFile(f.Project + filePath)
@@ -159,7 +161,7 @@ func TestRecordKeepsTheFirstTime(t *testing.T) {
 		}
 		now = now.Add(5 * time.Minute)
 	}
-	if rows, err := f.Rows(); err != nil || !slices.Equal(rows, []Row{{Gh, loginsAt.Add(30 * time.Minute)}}) {
+	if rows, err := f.Rows(); err != nil || !slices.Equal(rows, []Row{{Login: Gh, Since: loginsAt.Add(40 * time.Minute)}}) {
 		t.Errorf("Rows = %v, %v; want gh's alone", rows, err)
 	}
 }
@@ -170,7 +172,7 @@ func TestRecordKeepsTheFirstTime(t *testing.T) {
 func TestRecordLeavesWhatItShould(t *testing.T) {
 	now := loginsAt
 	f := loginsFile(t, &now)
-	if err := f.Record([]Checked{{Gh, Fine}}); err != nil {
+	if err := f.Record([]Checked{{Login: Gh, State: Fine}}); err != nil {
 		t.Fatal(err)
 	}
 	if left, _ := os.ReadDir(f.Project); len(left) != 0 {
@@ -183,7 +185,7 @@ func TestRecordLeavesWhatItShould(t *testing.T) {
 	if err := os.Chtimes(lock, now, now); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.Record([]Checked{{Gh, Bad}}); !errors.Is(err, dirlock.ErrHeld) {
+	if err := f.Record([]Checked{{Login: Gh, State: Bad}}); !errors.Is(err, dirlock.ErrHeld) {
 		t.Errorf("Record under a held lock = %v, want ErrHeld", err)
 	}
 	if f.Store.IsFile(f.Project + filePath) {
@@ -194,5 +196,51 @@ func TestRecordLeavesWhatItShould(t *testing.T) {
 	}
 	if rows, err := f.Rows(); err == nil {
 		t.Errorf("Rows of a line with no time = %v, want an error", rows)
+	}
+}
+
+// A row keeps the story whose env: names its check ran with, and one without a story has no third field. If the
+// story were lost, a later check would run without its token and could take another login's answer for it: this
+// goes red.
+func TestRecordKeepsTheStory(t *testing.T) {
+	now := loginsAt
+	f := loginsFile(t, &now)
+	if err := f.Record([]Checked{{Login: Gh, State: Bad, Story: "s1"}, {Login: Claude, State: Bad}}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(f.Project + filePath)
+	if want := "gh\t2027-01-01T12:00:00Z\ts1\nClaude\t2027-01-01T12:00:00Z\n"; err != nil || string(data) != want {
+		t.Errorf("the file holds %q, %v; want %q", data, err, want)
+	}
+	want := []Row{{Login: Gh, Since: loginsAt, Story: "s1"}, {Login: Claude, Since: loginsAt}}
+	if rows, err := f.Rows(); err != nil || !slices.Equal(rows, want) {
+		t.Errorf("Rows = %v, %v; want %v", rows, err, want)
+	}
+}
+
+// A pass of one row's check drops that row alone. If it dropped the login's row whatever it was, a refusal that a
+// start recorded while the check ran would leave the list unchecked: this goes red.
+func TestRecordDropsTheRowItChecked(t *testing.T) {
+	now := loginsAt
+	f := loginsFile(t, &now)
+	if err := f.Record([]Checked{{Login: Gh, State: Bad, Story: "s1"}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name  string
+		since time.Time
+		story string
+		left  int
+	}{
+		{"an older row", loginsAt.Add(-time.Hour), "s1", 1},
+		{"another story's row", loginsAt, "s2", 1},
+		{"this row", loginsAt, "s1", 0},
+	} {
+		if err := f.Record([]Checked{{Login: Gh, State: Fine, Story: c.story, Since: c.since}}); err != nil {
+			t.Fatal(err)
+		}
+		if rows, err := f.Rows(); err != nil || len(rows) != c.left {
+			t.Errorf("after the check of %s, Rows = %v, %v; want %d", c.name, rows, err, c.left)
+		}
 	}
 }
