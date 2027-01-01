@@ -272,6 +272,25 @@ read), or a signal from anything else: a TERM, such as a tool's timeout (exit 14
 Ctrl-C (exit 130) or a HUP from a closed terminal (exit 129). Each of those removes its pid file. Its
 stderr says why. A failed read leaves `.swarm/lead/seen` as the last good read
 left it.
+
+**Each poll can send the user a desktop notification.**
+Once it has read the queue, a poll of `wait --lead` sends at most one, for what newly waits on the user ([running.md § Notifications](running.md#notifications) says what is sent and when).
+It does so also when the poll printed a line or its read of the queue failed, since the run then ends.
+`wait --lead 0` sends none.
+The list is the one `swarm.sh waits` prints, without the ages, and the questions and logins are the ones the poll itself has just found.
+So a question is sent at once, and `swarm.sh waits` lists it only after `question_minutes`.
+A PR the user has to merge is checked as `swarm.sh ready` checks it, just before it is sent.
+One that is ready is sent, and one that is not, or that merged or closed, is held back and checked again after 5 minutes.
+So is a release PR that an HLD's `release` grant makes the swarm's to merge.
+One whose check could not run is sent as `(not checked)`.
+A poll with nothing new asks GitHub nothing.
+A new PR costs 3 GraphQL calls once, and one that is not ready 3 more every 5 minutes: 36 an hour, and 360 with 10 such PRs.
+A row that has only a branch adds 1 `gh pr view` to each check, to find its PR.
+`TestNotifyReads` in `cmd/swarm/lead_notify_test.go` holds these numbers.
+The reads have 20 seconds in all, or what is left of the run's timeout when that is less, and the notification 5 seconds more.
+So a poll that sends one can end up to 25 seconds later, and a signal ends both at once.
+A notification that fails changes no line and no exit code: it prints one `warning: wait --lead: ...` line on stderr, and no other is tried for 5 minutes.
+
 A review item's line is `merge: <slug> <PR URL>...`. The PRs of an item that `swarm.sh merge` held
 because they change a protected path go on a line of their own, without the item's other PRs, with
 their paths and the exit: `merge: <slug> <PR URL>... (held: changes <path>[, <path>]...; exit: the user

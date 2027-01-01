@@ -46,6 +46,7 @@ func (r *loopRun) catch() {
 // take keeps s as the signal that ends the run, unless one is kept already or the run has said why it
 // ends.
 func (r *loopRun) take(s Signal) {
+	r.stopped = true
 	if r.sig == 0 && !r.ended {
 		r.sig = s
 	}

@@ -89,6 +89,7 @@ type statusWire struct {
 	removed  bool
 	stepErr  error
 	halt     func()
+	polled   bool // wait --lead's notification runs it each poll, so no read of the board's PRs runs git log
 }
 
 // deps is internal/status.Report's Deps over s, Stacked's reads through stackedDeps.
