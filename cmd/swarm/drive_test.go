@@ -514,10 +514,14 @@ func TestDriveLoadHeldDropsTheWake(t *testing.T) {
 // lead's check of the Done when; if it drops the finish under a grant, the epic holds every epic after
 // it; if it says nothing where it does not finish, nobody is told. If it finishes one with a story
 // left, or one whose conductor is at work (stalls still lists that one as having no stories left),
-// it finishes what next does not name. Each case goes red.
+// it finishes what next does not name. A split epic with no child epic left is finished under the same
+// grants, and the line that asks for the lead says so. Each case goes red.
 func TestDriveFinishNeedsAGrant(t *testing.T) {
 	asked := "need: finish: epic f has no story left on the board, and no HLD over it grants epics with lead_epics off: " +
 		"check its Done when, then run swarm.sh finish f\n"
+	const epicFile = "docs/epics/f.md"
+	split := "---\nstatus: split\n---\n\n# f\n"
+	askedSplit := strings.Replace(asked, "no story left", "no child epic left", 1)
 	for _, c := range []struct {
 		name, grants string
 		failing      bool
@@ -535,9 +539,16 @@ func TestDriveFinishNeedsAGrant(t *testing.T) {
 				"check its Done when, then run swarm.sh finish f\n"},
 		{name: "a story left", grants: driveGrantsEpics,
 			files: map[string]string{"docs/stories/s.md": "---\nstatus: blocked\nepic: f\nkind: code\n---\n\n# s\n"}},
+		{name: "a split epic, no grant", files: map[string]string{epicFile: split}, stdout: askedSplit},
+		{name: "a split epic, an HLD that grants epics", grants: driveGrantsEpics, files: map[string]string{epicFile: split},
+			finish: true, stdout: "drive: finish f\n"},
+		{name: "a split epic, lead_epics = on", settings: []setting{{key: driveLeadEpicsKey, value: driveSettingOn}},
+			files: map[string]string{epicFile: split}, finish: true, stdout: "drive: finish f\n"},
+		{name: "a split epic, a child left", settings: []setting{{key: driveLeadEpicsKey, value: driveSettingOn}},
+			files: map[string]string{epicFile: split, "docs/epics/c.md": "---\nstatus: later\nparent: f\n---\n\n# c\n"}},
 		{name: "its conductor at work", grants: driveGrantsEpics, files: map[string]string{".swarm/state/f": "w1:p1 conductor\n"}},
 	} {
-		files := map[string]string{"docs/epics/f.md": "---\nstatus: active\n---\n\n# f\n"}
+		files := map[string]string{epicFile: "---\nstatus: active\n---\n\n# f\n"}
 		for k, v := range c.files {
 			files[k] = v
 		}

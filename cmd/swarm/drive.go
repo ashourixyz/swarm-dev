@@ -898,8 +898,8 @@ func (d driveTick) front() ([]drive.Conduct, []drive.Finish) {
 	}
 	var finishes []drive.Finish
 	for _, e := range ends {
-		ok, why := d.granted(e)
-		finishes = append(finishes, drive.Finish{Epic: e, Granted: ok, Why: why})
+		ok, why := d.granted(e.Epic)
+		finishes = append(finishes, drive.Finish{Epic: e.Epic, Split: e.Split, Granted: ok, Why: why})
 	}
 	return conducts, finishes
 }
