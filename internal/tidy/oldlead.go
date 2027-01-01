@@ -22,9 +22,6 @@ const oldleadPsColumns = "pid=,ppid=,lstart=,command="
 // oldleadStartWords is how many words lstart prints, after the pid and the ppid.
 const oldleadStartWords = 5
 
-// oldleadLayouts are the forms lstart takes: the month first (the C locale), or the day first (en_GB).
-var oldleadLayouts = []string{"Mon Jan 2 15:04:05 2006", "Mon 2 Jan 15:04:05 2006"}
-
 // oldleadSwarm is the name swarm.sh runs under, and oldleadShells are the shells that may be given it.
 const oldleadSwarm = "swarm.sh"
 
@@ -198,7 +195,7 @@ func oldleadSessions(rows []leadfile.Row, procs []oldleadProc) []oldleadSession 
 	var out []oldleadSession
 	for _, r := range oldleadRoots(rows) {
 		s := oldleadSession{id: r.Session}
-		start, ok := oldleadStart(r.Start)
+		start, ok := leadfile.StartTime(r.Start)
 		switch {
 		case r.Pid == 0 || r.Start == leadfile.NoStart:
 			s.why = oldleadNoPid
@@ -235,7 +232,7 @@ func oldleadTabled(procs []oldleadProc) oldleadTable {
 	return t
 }
 
-// runs reports whether the process that started at start, a time oldleadStart read, still runs as pid.
+// runs reports whether the process that started at start, a time leadfile.StartTime read, still runs as pid.
 func (t oldleadTable) runs(pid int, start time.Time) bool {
 	p, ok := t.procs[pid]
 	return ok && p.start.Equal(start)
@@ -265,7 +262,7 @@ func (t oldleadTable) tree(pid int) []int {
 // root, as a resumed lead keeps its id and so its old row.
 func (t oldleadTable) shared(rows []leadfile.Row, r leadfile.Row) string {
 	lead := leadfile.Replay(rows).LeadRow
-	leadStart, ok := oldleadStart(lead.Start)
+	leadStart, ok := leadfile.StartTime(lead.Start)
 	tree := t.tree(r.Pid)
 	switch {
 	case lead.Pid == 0 || !ok:
@@ -289,12 +286,12 @@ func (t oldleadTable) shared(rows []leadfile.Row, r leadfile.Row) string {
 // oldleadNamed reports whether a row of another session names r's process: r's pid, with r's start or
 // with one that cannot be read, which may be the same.
 func oldleadNamed(rows []leadfile.Row, r leadfile.Row) bool {
-	start, _ := oldleadStart(r.Start)
+	start, _ := leadfile.StartTime(r.Start)
 	return slices.ContainsFunc(rows, func(o leadfile.Row) bool {
 		if o.Session == r.Session || o.Pid != r.Pid {
 			return false
 		}
-		got, ok := oldleadStart(o.Start)
+		got, ok := leadfile.StartTime(o.Start)
 		return !ok || got.Equal(start)
 	})
 }
@@ -354,22 +351,10 @@ func oldleadParse(ps string) []oldleadProc {
 			continue
 		}
 		f = f[2:]
-		start, _ := oldleadStart(strings.Join(f[:oldleadStartWords], " "))
+		start, _ := leadfile.StartTime(strings.Join(f[:oldleadStartWords], " "))
 		out = append(out, oldleadProc{pid, ppid, start, strings.Join(f[oldleadStartWords:], " ")})
 	}
 	return out
-}
-
-// oldleadStart is lstart's text as a time, in no zone of its own, and whether it could be parsed. The
-// lead file's rows hold the same text, so two starts are one when their times are.
-func oldleadStart(s string) (time.Time, bool) {
-	s = strings.Join(strings.Fields(s), " ")
-	for _, layout := range oldleadLayouts {
-		if at, err := time.Parse(layout, s); err == nil {
-			return at, true
-		}
-	}
-	return time.Time{}, false
 }
 
 // oldleadKind is what a command line runs. A merge is swarm.sh then merge anywhere in it, as a match too

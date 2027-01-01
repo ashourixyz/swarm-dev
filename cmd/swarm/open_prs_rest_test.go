@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -46,7 +47,7 @@ exec jq -rc "$filter" "$R/$doc.json"
 `
 
 // openPRsRestPR is one open PR: its branch, its check run's conclusion ("" while it runs), its status's state,
-// REST's mergeable and who opened it.
+// REST's mergeable and who opened it. opened is when it was opened and its checks ended, a default when empty.
 type openPRsRestPR struct {
 	n             int
 	branch        string
@@ -93,15 +94,15 @@ func openPRsRestNew(t *testing.T, repo string, prs []openPRsRestPR) openPRsRestF
 		if p.fork {
 			from = "fork/r"
 		}
-		run := obj{"name": "test", "conclusion": p.run, "html_url": "u", "completed_at": "2026-01-01T00:00:00Z"}
-		if p.run == "" {
-			status, run["conclusion"], run["completed_at"] = "in_progress", nil, nil
-		}
-		run["status"] = status
 		opened := p.opened
 		if opened == "" {
 			opened = "2026-01-01T00:00:00Z"
 		}
+		run := obj{"name": "test", "conclusion": p.run, "html_url": "u", "completed_at": opened}
+		if p.run == "" {
+			status, run["conclusion"], run["completed_at"] = "in_progress", nil, nil
+		}
+		run["status"] = status
 		graphQL := obj{"number": p.n, "url": url, "headRefName": p.branch, "headRefOid": p.head(), "isCrossRepository": p.fork, "isDraft": false,
 			"mergeable": mergeable[p.mergeable], "createdAt": opened, "baseRefName": "main", "statusCheckRollup": []obj{
 				{"__typename": "CheckRun", "name": "test", "status": strings.ToUpper(status), "conclusion": strings.ToUpper(p.run)},
@@ -120,7 +121,7 @@ func openPRsRestNew(t *testing.T, repo string, prs []openPRsRestPR) openPRsRestF
 		f.json("repos/"+repo+"/pulls/"+fmt.Sprint(p.n), one)
 		f.json("repos/"+repo+"/commits/"+p.head()+"/check-runs", obj{"total_count": 1, "check_runs": []obj{run}})
 		f.json("repos/"+repo+"/commits/"+p.head()+"/status", obj{"total_count": 1, "statuses": []obj{
-			{"context": "ci", "state": p.status, "updated_at": "2026-01-01T00:00:00Z", "created_at": "2026-01-01T00:00:00Z", "target_url": "u"}}})
+			{"context": "ci", "state": p.status, "updated_at": opened, "created_at": opened, "target_url": "u"}}})
 	}
 	f.json("list", list)
 	f.json("mine", mine)
@@ -241,6 +242,36 @@ func openPRsRestHeads(t *testing.T, f openPRsRestFx, rate string) string {
 	return m.out
 }
 
+// openPRsRestAge is the age a queued: line holds, in minutes. The two runs of a case can fall either side of a
+// minute turn, so the lines are compared with it taken out.
+var openPRsRestAge = regexp.MustCompile(`\d+m with no review`)
+
+// openPRsRestSameLines says whether two runs' lines are the same but for the age in a queued: line.
+func openPRsRestSameLines(got, want string) bool {
+	const noAge = "Nm with no review"
+	return openPRsRestAge.ReplaceAllLiteralString(got, noAge) == openPRsRestAge.ReplaceAllLiteralString(want, noAge)
+}
+
+// A minute turning between a case's two runs leaves its lines the same, and a line that lost its state or its
+// head, or whose age has lost its unit, is not.
+func TestOpenPRsRestSameLinesIgnoresOnlyTheAge(t *testing.T) {
+	const line = "queued: o/svc #1 story/green green 525852m with no review on 0000001\n"
+	for name, c := range map[string]struct {
+		got  string
+		same bool
+	}{
+		"the same":     {line, true},
+		"a minute on":  {strings.Replace(line, "525852m", "525853m", 1), true},
+		"no state":     {strings.Replace(line, " green ", " ", 1), false},
+		"another head": {strings.Replace(line, "0000001", "0000002", 1), false},
+		"another PR":   {strings.Replace(line, "#1", "#2", 1), false},
+	} {
+		if got := openPRsRestSameLines(c.got, line); got != c.same {
+			t.Errorf("%s: %q against %q said %v, want %v", name, c.got, line, got, c.same)
+		}
+	}
+}
+
 // Each of the four reads gives the same lines from GraphQL with room and, once .swarm/gh-rate says GraphQL is
 // spent, from REST, with no gh pr list and each REST read conditional. If one went back to gh pr list, or
 // REST's rows lost a status, a run in progress, a conflict or a fork, its case goes red.
@@ -262,8 +293,14 @@ func TestOpenPRsRestGivesTheSameLines(t *testing.T) {
 			if n := len(graphQL.calls("pr list -R")); n != 1 {
 				t.Errorf("with both budgets full it made %d gh pr list calls, want 1", n)
 			}
-			rest := openPRsRestNew(t, site.repo, openPRsRestPRs())
-			if got := site.run(t, rest, openPRsRestSpent); got != want {
+			// The REST run's PRs have their checks end a minute later, so a queued: line's age is a minute less than
+			// the GraphQL run's, as when the minute turns between the two runs.
+			later := openPRsRestPRs()
+			for i := range later {
+				later[i].opened = "2026-01-01T00:01:00Z"
+			}
+			rest := openPRsRestNew(t, site.repo, later)
+			if got := site.run(t, rest, openPRsRestSpent); !openPRsRestSameLines(got, want) {
 				t.Errorf("by REST it printed\n%q\nand by GraphQL\n%q", got, want)
 			}
 			if got := rest.calls("pr list -R"); len(got) != 0 {
