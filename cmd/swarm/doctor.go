@@ -12,6 +12,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
+	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/codexstart"
 	"github.com/redscaresu/swarm-dev/internal/doctor"
@@ -59,12 +60,14 @@ type doctorDeps struct {
 	desktop iface.Desktop
 	getenv  func(string) string // for the notification alone; the other checks read the process's own environment
 	now     func() time.Time
+	mac     bool   // launchd runs the outside check, else systemd
+	linger  string // systemd's folder of the users who linger
 }
 
 func init() {
 	register("doctor", entry{needsFrame: true, run: func(c *call) int {
 		return doctorCmd(c, doctorDeps{host: gh.Host{}, repo: git.Repo{}, runner: herdr.Runner{},
-			desktop: desktop.Desktop{}, getenv: os.Getenv, now: clock.Real})
+			desktop: desktop.Desktop{}, getenv: os.Getenv, now: clock.Real, mac: desktop.Desktop{}.Launchd(), linger: doctorOutsideLinger})
 	}})
 }
 
@@ -117,6 +120,7 @@ func doctorCmd(c *call, d doctorDeps) int {
 		f.GoCacheDir, f.GoCacheBytes, f.GoCacheErr = goCacheSize(c.store)
 	}
 	f.Notification = doctorNotify(c, d)
+	f.Outside = doctorOutside(store.Files{}, d)
 	results := doctor.Checks(f)
 	for _, r := range results {
 		_, _ = fmt.Fprintln(c.stdout, r.Line())

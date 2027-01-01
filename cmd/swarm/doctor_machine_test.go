@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -20,6 +21,10 @@ const doctorMachineRoot = "<root>"
 // tests hold each line's rule.
 func TestDoctorReadsTheMachine(t *testing.T) {
 	const idle = "#!/bin/sh\n"
+	outside := doctorOutsideNone
+	if runtime.GOOS != "darwin" {
+		outside += doctorOutsideLogoutLine // doctorOutsideUser has no linger file on any machine
+	}
 	for _, c := range []struct {
 		name             string
 		programs         map[string]string
@@ -52,6 +57,7 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 				"ok: merge rule: permissions.allow lets swarm.sh merge run",
 				"ok: go cache: no build cached yet in <root>/gocache",
 				"ok: notification: not checked (SWARM_NOTIFY is off)",
+				outside,
 			}},
 		{name: "with pieces missing, apt-get and shasum",
 			programs: map[string]string{"apt-get": idle, "bash": idle, "go": idle, "shasum": idle,
@@ -75,6 +81,7 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 					"Fix: add \"Bash(swarm.sh merge *)\" to permissions.allow in <root>/cc/settings.json",
 				"ok: go cache: 1 MB in <root>/gocache, within go_cache_gb = 30",
 				"ok: notification: not checked (SWARM_NOTIFY is off)",
+				outside,
 			}},
 		{name: "with nothing but brew on PATH", noGit: true, programs: map[string]string{"brew": idle}, inHerdr: "1", origin: "https://github.com/o/r.git",
 			claude: `{}`, settings: `{"permissions": {"allow": ["Bash(swarm.sh merge *)"]}}`, code: 1,
@@ -94,6 +101,7 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 				"ok: merge rule: permissions.allow lets swarm.sh merge run",
 				"ok: go cache: not needed (go is not on PATH)",
 				"ok: notification: not checked (SWARM_NOTIFY is off)",
+				outside,
 			}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -115,7 +123,7 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 				initMust(t, os.WriteFile(root+"/gocache/0a/x-d", make([]byte, c.cached), 0o644))
 			}
 			for k, v := range map[string]string{envPath: root + "/bin", envHerdr: c.inHerdr, envClaudeConfig: root + "/cc", envUserHome: root + "/home",
-				envCodexHome: root + "/codex", "GOCACHE": root + "/gocache", "GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_NOSYSTEM": "1"} {
+				envCodexHome: root + "/codex", "USER": doctorOutsideUser, "GOCACHE": root + "/gocache", "GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_NOSYSTEM": "1"} {
 				t.Setenv(k, v)
 			}
 			initMust(t, exec.Command("git", "-C", root+"/proj", "init", "-q").Run())

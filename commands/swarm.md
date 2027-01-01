@@ -32,6 +32,9 @@ Run doctor again once they have changed it.
 With any other reason after `not confirmed: notification:`, tell the user the reason and go on.
 This line never holds up the setup.
 
+When doctor prints `not confirmed: outside check:`, tell the user what the line says and go on.
+It never holds up the setup either.
+
 Once doctor prints no `missing:` line, offer to run
 `swarm.sh init` from the project's git root, and wait for the user's yes before you run it. It adds
 the board, `.claude/swarm/`, the `.gitignore` lines, a CI workflow and a pre-commit hook (both also refuse files under `.swarm/`), then tells the user to run `claude` there once

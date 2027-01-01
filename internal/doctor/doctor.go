@@ -92,6 +92,7 @@ type Found struct {
 	GoCacheLimit string // the project's go_cache_gb setting
 
 	Notification Notification
+	Outside      Outside
 }
 
 // Notification is what doctor found and did about the test notification. At most one of Hidden, Yes, Quiet
@@ -151,6 +152,7 @@ func Checks(f Found) []Result {
 		checkBinary(), checkMergeRule(f),
 		checkGoCache(f),
 		checkNotification(f.Notification),
+		checkOutside(f.Outside),
 	}
 }
 

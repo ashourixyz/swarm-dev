@@ -90,10 +90,14 @@ func (p *doctorNotifyProject) words(t *testing.T, text string) string {
 	return path
 }
 
-// doctorNotifyLine is doctor's last line.
+// doctorNotifyLine is doctor's line on the notification, "" when it printed none.
 func doctorNotifyLine(r result) string {
-	lines := strings.Split(strings.TrimSuffix(r.stdout, "\n"), "\n")
-	return lines[len(lines)-1]
+	for line := range strings.Lines(r.stdout) {
+		if strings.Contains(line, ": notification: ") {
+			return strings.TrimSuffix(line, "\n")
+		}
+	}
+	return ""
 }
 
 // If doctor prints ok after a test that only exited 0, fails on a test not confirmed yet, sends none or two,
