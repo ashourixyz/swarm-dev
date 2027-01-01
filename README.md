@@ -133,8 +133,10 @@ To see what needs a look, run `swarm.sh status`.
 Talk to the lead for everything except a design or an epic you are co-writing, which has its own pane.
 
 - **Keep it going.**
-  Run `/loop /swarm-dev:swarm` in the lead's session, and the lead comes back to the board by itself.
+  Run `/swarm-dev:swarm` once in the lead's session: its background `swarm.sh wait --lead` wakes the lead and does the board's upkeep every 10 minutes.
   It works only while that session is open and the computer is awake.
+  `/loop /swarm-dev:swarm` is an optional backup that brings the lead back if that watcher stops.
+  The outside check tells you when the lead stops; it does not restart it.
 - **Before you leave.**
   Ask "what do you need from me before I go?" and answer it all at once.
   Say what may go ahead without you.
