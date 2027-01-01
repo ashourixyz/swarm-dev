@@ -76,7 +76,8 @@ type FrontRecords struct {
 //     kind an agent builds that is not under the lead's hold (Held), has no open entry in its
 //     depends_on less its parent: (open_deps, as epic_deps reads it), and no conductor record: a conductor line in a tab that is its own (frontTabOwner), or a line naming
 //     conduct-<epic>, and no report its conductor left that is not collected yet;
-//   - `finish <epic>: no story left on the board` for each epic FrontFinishes names;
+//   - `finish <epic>: no story left on the board` for each active epic FrontFinishes names, and
+//     `finish <epic>: no child epic left on the board` for each split one;
 //   - `held <slug> (<held_for>), exit: swarm.sh reset <slug> <reason>` for each story with held_for:
 //     (get_fm: its board state, else its front matter);
 //   - `idle: conductor <name> has reported (<time>), exit: read <file> and relay it, then swarm.sh close
@@ -118,7 +119,11 @@ func Front(b FrontBoard) ([]string, error) {
 			return nil, err
 		}
 		for _, e := range finishes {
-			lines = append(lines, "finish "+e+FrontFinishWhy)
+			why := FrontFinishWhy
+			if e.Split {
+				why = FrontFinishSplitWhy
+			}
+			lines = append(lines, "finish "+e.Epic+why)
 		}
 	}
 	for _, s := range b.Opener.Stories() {
@@ -194,38 +199,50 @@ func frontConductList(b FrontBoard) ([]frontConduct, error) {
 	return out, nil
 }
 
-// FrontFinishWhy ends a finish line, after its epic.
-const FrontFinishWhy = ": no story left on the board"
+// FrontFinishWhy ends an active epic's finish line, after its epic, and FrontFinishSplitWhy a split one's.
+const (
+	FrontFinishWhy      = ": no story left on the board"
+	FrontFinishSplitWhy = ": no child epic left on the board"
+)
+
+// FrontFinish is one epic a finish line names. Split is true for a split epic, false for an active one.
+type FrontFinish struct {
+	Epic  string
+	Split bool
+}
 
 // FrontFinishes is the epic of each of Front's finish lines, whatever HeldOnly says, in the store's
-// order: the epics the drive may finish. Each is active, has no story on the board whose epic: names
-// it (in any status) but an after: lead story of it (leadAfterStory), which waits for the epic and does
-// not count in it, no child epic (one whose parent: names it), an ok
-// conduct line in Events (its stories were planned, since an epic nobody planned has none either, as
-// swarm.sh stalls' no-stories-left line reads it), and no conductor at work (frontConductorHeld). Its
-// error is a read that failed.
-func FrontFinishes(b FrontBoard) ([]string, error) {
-	var epics []string
+// order: the epics the drive may finish. Each is active or split, has no story on the board whose
+// epic: names it (in any status) but an after: lead story of it (leadAfterStory), which waits for the
+// epic and does not count in it, and no child epic (one whose parent: names it).
+// An active one also has an ok conduct line in Events (its stories were planned, since an epic nobody
+// planned has none either, as swarm.sh stalls' no-stories-left line reads it), and no conductor at work
+// (frontConductorHeld). A split one needs neither: its children had the conductors, and its status
+// says it was planned. Its error is a read that failed.
+func FrontFinishes(b FrontBoard) ([]FrontFinish, error) {
+	var epics []FrontFinish
 	for _, e := range b.Opener.Epics() {
-		ok, err := frontFinishable(b, e)
+		status, err := b.Opener.FM(e, frontKeyStatus)
+		if err != nil {
+			return nil, err
+		}
+		ok, err := frontFinishable(b, frontSlug(e), status)
 		if err != nil {
 			return nil, err
 		}
 		if ok {
-			epics = append(epics, frontSlug(e))
+			epics = append(epics, FrontFinish{Epic: frontSlug(e), Split: status == leadSplit})
 		}
 	}
 	return epics, nil
 }
 
-// frontFinishable is FrontFinishes' rule for the epic file e.
-func frontFinishable(b FrontBoard, e string) (bool, error) {
-	o := b.Opener
-	status, err := o.FM(e, frontKeyStatus)
-	if err != nil || status != frontActive {
-		return false, err
+// frontFinishable is FrontFinishes' rule for the epic slug, whose status: is status.
+func frontFinishable(b FrontBoard, slug, status string) (bool, error) {
+	if status != frontActive && status != leadSplit {
+		return false, nil
 	}
-	slug := frontSlug(e)
+	o := b.Opener
 	for _, s := range o.Stories() {
 		epic, err := o.FM(s, frontKeyEpic)
 		if err != nil {
@@ -245,7 +262,7 @@ func frontFinishable(b FrontBoard, e string) (bool, error) {
 			return false, err
 		}
 	}
-	return frontConducted(b.Events, slug) && !frontConductorHeld(b, slug), nil
+	return status == leadSplit || frontConducted(b.Events, slug) && !frontConductorHeld(b, slug), nil
 }
 
 // frontConducted reports whether rows (events.tsv's) hold an ok conduct line for epic: five columns,

@@ -283,6 +283,27 @@ func TestFront(t *testing.T) {
 			frontEp + "g.md": frontItem("status: review"),
 			frontEvents:      frontConductedG,
 		}, nil},
+		{"a split epic with no child epic left gets a finish line, with no conduct line in events.tsv", frontFiles{
+			frontEp + "g.md": frontItem("status: split"),
+			frontEp + "h.md": frontItem("status: active", "parent: other"),
+			frontSt + "s.md": frontItem("status: blocked", "kind: code", "epic: h"),
+		}, []string{"finish g: no child epic left on the board"}},
+		{"a split epic with a child epic on the board gets none, whatever the child's status", frontFiles{
+			frontEp + "g.md": frontItem("status: split"),
+			frontEp + "c.md": frontItem("status: done", "parent: g"),
+			frontEp + "h.md": frontItem("status: split"),
+			frontEp + "d.md": frontItem("status: later", "parent: h"),
+		}, nil},
+		{"a split epic with a story on the board gets none, whatever the story's status", frontFiles{
+			frontEp + "g.md": frontItem("status: split"),
+			frontSt + "s.md": frontItem("status: done", "kind: code", "epic: g"),
+			frontEp + "h.md": frontItem("status: split"),
+			frontSt + "l.md": frontItem("status: blocked", "kind: lead", "epic: h"),
+		}, nil},
+		{"with HeldOnly a split epic's finish line is left out too", frontFiles{
+			frontEp + "g.md": frontItem("status: split"),
+			frontHeldOnly:    "",
+		}, nil},
 		{"with HeldOnly the finish lines are left out too", frontFiles{
 			frontEp + "g.md": frontItem("status: active"),
 			frontEvents:      frontConductedG,

@@ -147,6 +147,8 @@ Before its step, and before any read of herdr or gh, `swarm.sh next` reads the b
   It has an ok `conduct` line in `events.tsv`, which shows it was planned, since an epic nobody planned has no stories either.
   No conductor is at work on it: it has no conductor's record and no report the lead has not collected, as for the conduct line.
   The lead checks its **Done when** and runs `swarm.sh finish <epic>`, and the drive's tick runs it under a grant (below).
+  A split epic (`status: split`) with no child epic and no story left gets `finish <epic>: no child epic left on the board`.
+  It needs no `conduct` line and no conductor check, as its children had the conductors.
   On 2026-12-10 an epic stayed `active` after its last story left, and held every epic after it while `next` named only another epic's conductor (https://github.com/ashourixyz/swarm-dev/pull/1768).
 - `held <slug> (<held_for>), exit: swarm.sh reset <slug> <reason>`: a story with `held_for:`, in its board state or its front matter.
 - `idle: conductor <name> has reported (<time>), exit: read <report> and relay it, then swarm.sh close <name>`: a conductor's report that the lead has not collected, after the held lines.
@@ -426,6 +428,7 @@ It then does the steps a lead's `/loop` did by hand:
   Close it by hand, then delete its lines so later reports stop naming it.
 - `swarm.sh finish <epic>` for each epic that `next` names in a `finish <epic>` line, when the agreed HLD over it grants `epics` (`swarm.sh grants <epic>`) or `lead_epics` is `on`.
   Otherwise it finishes nothing and says `need: finish: epic <epic> has no story left on the board, and no HLD over it grants epics with lead_epics off: check its Done when, then run swarm.sh finish <epic>`.
+  For a split epic the line says `has no child epic left on the board` instead.
   When the grants cannot be read, the line names the failed `swarm.sh grants <epic>` in place of the grant, and the tick finishes nothing.
   It runs the finish while a red main's fix-main waits too, as the board PR it opens still waits for its merge.
 - `swarm.sh review <slug> --head <sha> <PR URL>` for a review pass that `review` held until the story's parents finished, once every parent is done and the PR's head is still the reviewed one.

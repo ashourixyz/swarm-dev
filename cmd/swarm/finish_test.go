@@ -58,6 +58,21 @@ func TestFinishThroughBoardPR(t *testing.T) {
 	}
 }
 
+// finish takes a split epic whose child epics have all left off the board as it does any epic: its
+// board PR deletes the epic's file. If finish refused a split epic, or left its file, this goes red.
+func TestFinishSplitEpic(t *testing.T) {
+	f := boardPRSetup(t)
+	pullBoardWrite(t, filepath.Join(f.proj, "epics", "big.md"), "---\nstatus: split\ndepends_on: []\n---\n\n# big\n")
+	refsGit(t, f.proj, "add", "-A")
+	refsGit(t, f.proj, "commit", "-q", "-m", "split epic")
+	refsGit(t, f.proj, "push", "-q", "origin", "main")
+	f.finishWant(t, 0, "deleted: epics/big.md in the board PR "+boardPRTestURL+"\nland it: swarm.sh merge --board "+boardPRTestURL+"\n",
+		"board-pr: finish-big is a finish PR: no codex-review\n", "gone", "finish", "big")
+	if got := refsGit(t, f.proj, "diff", "--name-status", "origin/main", "refs/remotes/origin/board/finish-big"); got != "D\tepics/big.md" {
+		t.Errorf("board/finish-big changes %q on origin; want epics/big.md deleted and nothing else", got)
+	}
+}
+
 // A board-pr start that stops with no die line of its own, as its base read does when origin has none of
 // base_branches, prints that read's line and then finish's die alone, as bash's board_pr left it. If
 // finish printed a die line for the start's empty one, stderr would hold a bare "swarm: " line.

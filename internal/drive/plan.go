@@ -107,11 +107,12 @@ type Conduct struct {
 }
 
 // Finish is an epic next names in a finish line: active, planned, with no story left on the board and
-// no conductor at work. Granted is true when the drive may finish it unasked: lead_epics = on, or the
-// agreed HLD over it grants epics. Why says why the grants could not be read, or "".
+// no conductor at work, or (Split) split, with no child epic left there. Granted is true when the drive
+// may finish it unasked: lead_epics = on, or the agreed HLD over it grants epics. Why says why the
+// grants could not be read, or "".
 type Finish struct {
-	Epic, Why string
-	Granted   bool
+	Epic, Why      string
+	Granted, Split bool
 }
 
 // LeadItem is a story or epic on the board whose kind: is lead, its status:, and its decisions when
@@ -254,14 +255,18 @@ func finishes(fs []Finish, lead map[string]bool) ([]Action, []string) {
 			continue
 		}
 		done = append(done, f.Epic)
+		left := " has no story left on the board, and "
+		if f.Split {
+			left = " has no child epic left on the board, and "
+		}
 		switch {
 		case f.Granted:
 			acts = append(acts, Action{Kind: KindFinish, Target: f.Epic})
 		case f.Why != "":
-			needs = append(needs, "finish: epic "+f.Epic+" has no story left on the board, and "+f.Why+
+			needs = append(needs, "finish: epic "+f.Epic+left+f.Why+
 				", so it is not finished: check its Done when, then run swarm.sh finish "+f.Epic)
 		default:
-			needs = append(needs, "finish: epic "+f.Epic+" has no story left on the board, and no HLD over it grants epics"+
+			needs = append(needs, "finish: epic "+f.Epic+left+"no HLD over it grants epics"+
 				" with lead_epics off: check its Done when, then run swarm.sh finish "+f.Epic)
 		}
 	}

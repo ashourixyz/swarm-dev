@@ -114,6 +114,7 @@ Repeat until a step below says stop:
    whose dependencies are closed and that has no conductor's record, then a `held <slug> (<held_for>), exit: swarm.sh reset <slug>
    <reason>` line for each held story.
    A `finish <epic>: no story left on the board` line comes after the conduct lines, for each active epic whose stories have all left.
+   A split epic (`status: split`) gets `finish <epic>: no child epic left on the board` there once no child epic and no story of it is left.
    No conduct or finish line comes while a red main's fix-main is the
    step. Handle each front line by its arm below, then the step.
    After the held lines may come an `idle: conductor <name> has reported (<time>), exit: read <report> and relay it, then swarm.sh close <name>` front line for each conductor report you have not collected.
@@ -796,6 +797,7 @@ Repeat until a step below says stop:
      --json url,state`): once it has merged or closed, run `swarm.sh board-pr done finish-<hld>`;
      while it is open, it is the user's under `merge = human`, and yours to merge under `merge = agent`.
    - `finish <epic>: no story left on the board`: a front line for an active epic whose conductor ran, with no story and no child epic left on the board, and no conductor at work.
+     `finish <epic>: no child epic left on the board` is the same line for a split epic (`status: split`), which has no conductor of its own.
      A `kind: lead` story whose `after:` names the epic is a follow-up and does not count: finishing the epic leaves it on the board for you to do.
      Check the epic's **Done when** against what merged.
      When it is met, run `swarm.sh finish <epic>` and land the board PR it opens, as any board PR above.
