@@ -18,7 +18,8 @@ package main
 //     listing (status_arms.go); then herdr's workspace and
 //     tab lists, each once, and statusagents' rows in process;
 //   - the Upgrade block, the lines worked out before the Agents rows;
-//   - Waiting on you: next's waiting_on_user rows, then questionwaits' question: rows;
+//   - Waiting on you: the login: rows (status_waits.go), worked out with the Agents rows, next's
+//     waiting_on_user rows and the board PR rows (status_waits.go), then questionwaits' question: rows;
 //   - Next: next's lines, handed status's no-agent lines so its step reads neither herdr's list nor ps
 //     again, then the idle: lines and the bottleneck line given the step.
 //
@@ -33,6 +34,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -70,8 +72,8 @@ type statusIn struct {
 var errStatusEnded = errors.New("the report was ended before it started")
 
 // statusWire is one status run: the call, what status was given, next's wire once the report starts,
-// herdr's agent list's file ("" until read, and when the read failed), and the Upgrade block rows
-// worked out. mu guards w, the file name and removed, which remove reads from the signal
+// herdr's agent list's file ("" until read, and when the read failed), and the Upgrade block and the
+// login: rows that rows worked out. mu guards w, the file name and removed, which remove reads from the signal
 // catch's goroutine. stepErr is next's step that could not be worked out, and halt, when the entry sets
 // it, stops what the report prints from there on.
 type statusWire struct {
@@ -81,6 +83,7 @@ type statusWire struct {
 	w        *nextWire
 	agents   string
 	upgrades string
+	logins   []string
 	removed  bool
 	stepErr  error
 	halt     func()
@@ -88,6 +91,9 @@ type statusWire struct {
 
 // deps is internal/status.Report's Deps over s, Stacked's reads through stackedDeps.
 func (s *statusWire) deps() status.Deps {
+	if nextHerdrEnv() { // outside herdr the Agents section says no agent was checked
+		s.logins = []string{statusWaitsUnchecked + "herdr gave no agent or pane list"} // until rows reads them
+	}
 	return status.Deps{
 		HerdrEnv: nextHerdrEnv(), All: s.in.all, Times: nextReportTimes(),
 		Start: s.start, End: s.end, Store: s.c.store, Now: clock.Real,
@@ -189,13 +195,14 @@ func (s *statusWire) paneList() (string, error) {
 	return s.list(statusPaneListName, herdr.Runner{Ctx: s.c.ctx}.Panes)
 }
 
-// rows is the Agents rows: claude agents' listing, the pane checks and the Upgrade block's lines,
+// rows is the Agents rows, and works out the login: rows from the same reads: claude agents' listing, the
+// pane checks and the Upgrade block's lines,
 // herdr's workspace and tab lists, then statusagents' rows over them all. Rows that cannot
 // be drawn say why on stderr and give none, where a die stopped bash's status.
 func (s *statusWire) rows(agents, panes string) string {
 	own := s.w.ownPanes()
-	sessions, err := s.w.claudeRead(s.c)
-	if err != nil {
+	sessions, claudeErr := s.w.claudeRead(s.c)
+	if claudeErr != nil {
 		sessions = ""
 	}
 	s.checkPanes(statusOwnAgents(agents, own))
@@ -220,6 +227,7 @@ func (s *statusWire) rows(agents, panes string) string {
 		Sessions: sessions, HasList: true, // a failed claude read is handed over as "", as bash's || sessions="" did
 		End: s.w.window.End, SkipFile: s.w.window.SkipFile,
 	}
+	s.logins = s.loginRows(in, claudeErr)
 	text, err := statusagents.Report(statusagents.Deps{Store: s.c.store, Runner: herdr.Runner{Ctx: s.c.ctx}, Now: clock.Real}, in)
 	if err != nil {
 		s.w.warnNow(nextWarnHead + "_status-agents: " + err.Error())
@@ -273,10 +281,12 @@ func (s *statusWire) stacked() string {
 	return strings.Join(stacked.Lines(stackedDeps(s.w.c, s.w.window, list)), "\n")
 }
 
-// waiting is waiting_on_user's rows over the snapshot, its read errors on stderr.
+// waiting is waiting_on_user's rows over the snapshot, the login: rows and the board PR rows, the read
+// errors on stderr.
 func (s *statusWire) waiting() string {
 	rows, err := s.w.wait().WaitingOnUser("", false)
 	s.w.warn(err)
+	rows = slices.Concat(rows, s.logins, s.boardPRRows(rows))
 	s.w.flush()
 	return strings.Join(rows, "\n")
 }

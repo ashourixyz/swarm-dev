@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/redscaresu/swarm-dev/internal/agentenv"
 )
 
 // The screens a pane read gives in these tests.
@@ -142,7 +144,7 @@ func TestPromptLinesReadsOncePastTheBudget(t *testing.T) {
 	}
 }
 
-// If the Bedrock login's three exits ran together, a not-ready builder would be sent through the restart
+// If the three exits of a login by token, on Bedrock or Foundry, ran together, a not-ready builder would be sent through the restart
 // rule (which refuses it), or an agent that is no builder would be handed to the user: this goes red. A
 // ready story's builder (plx, its story ready with a worktree) has its pane closed then the restart, a
 // builder of no ready story (ply) goes to the user, and plz, no builder, is started again by the restart
@@ -160,13 +162,22 @@ func TestPromptLinesBedrockLoginExits(t *testing.T) {
 	log := filepath.Join(root, ".swarm", "agents.tsv")
 	old, _ := os.ReadFile(log)
 	nextTestWrite(t, log, string(old)+"2026-12-02\tcritic\tplz\tclaude\topus\thigh\ts-z\n")
-	t.Setenv(promptLinesBedrock, "true")
+	for _, p := range []struct{ name, env string }{{"Bedrock", agentenv.UseBedrock}, {"Foundry", agentenv.UseFoundry}} {
+		t.Setenv(agentenv.UseBedrock, "")
+		t.Setenv(p.env, "true")
+		promptLinesTestLoginExits(t, root, list, p.name)
+	}
+}
+
+// promptLinesTestLoginExits checks the three exits with provider's token.
+func promptLinesTestLoginExits(t *testing.T, root, list, provider string) {
+	t.Helper()
 	c, out, errs := promptLinesTestCall(root, "", list, promptLinesTestArgs(root, "w:p1 w:p2 w:p3", "20", promptLinesTestPS(t, root, ""))...)
 	want := "prompt: plx (login), exit: herdr pane close w:p1 then swarm.sh restart plx, or swarm.sh hold plx <reason>\n" +
-		"prompt: ply (login), exit: tell the user: /login renews no Bedrock token, and no command starts a fresh builder for a story that is not ready\n" +
+		"prompt: ply (login), exit: tell the user: no login command renews a " + provider + " token, and no command starts a fresh session for a builder whose story is not ready\n" +
 		"prompt: plz (login), exit: start plz again by the restart rule in commands/swarm.md, which closes its pane first\n"
 	if code := promptLinesCmd(c); code != 0 || out.String() != want || errs.String() != "" {
-		t.Errorf("exit %d, printed\n%s\nsaid %q; want 0,\n%s\nand nothing", code, out.String(), errs.String(), want)
+		t.Errorf("%s: exit %d, printed\n%s\nsaid %q; want 0,\n%s\nand nothing", provider, code, out.String(), errs.String(), want)
 	}
 }
 
@@ -186,7 +197,7 @@ func TestPromptLinesReadsFail(t *testing.T) {
 	t.Setenv(promptLinesBedrock, "1")
 	c, out, errs := promptLinesTestCall(root, leadLinesTestHome(t, "exit 1"), list, promptLinesTestArgs(root, "w:p1 w:p2", "20", promptLinesTestPS(t, root, ""))...)
 	want := "prompt: plm (manual), exit: the user turns manual mode off in pane w:p1\n" +
-		"prompt: pll (login), exit: tell the user: /login renews no Bedrock token, and no command starts a fresh builder for a story that is not ready\n"
+		"prompt: pll (login), exit: tell the user: no login command renews a Bedrock token, and no command starts a fresh session for a builder whose story is not ready\n"
 	if code := promptLinesCmd(c); code != 0 || out.String() != want {
 		t.Errorf("exit %d, printed\n%s\nwant 0 and\n%s", code, out.String(), want)
 	}

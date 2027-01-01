@@ -441,7 +441,7 @@ Repeat until a step below says stop:
      A `prompt: <agent> (prompt) waiting <N> min, exit: <exit>` line is the same prompt, still unanswered after N minutes: tell the user again, with the wait.
      For `(login)`, tell the user to run `/login`,
      then send the agent a file asking it to resume with `swarm.sh tell <agent> resume <file>`.
-     On Bedrock the exit is different, because `/login` renews nothing there and a resume keeps the
+     On Bedrock or Foundry the exit is different, because `/login` renews nothing there and a resume keeps the
      dead token. Run that exit. For a ready story's builder it closes the pane, then restarts or
      holds the story. A builder whose story is not ready goes to the user, since no command starts a
      fresh one. Start any other agent again by the restart rule under "More rules for the lead". For

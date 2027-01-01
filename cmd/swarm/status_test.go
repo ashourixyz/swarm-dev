@@ -135,7 +135,7 @@ func (fx statusTestFx) run(t *testing.T) statusTestRun {
 	}
 	c := &call{stdin: strings.NewReader(""), stdout: &out, stderr: &errs, store: store.Files{},
 		frame: frame{home: checkout, project: fx.proj, board: fx.proj + "/docs", boardInRepo: true,
-			agentNameMax: "32", env: statusArmsFrameEnv(fx.nextArmsFx), agentKinds: "code docs chore", noAgentStarts: noAgentTestStarts, backlog: "conduct-backlog", backlogSet: true,
+			agentNameMax: "32", env: statusArmsFrameEnv(fx.nextArmsFx), agentKinds: "code docs chore", builderRoles: "code docs", noAgentStarts: noAgentTestStarts, backlog: "conduct-backlog", backlogSet: true,
 			agentsLog: fx.proj + "/.swarm/agents.tsv", eventsLog: fx.proj + "/.swarm/events.tsv",
 			claudeProjects: fx.root + "/claude/projects",
 			settings:       []setting{{key: "merge", value: "human"}, {key: "question_minutes", value: "10"}, {key: "queue_minutes", value: "30"}}}}
