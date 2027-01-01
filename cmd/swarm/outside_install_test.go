@@ -274,6 +274,34 @@ func TestOutsideInstallRemovesWhatIsLeft(t *testing.T) {
 	})
 }
 
+// If --remove stopped on SWARM_NOTIFY=off, which never reaches the job, the job would go on notifying: this goes
+// red.
+func TestOutsideInstallRemovesWithNotifyOff(t *testing.T) {
+	outsideInstallBoth(t, "a loaded job", func(t *testing.T, m *outsideInstallMachine) {
+		m.installed(t)
+		t.Setenv("SWARM_NOTIFY", "off")
+		code, stdout, stderr := m.run("--remove")
+		if files := m.files(t); code != 0 || stderr != "" || m.loaded() || files != nil || !strings.Contains(stdout, "unloaded "+outsidejob.Label+"\n") {
+			t.Errorf("exit %d, %q, %q, loaded %t, files %q; want 0, the unload said and neither left", code, stdout, stderr, m.loaded(), files)
+		}
+	})
+}
+
+// If this test binary, run as the command, could start a scheduler that is not in the temp folder, a test
+// here could reach the real one: this goes red. The one it must not start is a stub, as TMPDIR names another
+// folder.
+func TestOutsideInstallEntryHeldOffTheRealScheduler(t *testing.T) {
+	m := outsideInstallNew(t, runtime.GOOS == "darwin")
+	m.installed(t)
+	t.Setenv("SWARM_FORBID_PROJECT", "") // its check runs git, which is not on PATH here
+	env := []string{envDispatched + "=1", envHome + "=" + m.plugin, envProject + "=" + m.proj, envBoard + "=" + m.proj + "/docs",
+		"TMPDIR=" + t.TempDir()}
+	code, _, stderr := runMain(t, env, "", outsideInstallName, "--remove")
+	if code != outsideInstallFailed || !strings.Contains(stderr, "a test may start only a stub in ") || m.calls(t) != nil || !m.loaded() {
+		t.Errorf("exit %d, %q, calls %q, loaded %t; want %d, the hold's words, none and the job still there", code, stderr, m.calls(t), m.loaded(), outsideInstallFailed)
+	}
+}
+
 // If --install went on without words from the user, a case goes red.
 func TestOutsideInstallNeedsTheUsersYes(t *testing.T) {
 	outsideInstallBoth(t, "no words", func(t *testing.T, m *outsideInstallMachine) {
@@ -461,7 +489,6 @@ func TestOutsideInstallKeepsAJobStillLoaded(t *testing.T) {
 		{"a job still loaded at the limit", func(_ *testing.T, m *outsideInstallMachine) {
 			m.deps.desktop = outsideInstallStill{m.deps.desktop.(desktop.Desktop)}
 		}, "still loaded after 1m10s"},
-		{"SWARM_NOTIFY=off", func(t *testing.T, _ *outsideInstallMachine) { t.Setenv("SWARM_NOTIFY", "off") }, "SWARM_NOTIFY is off"},
 	} {
 		outsideInstallBoth(t, c.name, func(t *testing.T, m *outsideInstallMachine) {
 			m.installed(t)
@@ -517,6 +544,7 @@ func TestOutsideInstallRefusalKeepsTheOldJob(t *testing.T) {
 		set  func(t *testing.T, m *outsideInstallMachine)
 		want string
 	}{
+		{"SWARM_NOTIFY=off", func(t *testing.T, _ *outsideInstallMachine) { t.Setenv("SWARM_NOTIFY", "off") }, "SWARM_NOTIFY is off"},
 		{"Hidden", func(t *testing.T, _ *outsideInstallMachine) { t.Setenv("SSH_TTY", "/dev/pts/1") }, "over SSH"},
 		{"a value no job file can hold", func(t *testing.T, _ *outsideInstallMachine) { t.Setenv("XDG_CONFIG_HOME", "/a\nb") }, "XDG_CONFIG_HOME holds a control character"},
 		{"an unsafe folder of the job's", func(t *testing.T, m *outsideInstallMachine) { tellMust(t, os.Chmod(m.home+"/.swarm", 0o777)) }, "/.swarm is not safe"},

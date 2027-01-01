@@ -15,8 +15,8 @@ func TestLaunchd(t *testing.T) {
 	}
 }
 
-// If ReloadJobs started a program with SWARM_NOTIFY=off or on a Mac, ran another command, or took a failure
-// for a success, a case goes red.
+// If ReloadJobs started a program on a Mac, stopped on SWARM_NOTIFY=off, ran another command, or took a
+// failure for a success, a case goes red.
 func TestReloadJobs(t *testing.T) {
 	off := map[string]string{"SWARM_NOTIFY": "off"}
 	reload := []string{"systemctl --user daemon-reload"}
@@ -28,8 +28,8 @@ func TestReloadJobs(t *testing.T) {
 		{"Linux", "linux", "", "", nil, reload},
 		{"macOS", "darwin", "", "", nil, nil},
 		{"a failure", "linux", "echo no >&2; exit 1", "systemctl daemon-reload: exit status 1: no", nil, reload},
-		{"off on Linux", "linux", "", "the scheduler was not reloaded: SWARM_NOTIFY is off", off, nil},
-		{"off on macOS", "darwin", "", "the scheduler was not reloaded: SWARM_NOTIFY is off", off, nil},
+		{"off on Linux", "linux", "", "", off, reload},
+		{"off on macOS", "darwin", "", "", off, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := jobStubs(t, c.body)
