@@ -1,0 +1,4 @@
+args: "$PR" s e ""
+exit: 0
+logs: _story-note $PR ok
+moves: unchanged

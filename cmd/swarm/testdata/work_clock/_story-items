@@ -1,0 +1,4 @@
+args: "$P/docs/stories/s.md" "Done when"
+exit: 0
+logs: _story-items $P/docs/stories/s.md ok
+moves: unchanged

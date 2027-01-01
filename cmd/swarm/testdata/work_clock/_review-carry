@@ -1,0 +1,4 @@
+args: "$W" "$(git rev-parse origin/main)" "$HEAD" "$HEAD"
+exit: 0
+logs: _review-carry $W ok
+moves: unchanged

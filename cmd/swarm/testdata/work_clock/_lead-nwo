@@ -1,0 +1,4 @@
+args: 5 . < <(printf '\036\036\036\036%s\n' "")
+exit: 0
+logs: _lead-nwo 5 ok
+moves: unchanged

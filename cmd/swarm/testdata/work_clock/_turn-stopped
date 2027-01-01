@@ -1,0 +1,4 @@
+args: "$P/.swarm/agents.tsv" s "$R/projects" idle
+exit: 0
+logs: _turn-stopped $P/.swarm/agents.tsv ok
+moves: unchanged

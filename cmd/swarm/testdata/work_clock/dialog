@@ -1,0 +1,4 @@
+args: s accepted
+exit: 0
+logs: dialog s ok
+moves: unchanged

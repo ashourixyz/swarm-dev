@@ -1,0 +1,5 @@
+before: git clone -q "$R/github.com/o/r.git" "$R/r"; g -C "$R/r" rm -q docs/stories/s.md; g -C "$R/r" commit -qm "Merge s"; g -C "$R/r" push -q origin main
+item: epic e
+args:
+exit: 0
+moves: board commit

@@ -1,0 +1,4 @@
+args: "$P/docs/stories/s.md"
+exit: 0
+logs: _state-drop $P/docs/stories/s.md ok
+moves: unchanged

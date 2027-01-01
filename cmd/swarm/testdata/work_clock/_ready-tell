@@ -1,0 +1,4 @@
+args: "$PR" "$HEAD" "" "" main
+exit: 0
+logs: _ready-tell $PR ok
+moves: unchanged

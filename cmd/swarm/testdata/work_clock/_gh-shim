@@ -1,0 +1,4 @@
+args: "$S/../gh-shim/gh" pr comment 7 --body hi
+exit: 0
+logs: _gh-shim $S/../gh-shim/gh ok
+moves: unchanged

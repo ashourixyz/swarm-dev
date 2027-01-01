@@ -1,0 +1,4 @@
+args: "$P" " · " 5
+exit: 0
+logs: _project-label $P ok
+moves: unchanged

@@ -1,0 +1,4 @@
+args: o/r "$HEAD" main
+exit: 0
+logs: _main-notes o/r ok
+moves: unchanged

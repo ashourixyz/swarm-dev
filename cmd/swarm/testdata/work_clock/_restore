@@ -1,0 +1,6 @@
+before: cd "$W" && bash "$S" _resume-file s sess-s "" "$R/gh.tsv" env claude
+before: printf '#!/bin/sh\n' > "$R/hub/claude"; chmod +x "$R/hub/claude"
+args: "$R/claude/swarm-dev/resume/sess-s.restore" claude
+exit: 0
+logs: _restore $R/claude/swarm-dev/resume/sess-s.restore ok
+moves: unchanged

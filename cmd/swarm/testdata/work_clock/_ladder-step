@@ -1,0 +1,4 @@
+before: echo 'escalate_ladder = sonnet,opus,fable' >> "$P/.claude/swarm/config"
+args: s stalled
+exit: 0
+moves: back to check's result

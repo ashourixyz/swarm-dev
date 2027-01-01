@@ -1,0 +1,6 @@
+before: mkdir "$R/plugin"; ln -s "$SWARMDEV_BIN" "$R/plugin/swarm"
+before: echo '{"plugins":{"swarm-dev@swarm-dev":[{"scope":"user","installPath":"'"$R/plugin"'","version":"1.0.0"}]}}' > "$R/plugins.json"
+args: swarm-dev@swarm-dev "$R/plugins.json"
+exit: 0
+logs: _outside-run swarm-dev@swarm-dev ok
+moves: unchanged

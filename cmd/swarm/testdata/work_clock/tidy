@@ -1,0 +1,4 @@
+args: --yes
+exit: 0
+logs: tidy - ok
+moves: unchanged

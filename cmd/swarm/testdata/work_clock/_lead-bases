@@ -1,0 +1,4 @@
+args: 5 3 5 5 "$R/bases" < <(printf '\036\036\036\036%s\n' "")
+exit: 0
+logs: _lead-bases 5 ok
+moves: unchanged

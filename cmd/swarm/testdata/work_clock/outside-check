@@ -1,0 +1,4 @@
+args: --remove
+exit: 1
+refused: an agent's session neither installs nor removes the check
+moves: unchanged

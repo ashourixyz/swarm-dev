@@ -1,0 +1,4 @@
+args: t
+exit: 0
+logs: _free-agent-name t ok
+moves: unchanged

@@ -1,0 +1,4 @@
+args: s "$PR" main "$P/.swarm/reviews/s.md" "$HEAD"
+exit: 0
+logs: _review-brief s ok
+moves: unchanged

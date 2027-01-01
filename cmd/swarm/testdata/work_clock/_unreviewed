@@ -1,0 +1,4 @@
+args: record s "$R/github.com/o/r.git" "$PR" "its review"
+exit: 0
+logs: _unreviewed record ok
+moves: unchanged

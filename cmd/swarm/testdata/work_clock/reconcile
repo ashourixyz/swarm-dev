@@ -1,0 +1,9 @@
+before: git clone -q "$R/github.com/o/r.git" "$R/r"; g -C "$R/r" rm -q docs/stories/s.md; g -C "$R/r" commit -qm "Merge s"; g -C "$R/r" push -q origin main
+before: mkdir -p "$P/.swarm/board-state/stories"; printf '%s\n' "status: review" "prs: $PR" > "$P/.swarm/board-state/stories/s"
+before: "$R/hub/gh" pr merge 7 --repo o/r --squash --match-head-commit "$HEAD"
+before: echo 2026-12-01T00:00:00Z > "$R/merged"
+item: epic e
+args:
+exit: 0
+logs: reconcile s ok
+moves: board commit

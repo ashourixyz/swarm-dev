@@ -1,0 +1,5 @@
+before: mkdir -p "$P/.swarm/lead"
+args: --wait 5 <<< "$PR"
+exit: 0
+logs: _lead-heads --wait ok
+moves: unchanged

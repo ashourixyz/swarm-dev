@@ -1,0 +1,6 @@
+before: printf -- '---\nstatus: later\n---\n\n# e\n' > "$P/docs/epics/e.md"
+item: epic e
+args: e
+exit: 0
+logs: plan-unasked e ok
+moves: unchanged

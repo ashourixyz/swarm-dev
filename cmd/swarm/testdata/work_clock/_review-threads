@@ -1,0 +1,4 @@
+args: "$PR"
+exit: 0
+logs: _review-threads $PR ok
+moves: unchanged

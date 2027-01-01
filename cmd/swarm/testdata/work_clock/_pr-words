@@ -1,0 +1,4 @@
+args: <<< "$PR"
+exit: 0
+logs: _pr-words - ok
+moves: unchanged

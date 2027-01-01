@@ -1,0 +1,6 @@
+before: printf 'head: %s\n## Findings\nnone\n## Handled by the review agent\nnone\n' "$HEAD" > "$P/.swarm/reviews/s.md"
+as: review-s w:3
+args: s --head "$HEAD" "$PR"
+exit: 0
+logs: review s ok
+moves: review

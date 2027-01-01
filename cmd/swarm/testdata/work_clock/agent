@@ -1,0 +1,4 @@
+args: t helper "$P" conduct "$R/keep"
+exit: 0
+logs: agent helper ok
+moves: unchanged

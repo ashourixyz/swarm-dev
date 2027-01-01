@@ -1,0 +1,4 @@
+args: "$S/../.." "$P" <<< "{}"
+exit: 0
+logs: _lead-stop $S/../.. ok
+moves: unchanged

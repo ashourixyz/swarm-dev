@@ -1,0 +1,4 @@
+args: s
+exit: 0
+logs: close s ok
+moves: unchanged

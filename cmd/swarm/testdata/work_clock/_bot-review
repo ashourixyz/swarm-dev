@@ -1,0 +1,5 @@
+before: printf '{"user":{"login":"bot[bot]","type":"Bot"},"commit_id":"%s","state":"COMMENTED","submitted_at":"2026-01-01T00:00:00Z","body":"fine"}\n' "$HEAD" > "$R/reviews.json"
+args: "$PR" "$HEAD"
+exit: 0
+logs: _bot-review $PR ok
+moves: unchanged

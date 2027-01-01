@@ -1,0 +1,5 @@
+as: review-s w:3
+args: s findings "$R/note.md"
+exit: 0
+logs: tell:findings s ok
+moves: unchanged

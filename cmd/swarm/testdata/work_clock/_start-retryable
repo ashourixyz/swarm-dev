@@ -1,0 +1,4 @@
+args: "pane_not_found"
+exit: 0
+logs: _start-retryable pane_not_found ok
+moves: unchanged

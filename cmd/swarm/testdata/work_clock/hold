@@ -1,0 +1,5 @@
+as: conduct-e w:2
+args: s "clashes with n"
+exit: 0
+logs: hold s ok
+moves: unchanged

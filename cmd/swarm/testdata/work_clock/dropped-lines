@@ -1,0 +1,4 @@
+before: git clone -q "$R/github.com/o/r.git" "$R/r"
+args: o/r 7 "$HEAD" main
+exit: 0
+moves: unchanged

@@ -1,0 +1,3 @@
+args: 1 w:me tell 3 < <(herdr agent list)
+exit: 0
+moves: unchanged

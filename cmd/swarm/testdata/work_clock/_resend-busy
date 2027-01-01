@@ -1,0 +1,4 @@
+args: "tell" s <<< "  101 bash /x/bin/swarm.sh tell s nudge f"
+exit: 0
+logs: _resend-busy tell ok
+moves: unchanged

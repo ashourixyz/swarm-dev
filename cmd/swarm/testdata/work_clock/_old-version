@@ -1,0 +1,4 @@
+args: "$P/.swarm/state" "$P/.swarm/events.tsv" "" "$P/.swarm/agents.tsv" ""
+exit: 0
+logs: _old-version $P/.swarm/state ok
+moves: unchanged

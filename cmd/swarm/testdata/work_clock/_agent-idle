@@ -1,0 +1,5 @@
+before: echo "{}" > "$R/resume-s"
+args: idle "$R/resume-s" w:1 <<< "{}"
+exit: 0
+logs: _agent-idle idle ok
+moves: unchanged

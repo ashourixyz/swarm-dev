@@ -1,0 +1,4 @@
+as: conduct-e w:2
+args: conduct-e 1000
+exit: 0
+moves: unchanged

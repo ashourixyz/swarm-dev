@@ -1,0 +1,6 @@
+before: sed -i.x /review-s/d "$R/agents"; rm "$P/.swarm/state/review-s"
+as: conduct-e w:2
+args: s "$PR"
+exit: 0
+logs: review-agent s ok
+moves: unchanged

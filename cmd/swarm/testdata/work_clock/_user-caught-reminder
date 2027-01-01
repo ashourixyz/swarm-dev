@@ -1,0 +1,4 @@
+args: "$P" <<< "{}"
+exit: 0
+logs: _user-caught-reminder $P ok
+moves: unchanged

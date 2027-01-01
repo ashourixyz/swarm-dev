@@ -1,0 +1,4 @@
+args: 1 s "$P/docs/stories/s.md" done
+exit: 0
+logs: _goal-preflight 1 ok
+moves: unchanged

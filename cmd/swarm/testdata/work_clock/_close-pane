@@ -1,0 +1,4 @@
+args: w:1 s
+exit: 0
+logs: _close-pane w:1 ok
+moves: unchanged
