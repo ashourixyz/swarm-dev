@@ -84,4 +84,8 @@ CFG_go_cache_gb=30
 SRC_go_cache_gb=default
 CFG_gh_api=graphql
 SRC_gh_api=default
+CFG_notify_minutes=30
+SRC_notify_minutes=default
+CFG_quiet_hours=
+SRC_quiet_hours=default
 exit 0

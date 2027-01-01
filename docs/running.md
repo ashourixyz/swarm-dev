@@ -92,7 +92,8 @@ The board is plain Markdown in your repo, so a run can stop anywhere and the nex
 | Command | What it shows |
 |---|---|
 | `swarm.sh status` | First, a No agent section for any story whose build started but has no agent working on it, or whose PR's review agent never started or went, each with the command that fixes it. Then agents that need a look, each with its pane, workspace and tab, what waits on you, and what runs next, with any `idle:` lines `next` prints for blocked stories, ready stories with no build, epics that can start and active epics with no plan running. |
-| `swarm.sh waits` | What waits on you and nothing else: each merge, decision, question and expired login, with how long it has waited and its link, and whether each PR is ready. |
+| `swarm.sh waits` | What waits on you and nothing else: each merge, decision, question and expired login, with how long it has waited and its link. |
+| `swarm.sh waits --decisions` | Only what you have to decide or answer, oldest first, each with the stories and epics it holds up. Read it before you leave the swarm to run. |
 | `swarm.sh where <agent>` | Which workspace and tab one of this project's agents is in, and its pane id. `<agent>` is a story's slug, `review-<slug>`, `conduct-<epic>` or the agent's herdr name. |
 | `swarm.sh swarms` | Every swarm running on this machine, whichever project you run it from: each `swarm-lead · <project>` workspace with the folder its lead runs in, then that project's other workspaces with their agents. |
 | `swarm.sh flow` | Cost, CI health and the flaky tests, where stories spent their time (including how long a ready story waited for its build, how long a green PR waited for its next review round, and how long ready work sat with no build while its conductor ran), how each model did, how well the planner guessed which stories were easy and how big, what each review round found, and which agents spend GitHub's API budget. Finished GitHub history is cached in `.swarm/gh-cache/`, so a second run asks GitHub only for what is open or new (`--no-cache` reads it all again). |
@@ -106,8 +107,7 @@ It writes one `time: <section> <seconds>` line to stderr per section, in order (
 Stdout does not change.
 
 `swarm.sh waits` lists what `swarm.sh status` has under Waiting on you, without the rest of the report.
-It checks each PR as `swarm.sh ready` does: a row that ends `ready: <sha7>` is yours to merge, and one that starts `not ready:` gives every reason.
-`swarm.sh status` checks none, so its PR rows say `(ready: not checked)`.
+A PR's row says `(ready: not checked)`: before you merge one, `swarm.sh ready <PR URL>` says whether it is ready.
 Outside herdr it says that the questions and logins were not checked, since only herdr knows the agents.
 
 The other commands are ones the lead runs. [reference.md § Commands](reference.md#commands)

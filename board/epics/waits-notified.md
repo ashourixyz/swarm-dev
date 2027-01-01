@@ -1,7 +1,7 @@
 ---
 status: active
 parent: nothing-waits-unnoticed
-depends_on: [waits-list]
+depends_on: []
 ---
 
 # A new item on the list reaches the user as a desktop notification

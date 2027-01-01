@@ -4,8 +4,8 @@
 //
 //   - wiring: cmd/ and every package under it;
 //   - interfaces: internal/iface;
-//   - an adapter: internal/adapter/herdr, gh, git or store, or a package under one, the one
-//     implementation of its interface;
+//   - an adapter: internal/adapter/herdr, gh, git, store or desktop, or a package under one, the
+//     one implementation of its interface;
 //   - the clock: internal/clock;
 //   - rules: every other package in the module.
 //

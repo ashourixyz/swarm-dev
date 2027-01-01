@@ -16,9 +16,10 @@ const (
 )
 
 // deadlinePrograms are the programs that can wait forever, by their last path element. claude is one, as
-// its agents --json and plugin update can hang as herdr's reads do. Every start of one needs a deadline,
-// not only the calls that block. starter_text_test.go bans the calls that block in the shell.
-var deadlinePrograms = []string{"gh", "herdr", "curl", "claude"}
+// its agents --json and plugin update can hang as herdr's reads do. So are osascript and notify-send,
+// which wait on the desktop's notification service. Every start of one needs a deadline, not only the
+// calls that block. starter_text_test.go bans the calls that block in the shell.
+var deadlinePrograms = []string{"gh", "herdr", "curl", "claude", "osascript", "notify-send"}
 
 // deadlineWrappers run the next argument as a program. A start of one needs a deadline whatever it runs.
 var deadlineWrappers = []string{"env", "nohup", "time", "command", "exec", "nice", "xargs"}
@@ -315,9 +316,9 @@ func deadlineLines(found []deadlineFinding) []string {
 }
 
 // TestDeadlineFixtures asserts the exact findings on the fixture trees under testdata/deadline/,
-// written out here. bad/ starts claude, gh, curl, herdr, env and bash -c with exec.Command, claude with
-// exec.CommandContext under its caller's context, a program from a variable, and gh with
-// exec.CommandContext under each context the rule fails; it imports os/exec
+// written out here. bad/ starts claude, gh, curl, herdr, osascript, notify-send, env and bash -c with
+// exec.Command, claude with exec.CommandContext under its caller's context, a program from a
+// variable, and gh with exec.CommandContext under each context the rule fails; it imports os/exec
 // under an alias, dot-imports os/exec and context in an adapter, and has a no-timeout comment with
 // no reason. clean/ starts gh and herdr under a WithTimeout and a WithDeadline context, bash with a
 // script path, and gh on a line whose no-timeout comment gives its reason: it has no finding.
@@ -354,6 +355,8 @@ func TestDeadlineFixtures(t *testing.T) {
 		ctx(65, deadlineCtxOutside),
 		ctx(73, deadlineCtxSet),
 		ctx(81, deadlineCtxSet),
+		at("desktop.go", 7, "starts osascript with exec.Command", deadlineWhyCommand),
+		at("desktop.go", 8, "starts notify-send with exec.Command", deadlineWhyCommand),
 	}
 	found, _ := deadlineFindings(walkFixture(t, "deadline/bad"))
 	if got := deadlineLines(found); !slices.Equal(got, want) {
