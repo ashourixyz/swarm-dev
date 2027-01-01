@@ -51,13 +51,13 @@ const (
 )
 
 func init() {
-	register(reviewThreadsName, entry{needsFrame: true, run: func(c *call) int { return reviewThreads(c, gh.Host{}) }})
+	register(reviewThreadsName, entry{needsFrame: true, run: waitGithubRun(func(c *call) int { return reviewThreads(c, gh.Host{}) })})
 	register(reviewThreadsBotName, entry{needsFrame: true, run: func(c *call) int { return reviewThreadsBot(c, gh.Host{}) }})
 }
 
 // reviewThreadsReader is the threads reader for c: gh on host, the bot_logins setting's logins.
 func reviewThreadsReader(c *call, host iface.CodeHost) review.ThreadsReader {
-	return review.ThreadsReader{Host: host, Bots: review.ParseBots(c.frame.setting(reviewThreadsBotsKey))}
+	return review.ThreadsReader{Host: waitGithubHost(c, host), Bots: review.ParseBots(c.frame.setting(reviewThreadsBotsKey))}
 }
 
 // reviewThreadsURL is url, and true when it is a GitHub PR's URL.
@@ -73,6 +73,7 @@ func reviewThreadsURL(url string) bool {
 // `resolved: <PR URL> thread <id>, <path>:<line>: <first line>`; one that is not an open review-bot
 // thread of the PR, or an empty file, is refused with exitUsage and nothing written. A read of the
 // file that fails exits 1; a read or write of GitHub that fails exits reviewThreadsFailed, with why.
+// As an entry it runs under waitGithubRun (wait_github.go).
 func reviewThreads(c *call, host iface.CodeHost) int {
 	r := reviewThreadsReader(c, host)
 	if len(c.args) == reviewThreadsResolveArgs && c.args[0] == reviewThreadsResolve {

@@ -124,7 +124,7 @@ func TestAfterPassMarksAHeadThatOnlyMergesTheBaseIn(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var calls []string
-			gh := readyTestGh{calls: &calls, view: readyTestPR(tc.head, true)}
+			gh := readyTestGh{calls: &calls, view: readyTestPR(tc.head, true), threads: threadsTestPage(tc.head, false)}
 			done, line := AfterPass(gh, ReadyReview{Slug: "s1", Rel: readyTestRel, Text: readyTestPass, Found: true, Carried: tc.carried}, readyTestURL)
 			if done != tc.done {
 				t.Errorf("AfterPass gave %d, %q; want %d", done, line, tc.done)
@@ -252,6 +252,19 @@ func TestAfterPassRefusesAMovedHeadAndAShutPR(t *testing.T) {
 				t.Errorf("gh calls:\n%s\nwant only:\n%s", got, readyTestView)
 			}
 		})
+	}
+}
+
+// A push between the read of the PR and the read of its threads is a head nobody reviewed. If the step
+// marked the draft on the older head's word, the PR could merge unreviewed: this goes red.
+func TestAfterPassRefusesAHeadTheThreadsReadFindsMoved(t *testing.T) {
+	done, line, calls := readyTestRun(readyTestGh{view: readyTestPR(readyTestHead, true), threads: threadsTestPage(readyTestNew, false)}, readyTestPass, true)
+	want := "not marked ready: " + readyTestURL + " is left as it is, as its head moved from 1111111 to 2222222 while it was read, past the head s1's review passed"
+	if done != ReadyMoved || line != want {
+		t.Errorf("AfterPass gave %d, %q; want %d, %q", done, line, ReadyMoved, want)
+	}
+	if got := strings.Join(calls, "\n"); got != readyTestView+"\n"+readyTestThreads {
+		t.Errorf("gh calls:\n%s\nwant the two reads and no mark", got)
 	}
 }
 

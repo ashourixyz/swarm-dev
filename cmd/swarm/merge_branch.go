@@ -33,7 +33,7 @@ var mergeBranchLook = regexp.MustCompile(`^[1-9][0-9]*$`)
 // terminal's Ctrl-C reaches merge alone and cuts neither the enqueue nor the call that stops the PR.
 func (m *mergeRun) queueBranch(ctx context.Context) (oid, landed, refusal, hold string, stop int) {
 	d := m.gateDeps(ctx)
-	d.Host = gh.Host{Group: true}
+	d.Host = waitGithubHost(m.c, gh.Host{Group: true})
 	out := merge.QueueEnqueue(d, merge.QueueEnqueueIn{Repo: m.a.Repo, N: m.a.N, Head: m.head, Base: m.pr.Base, URL: m.a.URL,
 		Target: m.target, Only: m.a.Only, Upgrade: m.a.Upgrade, CISeconds: m.ciSeconds, Poll: m.poll, ReadWait: m.readWait},
 		m.queueSteps(ctx, d))
@@ -68,7 +68,7 @@ func (m *mergeRun) queueSteps(ctx context.Context, d merge.Deps) merge.QueueEnqu
 		},
 		Moved: func(_, _, head, _ string) string { return m.releaseCheck(true, head) },
 		QueueEmpty: func(repo, base, pr, command string) error {
-			err := release.Deps{Host: mergeHost}.QueueEmpty(repo, base, pr, command)
+			err := release.Deps{Host: waitGithubHost(m.c, mergeHost)}.QueueEmpty(repo, base, pr, command)
 			if err == nil {
 				hold()
 			}
@@ -153,7 +153,7 @@ func (m *mergeRun) look(ctx context.Context, read bool) string {
 
 // redBase is red_base on the PR's repo and base, for a story PR (RedBase): its refusal, or "".
 func (m *mergeRun) redBase(ctx context.Context) string {
-	return mergeBranchRedBase(ctx, m.c, netReadHost, merge.RedBaseIn{Repo: m.a.Repo, Base: m.pr.Base, Target: m.target, Item: m.item})
+	return mergeBranchRedBase(ctx, m.c, waitGithubHost(m.c, netReadHost), merge.RedBaseIn{Repo: m.a.Repo, Base: m.pr.Base, Target: m.target, Item: m.item})
 }
 
 // mergeBranchRedBase is RedBase on in's repo, base and story over c's board and events.tsv, which it
@@ -193,7 +193,7 @@ func (m *mergeRun) roundSteps(ctx context.Context) merge.RoundSteps {
 		Clock:       func() string { return m.look(ctx, false) },
 		CI:          func(old, head, left string) (bool, string, string) { return m.baseCI(ctx, old, head, left) },
 		PRNow: func(head string) (bool, string) {
-			return merge.BasePRNow(ctx, baseCIPRNowHost, merge.BasePRNowCall{Repo: m.a.Repo, N: m.a.N, Head: head, Base: m.pr.Base,
+			return merge.BasePRNow(ctx, waitGithubHost(m.c, baseCIPRNowHost), merge.BasePRNowCall{Repo: m.a.Repo, N: m.a.N, Head: head, Base: m.pr.Base,
 				URL: m.a.URL, Wait: mergeSeconds(m.movedWait)})
 		},
 		Dropped: func(head string) (string, string) { return m.droppedHold(ctx, head) },
@@ -210,10 +210,10 @@ func (m *mergeRun) roundSteps(ctx context.Context) merge.RoundSteps {
 func (m *mergeRun) baseMoved(ctx context.Context, head string, merged bool) (string, string) {
 	paths, _ := m.c.frame.boardPaths()
 	gate := m.gateDeps(ctx)
-	gate.Host = baseMovedHost
+	gate.Host = waitGithubHost(m.c, baseMovedHost)
 	return merge.BaseMoved(merge.BaseMovedCall{Repo: m.a.Repo, Head: head, Base: m.pr.Base, Board: strings.Join(paths, "\n"),
 		Wait: mergeSeconds(m.movedWait), Limit: m.movedWait, ReadWait: m.readWait, Project: m.c.frame.project, Merged: merged},
-		merge.BaseMovedReads{Gate: gate, Origin: merge.OriginReads{Repo: originRepo(ctx), Host: baseMovedHost}, Stop: ctx})
+		merge.BaseMovedReads{Gate: gate, Origin: merge.OriginReads{Repo: originRepo(ctx), Host: gate.Host}, Stop: ctx})
 }
 
 // baseUpdate is merge_base_update (BaseUpdate, Union as its resolver): its lines printed as they
@@ -232,7 +232,7 @@ func (m *mergeRun) baseUpdate(ctx context.Context, head, behind string, merged b
 // baseUpdateDeps is ci_gate's Deps over ctx, with the host the base merge's reads go through.
 func (m *mergeRun) baseUpdateDeps(ctx context.Context) merge.Deps {
 	d := m.gateDeps(ctx)
-	d.Host = baseUpdateHost
+	d.Host = waitGithubHost(m.c, baseUpdateHost)
 	return d
 }
 
@@ -247,7 +247,7 @@ func (m *mergeRun) baseUpdateArgs(ctx context.Context, head string) merge.BaseUp
 		CISeconds: m.ciSeconds, Wait: mergeSeconds(m.movedWait), ReadWait: mergeSeconds(m.readWait),
 		Record: func(outcome string) { m.record(mergeName, m.target, outcome) },
 		Resolve: func() (string, []string, string, bool) {
-			got, err := merge.Union(baseUnionDeps(c, prFetchRepo, baseUpdateHost, ctx), merge.UnionArgs{Repo: m.a.Repo, N: m.a.N,
+			got, err := merge.Union(baseUnionDeps(c, prFetchRepo, waitGithubHost(c, baseUpdateHost), ctx), merge.UnionArgs{Repo: m.a.Repo, N: m.a.N,
 				Head: head, Base: m.pr.Base, Branch: m.branch, ID: strconv.Itoa(m.pid), FetchWait: fetch, FetchSpec: spec,
 				Moved: mergeWhole(mergeMovedWaitVar, 60), Trailers: trailers})
 			if err != nil {
@@ -259,7 +259,8 @@ func (m *mergeRun) baseUpdateArgs(ctx context.Context, head string) merge.BaseUp
 
 // baseCI is base_ci <old> <head> (BaseCI): wait-pr --head <head> in process, under merge's catch,
 // with WAIT_PR_FRESH and MERGE_CI_GRACE, its lines on stdout as they come, cut at left seconds when
-// that is shorter than wait-pr's own limit.
+// that is shorter than wait-pr's own limit. wait-pr reads by REST when GraphQL refuses it, so its
+// hosts are not waitGithubHost's.
 func (m *mergeRun) baseCI(ctx context.Context, old, head, left string) (bool, string, string) {
 	c := m.c
 	w := merge.BaseCIWait{Repo: m.a.Repo, N: m.a.N, Old: old, New: head, Base: m.pr.Base}

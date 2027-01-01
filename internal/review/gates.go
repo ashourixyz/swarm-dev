@@ -66,7 +66,8 @@ func (g BotGate) Text() string {
 // unresolved review threads a bot opened (ThreadsReader), read with Swarm's _review-threads. Each is
 // a finding from ci. The round passes only once none is open, and the review agent resolves each
 // thread it logs as fixed or declined, with a reply (_review-threads --resolve). A read that fails
-// twice stops the review with no pass. swarm is the brief's swarm.sh, with the project named in front.
+// twice stops the review with no pass, but one GitHub's limit refused is waited out first (LimitedStep).
+// swarm is the brief's swarm.sh, with the project named in front.
 func ThreadsGate(url, swarm string) string {
 	read := "`" + swarm + " _review-threads " + url + "`"
 	return strings.Join([]string{
@@ -86,5 +87,19 @@ func ThreadsGate(url, swarm string) string {
 		"thread and resolves it. It resolves only an open review-bot thread of this PR. When either form exits 3",
 		"(a read of GitHub that failed), run it once more: a second failure stops the review with",
 		"`stopped: could not read the review threads: <what it printed>`, as above.",
+		LimitedStep(swarm),
+	}, "\n")
+}
+
+// LimitedStep is the brief's step for a command that GitHub's spent GraphQL budget stopped, which its last
+// line says: wait for the reset with wait-github, then run the command again from its start, three times at
+// most. swarm is the brief's swarm.sh, with the project named in front.
+func LimitedStep(swarm string) string {
+	return strings.Join([]string{
+		"When the last line of a `_review-threads`, `_pr-ready`, `review` or `merge` run starts `rate limited:`,",
+		"GitHub's GraphQL budget is spent. That is no failure to read, no `held:` and no stop note, whatever the",
+		"lines above it say. Run `" + swarm + " wait-github` in the background (Bash run_in_background) and wait",
+		"for it to exit, then run the same command once more, from the start. After a fourth such line for one",
+		"command, wait no more: it has failed as its other lines say, so stop as this brief has it for them.",
 	}, "\n")
 }

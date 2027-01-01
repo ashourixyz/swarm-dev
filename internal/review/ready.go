@@ -177,7 +177,8 @@ func readyCarries(carried map[string]string, head, passed string) bool {
 // AfterPass is the review's step, run once its round passes and before swarm.sh review hands url on.
 // It marks url ready for review only when rv is a pass with nothing to fix (ReadyPassed), url is open,
 // its head is the head rv passed or one made from it by merging the base in (readyCarries; a push
-// since the pass is a head nobody reviewed), no review thread a bot opened is unresolved on it
+// since the pass is a head nobody reviewed), the read of its threads names that same head (else
+// ReadyMoved), no review thread a bot opened is unresolved on it
 // (ThreadsReader; such a thread holds the pass, and so does a read of them that fails: either is
 // ReadyNot, so the review hands nothing on) and it is a draft. It leaves a PR that is not a draft as it is. It reads url only once rv passes, and gives
 // what it did and the one line that says so,
@@ -207,6 +208,10 @@ func AfterPass(host iface.CodeHost, rv ReadyReview, url string) (ReadyDone, stri
 		// No answer is no pass: going on would hand on, and under merge = agent merge, a PR whose bot
 		// thread no read has ruled out, as neither review nor merge reads the threads.
 		return ReadyNot, readyNotMarked + url + " is left as it is, as its review threads cannot be read, so the review has not passed: " + err.Error()
+	case threads.Head != pr.Head:
+		// A push between the two reads: its threads are not those of the head checked above.
+		return ReadyMoved, readyNotMarked + url + " is left as it is, as its head moved from " + pr.Head[:7] + " to " + threads.Head[:7] +
+			" while it was read, past the head " + rv.Slug + "'s review passed"
 	case len(threads.Open) > 0:
 		return ReadyNot, readyNotMarked + url + " is left as it is, as a review bot's thread on it is unresolved, so the review has not passed: " +
 			ThreadsWhy(threads.Open)

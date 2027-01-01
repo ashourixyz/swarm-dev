@@ -111,7 +111,7 @@ func releaseDeps(c *call) (release.Deps, []string, error) {
 		snap: snap,
 	}
 	d := release.Deps{
-		Repo: git.Repo{}, Host: gh.Host{}, Store: c.store, Clock: clock.Real, Reads: reads,
+		Repo: git.Repo{}, Host: waitGithubHost(c, gh.Host{}), Store: c.store, Clock: clock.Real, Reads: reads,
 		ProjectDir: c.frame.project, Board: c.frame.board, BoardRel: c.frame.boardRel,
 		BoardInRepo: c.frame.boardInRepo,
 		Excludes:    append([]string{}, c.args[sep+1:]...),

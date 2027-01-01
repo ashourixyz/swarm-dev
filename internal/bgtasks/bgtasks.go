@@ -45,11 +45,11 @@ const TaskBound = 10 * time.Second
 const secondsPerMinute = 60
 
 // The swarm.sh words SwarmWait reads. waitWords wait with an end of their own (a timeout, a verdict,
-// a merge's rounds). afterWords are what a brief runs after one (`wait ... && swarm.sh tell ...`),
+// a budget's reset, a merge's rounds). afterWords are what a brief runs after one (`wait ... && swarm.sh tell ...`),
 // which end at once. glueWords are the words a background command may start a part with beside
 // them and still be only that wait.
 var (
-	waitWords  = []string{"wait", "watch", "wait-pr", "merge"}
+	waitWords  = []string{"wait", "watch", "wait-pr", "wait-github", "merge"}
 	afterWords = []string{"tell"}
 	glueWords  = []string{"unset", "cd", "export", "echo", "printf", "true", "exit"}
 )
@@ -121,7 +121,7 @@ func LoggedAt(d pyjson.Object) int64 {
 // SwarmWait reports whether a Bash command is only swarm.sh waits. Its 2>&1-style redirections go,
 // then it splits on ;, &&, ||, |, & and newlines. Each part, its leading VAR=x words dropped, must be
 // empty, start with a glue word (unset, cd, export, echo, printf, true or exit), or be
-// `<path/>swarm.sh <word> ...` with a wait word (wait, watch, wait-pr or merge) or an after word
+// `<path/>swarm.sh <word> ...` with a wait word (wait, watch, wait-pr, wait-github or merge) or an after word
 // (tell). At least one part must be the wait. Any other part (#891's `$=x 2>/dev/null`, a script, a
 // loop), a part shlex.split refuses, or a cmd that is no string, is no swarm.sh wait.
 func SwarmWait(cmd any) bool {
