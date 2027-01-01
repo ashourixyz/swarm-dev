@@ -77,8 +77,8 @@ const secondsPerMinute = 60
 // stuckrows cannot read, where the bash's `|| return 0` and `|| true` give none. The error is the
 // clock's alone.
 func Questions(in Input) ([]string, error) {
-	stops, err := Stops(in)
-	if err != nil {
+	stops, _ := Stops(in)
+	if len(stops) == 0 {
 		return nil, nil
 	}
 	now, err := clock.Now()
@@ -109,8 +109,8 @@ type Stop struct {
 }
 
 // Stops is each prompt and login line of LEAD_STUCK, in its order, whose agent still sits at that stop, as
-// Questions says, from the moment it was found. An error says LEAD_STUCK or the agent list could not be read, so
-// nothing is known of who waits; with no LEAD_STUCK nobody does.
+// Questions says, from the moment it was found. An error says a read failed, of LEAD_STUCK, the agent list, agents.tsv or
+// an agent's session log, so others may wait too; with no LEAD_STUCK nobody does.
 func Stops(in Input) ([]Stop, error) {
 	if len(in.Agents) == 0 {
 		return nil, errQuestionsNoAgents
@@ -122,10 +122,7 @@ func Stops(in Input) ([]Stop, error) {
 	if err != nil {
 		return nil, fmt.Errorf("questionwaits: %w", err)
 	}
-	live, ok := questionsLive(in, stuck)
-	if !ok {
-		return nil, errQuestionsRows
-	}
+	live, err := questionsLive(in, stuck)
 	var out []Stop
 	for _, l := range pytext.Lines(pytext.Text(stuck, pytext.DecodeReplace)) {
 		f := strings.Split(strings.TrimRight(l, "\n"), "\t")
@@ -141,27 +138,38 @@ func Stops(in Input) ([]Stop, error) {
 		}
 		out = append(out, s)
 	}
-	return out, nil
+	return out, err
 }
 
 // questionsLive is each agent and pane stuckrows.Rows keys by its stop, with its work: the key past
-// its status. A carry row, which has no status, is left out. false is Rows' failure, where
-// question_waits prints nothing.
-func questionsLive(in Input, stuck []byte) (map[[2]string]string, bool) {
+// its status. A carry row, which has no status, is left out. The error is a read that failed: of the agent
+// list, which leaves no agent, or of agents.tsv or a session log, which counts as no work, as the prompt:
+// lines' read does.
+func questionsLive(in Input, stuck []byte) (map[[2]string]string, error) {
+	var failed error
+	log, err := in.Store.ReadFile(in.AgentsLog)
+	if err != nil {
+		log = nil
+		if !errors.Is(err, fs.ErrNotExist) {
+			failed = fmt.Errorf("questionwaits: %w", err)
+		}
+	}
 	rows, err := stuckrows.Rows(stuckrows.Input{
-		Agents: in.Agents, Own: in.Own, Roles: in.Roles,
-		AgentsLog: questionsReadOrNil(in.Store, in.AgentsLog), Stuck: stuck,
+		Agents: in.Agents, Own: in.Own, Roles: in.Roles, AgentsLog: log, Stuck: stuck,
 		Work: func(session string) (int64, bool) {
 			path := report.Logs{Store: in.Store}.SessionLog(in.Projects, session, "")
 			if path == "" {
 				return 0, false
 			}
 			t, ok, err := sessiontail.LastWork(in.Store, path)
+			if err != nil {
+				failed = fmt.Errorf("questionwaits: %w", err)
+			}
 			return t, ok && err == nil
 		},
 	})
 	if err != nil {
-		return nil, false
+		return nil, errQuestionsRows
 	}
 	live := map[[2]string]string{}
 	for _, r := range rows {
@@ -170,7 +178,7 @@ func questionsLive(in Input, stuck []byte) (map[[2]string]string, bool) {
 			live[[2]string{f[0], f[1]}] = questionsAfterSep(f[2])
 		}
 	}
-	return live, true
+	return live, failed
 }
 
 // questionsExits is the exit each agent's last prompt: line in seen names, the text after its first
@@ -215,14 +223,4 @@ func questionsAfterSep(key string) string {
 		return key
 	}
 	return after
-}
-
-// questionsReadOrNil is path's bytes through store, or nil for a read that failed, which stuckrows
-// takes as an empty file, as the prompt: lines' read does.
-func questionsReadOrNil(store iface.Store, path string) []byte {
-	data, err := store.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	return data
 }

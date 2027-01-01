@@ -63,6 +63,10 @@ type WaitBoardPRs struct {
 	Listed  []string
 	Human   bool
 	Granted func(WaitBoardPRRef) bool
+	// History, when it is there, makes Rows read no git log, for a caller that lists often and checks a PR before it
+	// tells the user of it. It says that only history can tell whose merge the PR is, so Rows gives the user's row
+	// and a held one's both, and a held PR keeps its row though the base may have it.
+	History func(WaitBoardPRRef) bool
 }
 
 // Rows is a row for each open board or release PR that waits on the user's merge, in the branches' order:
@@ -93,9 +97,12 @@ func (d WaitBoardPRs) Rows() ([]string, error) {
 		if ends[r.Branch].Head == r.Tip || waitBoardPRListed(listed, r.Branch) {
 			continue
 		}
-		if d.Human && !d.Granted(r) {
+		unsure := d.History != nil && d.History(r)
+		if d.Human && (unsure || !d.Granted(r)) {
 			mine = append(mine, r.Branch)
-			continue
+			if !unsure {
+				continue
+			}
 		}
 		swarms = true
 	}
@@ -213,8 +220,8 @@ func (d WaitBoardPRs) held(repo string, ends map[string]tidy.End) ([]string, err
 			numbers = append(numbers, pr.FindStringSubmatch(strings.ToLower(u))[1])
 		}
 	}
-	if len(urls) == 0 {
-		return nil, nil
+	if len(urls) == 0 || d.History != nil {
+		return urls, nil
 	}
 	merged, err := d.merged(numbers)
 	open := urls[:0]

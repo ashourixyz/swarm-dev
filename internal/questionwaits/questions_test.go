@@ -176,3 +176,32 @@ func TestStops(t *testing.T) {
 		}
 	}
 }
+
+// A session log that cannot be read makes the list partial: its agent's question may still wait, and the others are
+// given. If Stops hid that failure, the record of a question already shown would go, and it would be shown again: red.
+func TestStopsUnreadSessionLog(t *testing.T) {
+	dir := t.TempDir()
+	session := "11111111-2222-3333-4444-555555555555"
+	in := Input{Store: store.Files{}, Own: "w:1 w:2", AgentsLog: filepath.Join(dir, "agents.tsv"), Projects: filepath.Join(dir, "projects"),
+		Stuck: filepath.Join(dir, "stuck"), Agents: []byte(`{"result":{"agents":[{"name":"bob","pane_id":"w:1","agent_status":"blocked"},` +
+			`{"name":"al","pane_id":"w:2","agent_status":"blocked"}]}}`)}
+	// The log is a folder, so no read of it works, for root too.
+	if err := os.MkdirAll(filepath.Join(in.Projects, "p", session+".jsonl"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for file, text := range map[string]string{
+		in.AgentsLog: "2026-12-01\tcode\tbob\tclaude\topus\thigh\t" + session + "\n",
+		in.Stuck:     "bob\tw:1\tblocked:5\tprompt\t6\t6\nal\tw:2\tblocked:-\tprompt\t6\t6\n",
+	} {
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := Stops(in)
+	if want := []Stop{{Agent: "al", Pane: "w:2", Kind: KindPrompt, Since: time.Unix(6, 0)}}; err == nil || !slices.Equal(got, want) {
+		t.Errorf("got %v, %v; want %v and an error", got, err, want)
+	}
+	if got, err := Questions(in); err != nil || len(got) != 1 {
+		t.Errorf("Questions gave %q, %v; want al's alone and no error", got, err)
+	}
+}

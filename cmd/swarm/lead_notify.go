@@ -77,7 +77,7 @@ func (w *leadWaitWire) notify(ctx context.Context, bound time.Duration) error {
 			inside, ended := quiet.At(now)
 			return inside || ctx.Err() != nil, ended // a run that a signal ended leaves the items to the next one
 		},
-		Check: func(picked []notify.Item) []notify.Item { return leadNotifyCheck(s, picked) },
+		Check: func(picked []notify.Item) []notify.Item { return leadNotifyCheck(s, items, picked) },
 		Post:  d.Notify,
 	}, items, notify.Read{Kinds: kinds, At: now})
 	if errors.Is(err, dirlock.ErrHeld) { // another sender is at it, and the next poll looks again
@@ -102,13 +102,15 @@ func (w *leadWaitWire) notifyWire(ctx context.Context, bound time.Duration) (*st
 		TmpDir: os.Getenv(nextEnvTmp), PID: os.Getpid()}, clock.Real())
 	s.w.graph.Repo = refsRepo(ctx)
 	s.w.board.Graph = s.w.graph
+	s.polled, s.w.c.reposAsWritten = true, true // the board's reads alone: a PR's check still asks
 	return s, nil
 }
 
 // notifyItems is everything that waits on the user, and the kinds whose every read worked.
 func (w *leadWaitWire) notifyItems(s *statusWire) (items []notify.Item, read []next.WaitKind) {
-	if stops, ok := w.notifyStops(); ok {
-		items, read = stops, []next.WaitKind{notify.Question, notify.Login}
+	items, ok := w.notifyStops()
+	if ok {
+		read = []next.WaitKind{notify.Question, notify.Login}
 	}
 	b := s.waitsBoard()
 	s.w.flush()
@@ -130,7 +132,7 @@ func (w *leadWaitWire) notifyItems(s *statusWire) (items []notify.Item, read []n
 	return items, read
 }
 
-// notifyStops is the questions and the expired logins, and whether they could be read.
+// notifyStops is the questions and the expired logins it could read, and whether that is all of them.
 func (w *leadWaitWire) notifyStops() ([]notify.Item, bool) {
 	if !w.listed {
 		return nil, false
@@ -142,7 +144,6 @@ func (w *leadWaitWire) notifyStops() ([]notify.Item, bool) {
 	})
 	if err != nil {
 		_, _ = fmt.Fprintln(w.c.stderr, nextWarnHead+"wait --lead: "+err.Error())
-		return nil, false
 	}
 	var items []notify.Item
 	for _, s := range stops {
@@ -152,7 +153,7 @@ func (w *leadWaitWire) notifyStops() ([]notify.Item, bool) {
 		}
 		items = append(items, notify.Item{Kind: kind, Slug: s.Agent, Link: s.Pane, Since: s.Since})
 	}
-	return items, true
+	return items, err == nil
 }
 
 // leadNotifyItems is a board row's items: one for each PR it names, else one. A PR the row names by its branch has
@@ -203,8 +204,12 @@ func leadNotifyHead(s *statusWire, file, url string, b waitsBoardRows) string {
 }
 
 // leadNotifyCheck is picked less each PR that does not wait on the user yet: one that is not ready, merged or
-// closed. A PR whose check could not run stays, as unchecked.
-func leadNotifyCheck(s *statusWire, picked []notify.Item) []notify.Item {
+// closed, a release an HLD's grant makes the swarm's to merge, and one known by its branch that items names by its
+// URL too. A PR whose check could not run stays, as unchecked.
+func leadNotifyCheck(s *statusWire, items, picked []notify.Item) []notify.Item {
+	picked = slices.DeleteFunc(picked, func(it notify.Item) bool {
+		return it.Kind == notify.BoardPR && s.boardPRRelease(it.Link) && s.boardPRGranted(next.WaitBoardPRRef{Branch: it.Link})
+	})
 	var rows []waitsRow
 	for _, it := range picked {
 		if slices.Contains(leadNotifyChecked, it.Kind) {
@@ -216,7 +221,8 @@ func leadNotifyCheck(s *statusWire, picked []notify.Item) []notify.Item {
 	for _, it := range picked {
 		if slices.Contains(leadNotifyChecked, it.Kind) {
 			a := answers[it.Link]
-			if a.sha == "" && !a.unread {
+			twin := a.url != it.Link && slices.ContainsFunc(items, func(o notify.Item) bool { return o.Link == a.url })
+			if twin || a.sha == "" && !a.unread {
 				continue
 			}
 			it.Unchecked = a.unread

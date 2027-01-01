@@ -16,8 +16,11 @@ const storyprsRepoJQ = ".full_name"
 // says is origin's repo (gh api repos/<name> --jq .full_name, within readerPRHLDBound, the bound of
 // the other reads of the repo's name), and the name itself otherwise, a failed read or an origin that
 // cannot be read included. It reads origin once, when it is first asked; Match asks it only for a URL
-// that differs from its own in its owner/repo alone.
+// that differs from its own in its owner/repo alone. It is nil for a call with reposAsWritten.
 func storyprsRepo(c *call, host iface.CodeHost, repo iface.Repo) storyprs.Repo {
+	if c.reposAsWritten {
+		return nil
+	}
 	origin, read := "", false
 	return func(name string) string {
 		if !read {

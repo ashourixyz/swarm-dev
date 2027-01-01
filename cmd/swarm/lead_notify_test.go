@@ -109,8 +109,9 @@ func leadNotifyWant(f *movedMergeGatesFix, what, want string, graphql int) {
 		f.t.Errorf("%s: the step posted %q, want %q", what, got, want)
 	}
 	f.write("waits-calls", f.read("waits-calls")) // there, if gh got no call
-	if got, _ := waitsReadyTestCalls(f); got != graphql {
-		f.t.Errorf("%s: the step made %d GraphQL calls, want %d", what, got, graphql)
+	calls := f.read("waits-calls")
+	if got, rest := waitsReadyTestCalls(f); got != graphql || graphql == 0 && rest != 0 {
+		f.t.Errorf("%s: the step made %d GraphQL and %d REST calls, want %d, and no REST call with none:\n%s", what, got, rest, graphql, calls)
 	}
 }
 
@@ -245,12 +246,30 @@ func TestNotifyHead(t *testing.T) {
 }
 
 // leadNotifyBoardPR gives the project a board PR open on branch board/x, which only its branch names.
-func leadNotifyBoardPR(f *movedMergeGatesFix) {
+func leadNotifyBoardPR(f *movedMergeGatesFix) { f.t.Helper(); leadNotifyPR(f, "board/x") }
+
+// leadNotifyPR gives the project a PR open on branch, whose worktree is wt.
+func leadNotifyPR(f *movedMergeGatesFix, branch string) {
 	f.t.Helper()
 	f.git(f.proj, "remote", "set-url", "origin", "https://github.com/o/r")
 	f.git(f.proj, "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "start")
-	f.git(f.proj, "worktree", "add", "-q", "-b", "board/x", f.root+"/wt")
-	f.git(f.proj, "update-ref", "refs/remotes/origin/board/x", "HEAD")
+	f.git(f.proj, "worktree", "add", "-q", "-b", branch, f.root+"/wt")
+	f.git(f.proj, "update-ref", "refs/remotes/origin/"+branch, "HEAD")
+}
+
+// Two repos' PRs of one number cost a later poll no call. If the board's read asked gh whether the two names are one
+// repo, each poll would: this goes red.
+func TestNotifyTwoRepos(t *testing.T) {
+	t.Parallel()
+	f := leadNotifyFix(t)
+	f.git(f.proj, "remote", "set-url", "origin", "https://github.com/o/r")
+	waitsReadyTestStory(f, "s1", 7)
+	f.story("s2", "status: review", "kind: code", "prs: https://github.com/o/x/pull/7")
+	if got := leadNotifyStep(f); !strings.HasPrefix(got, "proj: 2 new: 2 merge.") {
+		t.Errorf("the first step posted %q, want both PRs", got)
+	}
+	_ = os.Remove(f.root + "/waits-calls")
+	leadNotifyWant(f, "the next poll", "", 0)
 }
 
 // A board PR, known by its branch, is checked and sent once, with one gh pr view more to find it. A step that cannot
@@ -270,6 +289,65 @@ func TestNotifyBranch(t *testing.T) {
 	}
 	writeExecutable(t, f.bin+"/git", git)
 	leadNotifyWant(f, "git back", "", 0)
+}
+
+// A PR merge held for the user, and a release an HLD's grant may make the swarm's, are told from git's history only when
+// they are about to be sent: the next poll runs no git log. If the board PRs' rows read it, as waits' do, this goes red.
+func TestNotifyReadsNoHistory(t *testing.T) {
+	t.Parallel()
+	const human, held = "merge = human\nbase_branches = main\n", "2026-12-31T11:00:00Z\tmerge\t%s\tw:p\theld: changes .github/x\n"
+	for _, c := range []struct{ name, config, branch, log, want string }{
+		{"a held board PR", "merge = agent\n", "board/x", held, waitsReadyTestURL(7)},
+		{"a release a grant may cover", human, "release/v1.0.1", "", "release/v1.0.1"},
+		{"a release its grant covers, the swarm's", human, "release/v1.0.1", "", ""},
+		{"a held release", human, "release/v1.0.1", held, waitsReadyTestURL(7)}, // once, not by its branch too
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			f := leadNotifyFix(t)
+			f.write("proj/.claude/swarm/config", c.config)
+			f.write("proj/docs/hld/h.md", "---\nstatus: agreed\ngrants: [release]\n---\n\n# h\n\n## Epics\n\n- [e](../epics/e.md)\n")
+			f.write("proj/docs/epics/e.md", "---\nstatus: active\nhld: h\n---\n\n# e\n")
+			f.story("merged", "status: ready", "kind: code", "epic: e")
+			f.write("proj/.claude-plugin/plugin.json", `{"name":"p","version":"1.0.0"}`)
+			f.git(f.proj, "add", "-A")
+			leadNotifyPR(f, c.branch)
+			f.git(f.proj, "tag", "v1.0.0")
+			f.git(f.proj, "rm", "-q", "docs/stories/merged.md")
+			if c.want == "" { // a story under the grant has merged since the tag
+				f.git(f.proj, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "Build merged (#2)")
+			}
+			f.git(f.proj, "update-ref", "refs/remotes/origin/main", "HEAD")
+			f.git(f.proj, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+			f.write("branch.o_r", `{"url":"`+waitsReadyTestURL(7)+`","headRefName":"`+c.branch+`"}`)
+			f.write("proj/.swarm/events.tsv", strings.ReplaceAll(c.log, "%s", waitsReadyTestURL(7)))
+			history := func() bool {
+				calls := f.read("git-calls")
+				_ = os.Remove(f.root + "/git-calls")
+				return regexp.MustCompile(`(?m)(^| )(log|rev-list)( |$)`).MatchString(calls)
+			}
+			_ = history()
+			if _, rows := f.run("waits"); strings.Contains(rows, "board PR open: ") == (c.want == "") || !history() {
+				t.Fatalf("waits printed\n%s\nwant the PR only where it is the user's, told by a git log", rows)
+			}
+			_ = os.Remove(f.root + "/waits-calls")
+			_ = leadNotifyStep(f)
+			sent := []string{}
+			for l := range strings.Lines(f.read("proj/.swarm/notified.tsv")) {
+				if r := strings.Split(l, "\t"); r[0] == "sent" && r[2] == "board PR" {
+					sent = append(sent, r[4])
+				}
+			}
+			if !slices.Equal(sent, strings.Fields(c.want)) {
+				t.Errorf("the first step sent board PRs %q, want %s", sent, c.want)
+			}
+			_, _ = os.Remove(f.root+"/waits-calls"), history()
+			leadNotifyWant(f, "the next poll", "", 0)
+			if history() {
+				t.Error("the next poll read git's history")
+			}
+		})
+	}
 }
 
 // What is no PR is sent with the others, at most once in notify_minutes. If the step did not read the setting, or a

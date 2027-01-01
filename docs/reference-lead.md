@@ -281,6 +281,7 @@ The list is the one `swarm.sh waits` prints, without the ages, and the questions
 So a question is sent at once, and `swarm.sh waits` lists it only after `question_minutes`.
 A PR the user has to merge is checked as `swarm.sh ready` checks it, just before it is sent.
 One that is ready is sent, and one that is not, or that merged or closed, is held back and checked again after 5 minutes.
+So is a release PR that an HLD's `release` grant makes the swarm's to merge.
 One whose check could not run is sent as `(not checked)`.
 A poll with nothing new asks GitHub nothing.
 A new PR costs 3 GraphQL calls once, and one that is not ready 3 more every 5 minutes: 36 an hour, and 360 with 10 such PRs.
