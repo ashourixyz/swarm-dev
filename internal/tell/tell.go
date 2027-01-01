@@ -155,7 +155,8 @@ type teller struct {
 // Tell is tell_agent: it checks the kind and the file, reads herdr's list once, finds the agent's pane
 // in this project, and either notes a conductor or reads the agent's state and sends, queues or
 // refuses by it. Every text is bash's word for word, but for a tell queued for an agent waiting on a prompt
-// or with no state, which bash refused.
+// or with no state, which bash refused, and for a note whose conductor has retired, is gone or has reported:
+// it is refused, and its text goes to the lead (ToLead).
 func Tell(d Deps, r Request) Result {
 	t := &teller{d: d, r: r, name: report.AgentName(r.Slug)}
 	t.qpane, t.qfrom, t.qtok = tellQueuedFields(r.Queued)
