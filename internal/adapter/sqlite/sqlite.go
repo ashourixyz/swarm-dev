@@ -117,7 +117,7 @@ func (r Record) read(do func(*sql.Conn) error) (there bool, err error) {
 	return true, nil
 }
 
-// write runs do in one transaction on a connection to the store, which SQLite makes when it is missing.
+// write runs do in one transaction on a connection to the store, which it makes when there is none.
 // The transaction first brings the store's tables up to this binary's steps, so the tables and do's rows
 // land together or not at all, and a store it moved on from an older number gets a line in Notices.
 // An error from do stores nothing, and is returned as it is: SQLite rolls back a transaction that is
