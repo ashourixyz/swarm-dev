@@ -1,5 +1,5 @@
 # docs/port/locks.tsv: every place swarm-dev takes a lock, in the code the v0.32 port starts from.
-# 53 lock files, taken with 8 protocols. internal/layers/locks_test.go fails on a take site that has no row here, or that a function takes more often than its row's n.
+# 54 lock files, taken with 8 protocols. internal/layers/locks_test.go fails on a take site that has no row here, or that a function takes more often than its row's n.
 # A take site is a lock primitive, or a call to a function that holds one. Each row is keyed by file, function and expr, never by line.
 # lock: the lock file, under the project unless it starts with <TMPDIR>. A call that takes two lock files names both, joined by " + ".
 # A lock that names two paths joined by " or " is one take of either. <root> is the machine-wide poll cache's root: SWARM_SHARED_CACHE, else $HOME/.swarm/poll-cache.
@@ -112,3 +112,5 @@
 .swarm/locks/<conductor>	mkdir-pid	a dead pid: taken over; a live pid, or no pid yet, fails the take; a TERM, a HUP or an INT frees it (conductRun's catch)	cmd/swarm/conduct.go	take	dirlock.TakePid(l.st, dir, os.Getpid())	1
 .swarm/locks/<conductor>	mkdir-pid	a dead pid: taken over; a live pid, or no pid yet, fails the take; a TERM, a HUP or an INT frees it (conductRun's catch)	internal/conduct/start.go	Start	d.Lock(r.name)	1
 .swarm/notified.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken; Send tries once, and a held lock leaves its post to the next run; SetRow and MoveRow fail after 10 s	internal/notify/record.go	update	dirlock.Take(d, l)	1
+.swarm/logins.lock	perl-mkdir	older than a minute (internal/dirlock, as find -mmin +1): removed under <lock>.stale, then taken; fails after 10 s, which story says and goes on	internal/logins/logins.go	Record	dirlock.Take(d, dirlock.Lock{Path: f.Project + lockPath, Wait: lockWait, StaleAfter: lockStale})	1
+<caller's path>	mkdir	never: it is no lock but the outside check's folder, $HOME/.swarm above it or a folder of the scheduler's job file, each made at 0700 where nothing is; one already there keeps its mode, and one that is another user's or that others can write is refused	internal/outsidejob/outsidejob.go	makeOne	CreatePrivateDir(dir)	1

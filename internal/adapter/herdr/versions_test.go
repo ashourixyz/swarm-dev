@@ -74,3 +74,22 @@ func TestVersionsClaudeAgentsWithin(t *testing.T) {
 		}
 	})
 }
+
+// If ClaudeLogin sent other arguments, ran in this process's environment or dropped the exit, a login check
+// would read another answer than the agent's; if it ran past its bound, a start would hang on it.
+func TestVersionsClaudeLogin(t *testing.T) {
+	t.Setenv("LOGIN_KEPT", "yes")
+	stub(t, "claude", `echo "$* given=${LOGIN_GIVEN-unset} kept=${LOGIN_KEPT-unset}"; exit 1`)
+	for given, env := range map[string][]string{"1": {"LOGIN_GIVEN=1"}, "unset": nil} {
+		want := "auth status --json given=" + given + " kept=unset\n"
+		if got := (Runner{}).ClaudeLogin(env, runBound); got.Stdout != want || got.Exit != 1 {
+			t.Errorf("ClaudeLogin(%q) = %+v; want %q and exit 1", env, got, want)
+		}
+	}
+	stub(t, "claude", "exec /bin/sleep "+sleepSecs)
+	timed(t, "ClaudeLogin", func() {
+		if got := (Runner{}).ClaudeLogin(nil, cutBound); !errors.Is(got.Err, context.DeadlineExceeded) || got.Exit != -1 {
+			t.Errorf("ClaudeLogin() past its bound = %+v; want a cut", got)
+		}
+	})
+}
