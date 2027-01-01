@@ -124,6 +124,7 @@ The common ones:
 [Every stop, and what to do](docs/running.md#every-stop-and-what-to-do) has the full list.
 To see what needs a look, run `swarm.sh status`.
 [Watching a run](docs/running.md#watching-a-run) lists the other commands, such as `swarm.sh flow`.
+[Notifications](docs/running.md#notifications) says what shows on your desktop when something waits on you.
 `swarm.sh retro` and `swarm.sh handover <dir>` are in [the reference](docs/reference.md#commands).
 
 ## Running it day to day

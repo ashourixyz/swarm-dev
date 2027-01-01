@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
@@ -133,5 +134,74 @@ func TestQuestionsClockError(t *testing.T) {
 	t.Setenv("SWARM_DASH_NOW", "not a time")
 	if got, err := Questions(questionsInput(t, dir)); err == nil {
 		t.Errorf("Questions with a bad clock pin gave %q and no error", got)
+	}
+}
+
+// Stops gives a question and an expired login from the moment each was found, and says when it could not read, where
+// Questions gives none. If it kept question_minutes, left out the login, or took a failed read for nobody waiting, a
+// notification would be late, missing or sent again: this goes red.
+func TestStops(t *testing.T) {
+	dir := t.TempDir()
+	stuck := filepath.Join(dir, "stuck")
+	in := Input{Store: store.Files{}, Own: "w:1 w:2 w:3", Roles: "hld epic", AgentsLog: filepath.Join(dir, "agents.tsv"), Projects: dir, Stuck: stuck,
+		Minutes: 30, Agents: []byte(`{"result":{"agents":[{"name":"bob","pane_id":"w:1","agent_status":"blocked"},` +
+			`{"name":"al","pane_id":"w:2","agent_status":"idle"},{"name":"cy","pane_id":"w:3","agent_status":"working"}]}}`)}
+	if got, err := Stops(in); err != nil || got != nil {
+		t.Errorf("with no stuck file: %v, %v; want none and no error", got, err)
+	}
+	now := strconv.FormatInt(time.Now().Unix(), 10)
+	lines := "bob\tw:1\tblocked:-\tprompt\t" + now + "\t" + now + "\nal\tw:2\tidle:-\tlogin\t" + now + "\n" +
+		"al\tw:2\tidle:-\tmanual\t" + now + "\ncy\tw:3\tblocked:-\tprompt\t" + now + "\t" + now + "\n"
+	if err := os.WriteFile(stuck, []byte(lines), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	since, _ := strconv.ParseInt(now, 10, 64)
+	want := []Stop{{Agent: "bob", Pane: "w:1", Kind: KindPrompt, Since: time.Unix(since, 0)}, {Agent: "al", Pane: "w:2", Kind: KindLogin}}
+	if got, err := Stops(in); err != nil || !slices.Equal(got, want) {
+		t.Errorf("got %v, %v; want %v", got, err, want)
+	}
+	if got, err := Questions(in); err != nil || got != nil {
+		t.Errorf("Questions before question_minutes: %v, %v; want none", got, err)
+	}
+	for name, broken := range map[string]func(Input) Input{
+		"no agent list":   func(in Input) Input { in.Agents = nil; return in },
+		"a list not JSON": func(in Input) Input { in.Agents = []byte("x"); return in },
+		"an unread stuck": func(in Input) Input { in.Stuck = dir; return in }, // a folder: no read of it works
+	} {
+		if got, err := Stops(broken(in)); err == nil || got != nil {
+			t.Errorf("%s: %v, %v; want an error", name, got, err)
+		}
+		if got, err := Questions(broken(in)); err != nil || got != nil {
+			t.Errorf("%s: Questions gave %v, %v; want none", name, got, err)
+		}
+	}
+}
+
+// A session log that cannot be read makes the list partial: its agent's question may still wait, and the others are
+// given. If Stops hid that failure, the record of a question already shown would go, and it would be shown again: red.
+func TestStopsUnreadSessionLog(t *testing.T) {
+	dir := t.TempDir()
+	session := "11111111-2222-3333-4444-555555555555"
+	in := Input{Store: store.Files{}, Own: "w:1 w:2", AgentsLog: filepath.Join(dir, "agents.tsv"), Projects: filepath.Join(dir, "projects"),
+		Stuck: filepath.Join(dir, "stuck"), Agents: []byte(`{"result":{"agents":[{"name":"bob","pane_id":"w:1","agent_status":"blocked"},` +
+			`{"name":"al","pane_id":"w:2","agent_status":"blocked"}]}}`)}
+	// The log is a folder, so no read of it works, for root too.
+	if err := os.MkdirAll(filepath.Join(in.Projects, "p", session+".jsonl"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for file, text := range map[string]string{
+		in.AgentsLog: "2026-12-01\tcode\tbob\tclaude\topus\thigh\t" + session + "\n",
+		in.Stuck:     "bob\tw:1\tblocked:5\tprompt\t6\t6\nal\tw:2\tblocked:-\tprompt\t6\t6\n",
+	} {
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := Stops(in)
+	if want := []Stop{{Agent: "al", Pane: "w:2", Kind: KindPrompt, Since: time.Unix(6, 0)}}; err == nil || !slices.Equal(got, want) {
+		t.Errorf("got %v, %v; want %v and an error", got, err, want)
+	}
+	if got, err := Questions(in); err != nil || len(got) != 1 {
+		t.Errorf("Questions gave %q, %v; want al's alone and no error", got, err)
 	}
 }
