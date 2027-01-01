@@ -109,6 +109,9 @@ var ErrNoOwn = errors.New("this project's panes were not handed over")
 // of the session list raised KeyError.
 var ErrNoSessions = errors.New("the session list was not handed over")
 
+// ErrNoList is an agent or pane list that is not JSON, or holds no list.
+var ErrNoList = errors.New("herdr gave no agent or pane list")
+
 // row is one agent's line: its name, what it is doing and where its pane is.
 type row struct {
 	name, what, where string
@@ -132,36 +135,21 @@ type row struct {
 // is a row. Only on such odd input does the Go differ from the Python: it fails at the row, before
 // that row's pane read, where the Python could have read the pane first.
 func Report(d Deps, in Input) (string, error) {
-	agents, ok, err := agentMap(in.Agents)
-	if err != nil || !ok {
-		return NoList, err
+	l, err := readLists(d, in)
+	if errors.Is(err, ErrNoList) {
+		return NoList, nil
 	}
-	live, ok, err := liveMap(in.Panes)
-	if err != nil || !ok {
-		return NoList, err
+	if err != nil {
+		return l.shown, err
 	}
 	labels := panes.Labels{
 		Workspaces: panes.HerdrLabels(in.Workspaces, "workspaces", "workspace_id"),
 		Tabs:       panes.HerdrLabels(in.Tabs, "tabs", "tab_id"),
 	}
-	if in.Own == nil {
-		return "", ErrNoOwn
-	}
-	keep := map[string]bool{}
-	for p := range in.Own {
-		if _, ok := live[p]; ok {
-			keep[p] = true
-		}
-	}
-	records, err := panes.PaneRecords(d.Store, in.State, keep)
-	if err != nil {
-		return "", err
-	}
-	r := reporter{d: d, in: in, sess: sessions.Sessions{Store: d.Store, Projects: in.Projects}}
-	rows := make([]row, 0, len(records))
-	for _, rec := range records {
-		a := agents[rec.Pane]
-		x, err := r.row(rec, a, live[rec.Pane], labels)
+	r := newReporter(d, in)
+	rows := make([]row, 0, len(l.records))
+	for _, rec := range l.records {
+		x, err := r.row(rec, l.agents[rec.Pane], l.live[rec.Pane], labels)
 		if err != nil {
 			return "", err
 		}
@@ -170,11 +158,53 @@ func Report(d Deps, in Input) (string, error) {
 	return draw(rows, in.All), nil
 }
 
+// lists is herdr's agents and panes by pane id, and the records of this project's panes among them.
+// shown is what Report prints beside an error.
+type lists struct {
+	agents, live map[string]pyjson.Object
+	records      []panes.Record
+	shown        string
+}
+
+// readLists reads in's lists and this project's tab records. Its error is ErrNoList for a list that
+// Report prints NoList for with no error, else Report's own.
+func readLists(d Deps, in Input) (lists, error) {
+	l := lists{shown: NoList}
+	var ok bool
+	var err error
+	if l.agents, ok, err = agentMap(in.Agents); err == nil && ok {
+		l.live, ok, err = liveMap(in.Panes)
+	}
+	if err != nil {
+		return l, err
+	}
+	if !ok {
+		return l, ErrNoList
+	}
+	l.shown = ""
+	if in.Own == nil {
+		return l, ErrNoOwn
+	}
+	keep := map[string]bool{}
+	for p := range in.Own {
+		if _, ok := l.live[p]; ok {
+			keep[p] = true
+		}
+	}
+	l.records, err = panes.PaneRecords(d.Store, in.State, keep)
+	return l, err
+}
+
 // reporter draws the rows of one report.
 type reporter struct {
 	d    Deps
 	in   Input
 	sess sessions.Sessions
+}
+
+// newReporter is the reporter of in over d.
+func newReporter(d Deps, in Input) reporter {
+	return reporter{d: d, in: in, sess: sessions.Sessions{Store: d.Store, Projects: in.Projects}}
 }
 
 // row is the row of the pane rec names, whose agent is a (nil for none) and whose pane-list entry is
@@ -214,30 +244,16 @@ func agentName(a pyjson.Object, rec panes.Record) (string, error) {
 	return "", fmt.Errorf("herdr's agent in pane %s has a name that is no string", rec.Pane)
 }
 
-// shownState is shown_state: panes.AgentState, except that an idle session whose login expired is
-// auth, and a pane on the usage-limit screen is usage-limit as Report says. A herdr status that is no
-// string, which AgentState gives as "", is an error, as status_report.py raised on it.
+// shownState is shown_state: loginState (logins.go), except that a pane on the usage-limit screen is
+// usage-limit as Report says.
 // A busy session between turns (between) is stateBetween, and its pane is not read.
 func (r reporter) shownState(a pyjson.Object, pane, name, sid string, s sessions.State, hasSession bool) (string, error) {
-	var word *panes.Session
-	if hasSession {
-		word = &panes.Session{Word: s.Status}
-	}
-	state, _ := panes.AgentState(a, name, word)
-	if state == "" {
-		return "", fmt.Errorf("herdr's agent in pane %s has a status that is no string", pane)
+	state, _, err := r.loginState(a, pane, name, sid, s, hasSession)
+	if err != nil {
+		return "", err
 	}
 	if state == panes.Working && hasSession && r.between(a, sid) {
 		return stateBetween, nil
-	}
-	if state == panes.Idle && hasSession {
-		expired, err := r.sess.LoginExpired(sid)
-		if err != nil {
-			return "", err
-		}
-		if expired {
-			return stateAuth, nil
-		}
 	}
 	switch state {
 	case panes.Working, panes.Idle, stateDone, panes.Waiting:

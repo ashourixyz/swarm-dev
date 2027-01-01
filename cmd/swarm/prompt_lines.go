@@ -27,11 +27,13 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
+	"github.com/redscaresu/swarm-dev/internal/agentenv"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/leadprompt"
 	"github.com/redscaresu/swarm-dev/internal/noagent"
@@ -77,9 +79,9 @@ const (
 // promptLinesPsColumns is poll_ps' one column, the command line alone (ps -A -ww -o command=).
 const promptLinesPsColumns = "command="
 
-// promptLinesBedrock is the setting bedrock_on read, and promptLinesOn the values that turn it on, as
-// agent_env_names (bin/lib/agents.sh) reads them.
-const promptLinesBedrock = "CLAUDE_CODE_USE_BEDROCK"
+// promptLinesBedrock is the setting that puts the session on Bedrock, and promptLinesOn the values that
+// turn a provider on, as agentenv.AgentEnvNames reads them.
+const promptLinesBedrock = agentenv.UseBedrock
 
 var promptLinesOn = []string{"1", "true"}
 
@@ -201,7 +203,7 @@ func (x *promptLinesWire) deps() leadprompt.Deps {
 	d := leadprompt.Deps{
 		Store: c.store, LeadStuck: c.frame.project + promptLinesStuck, LeadSeen: c.frame.project + promptLinesSeen,
 		Manual: c.frame.project + promptLinesManual, ReadsDir: x.q.readsDir, AgentsOK: x.q.listed,
-		Bedrock: promptLinesBedrockOn(os.Getenv), Backlog: x.q.backlog, Now: clock.Real().Unix(),
+		Token: promptLinesToken(os.Getenv), Backlog: x.q.backlog, Now: clock.Real().Unix(),
 		QuestionMinutes: x.q.questionMinutes,
 		Rows:            x.rows,
 		PollPS:          x.pollPS,
@@ -246,15 +248,16 @@ func (x *promptLinesWire) flush() {
 	}
 }
 
-// promptLinesBedrockOn is bedrock_on: the session running swarm.sh uses Bedrock.
-func promptLinesBedrockOn(getenv func(string) string) bool {
-	v := getenv(promptLinesBedrock)
-	for _, on := range promptLinesOn {
-		if v == on {
-			return true
-		}
+// promptLinesToken is the provider whose token the session running swarm.sh, and so each agent, runs on,
+// as Claude Code picks it: Bedrock, else Foundry, else "", a login /login renews.
+func promptLinesToken(getenv func(string) string) string {
+	switch {
+	case slices.Contains(promptLinesOn, getenv(promptLinesBedrock)):
+		return "Bedrock"
+	case slices.Contains(promptLinesOn, getenv(agentenv.UseFoundry)):
+		return "Foundry"
 	}
-	return false
+	return ""
 }
 
 // upgrading is `[[ -f "${UPGRADE_PID}" ]] && [[ -n "$(upgrade_holder)" ]]`: true while an upgrade runs
