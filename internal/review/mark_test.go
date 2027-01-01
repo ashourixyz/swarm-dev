@@ -155,6 +155,7 @@ func markFake(c markCase, out, errw *strings.Builder, calls *[]string) MarkDeps 
 // lines on stdout and stderr (a die's line last, as die prints it), whether it died, and every call to
 // the functions around it, in bash's order, so a state written, an event, a field, a note or a
 // hand-over that bash did not make, or one it made that Mark leaves out, fails the case.
+// review-finished's head= is the one field bash did not write: it was added to the recording by hand.
 func TestMark(t *testing.T) {
 	data, err := os.ReadFile("testdata/mark/mark.json")
 	if err != nil {

@@ -2092,7 +2092,7 @@ Any other moved head needs a review of its own: the refusal names `swarm.sh revi
 A read that fails says to run it again.
 A review that succeeds is logged in events.tsv as `review <slug> ok (<PR URLs>)`, with or without `--head`.
 With `--head`, when round N sent the builder findings and the head is still the one that round started on (not one a wording recheck passed), a `decline-only <slug> ok (round N)` line goes just before it: the builder declined every finding and pushed nothing.
-A `--head` review that succeeds also writes `review-finished <slug> ok` just before its own line.
+A `--head` review that succeeds also writes `review-finished <slug> ok` just before its own line, with `head=`, the sha `--head` gave.
 Each line carries `round=` and `verdict=` (`pass`, `decline-only`, or `held` on a refusal `held:`), as [§ Logs and outcomes](reference-logs.md#logs-and-outcomes) says.
 
 **`swarm.sh stable [--after] <tag>`**
