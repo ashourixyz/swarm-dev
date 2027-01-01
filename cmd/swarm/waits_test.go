@@ -87,12 +87,8 @@ func waitsTestRun(t *testing.T, fx statusTestFx, args ...string) string {
 	return out.String()
 }
 
-// waitsTestUnread is how waits ends the row of waitsTestPR in the fixture, whose gh fails.
-const waitsTestUnread = " (not checked: the PR: gh cannot read the head of " + waitsTestPR + ":)"
-
-// status and waits print the same rows, each with its age and a link or a pane, and differ in the PR's answer
-// alone. If either dropped a kind, its age or its link, called a PR ready that gh gave nothing for, or status
-// asked gh about one, this goes red.
+// status and waits print the same rows, each with its age and a link or a pane. If either dropped a kind, its
+// age or its link, called a PR ready, or read a board status calls gh for, this goes red.
 func TestWaitsSameRowsAsStatus(t *testing.T) {
 	fx := waitsTestFx(t)
 	want := "Waiting on you\n" + strings.Join([]string{
@@ -103,24 +99,15 @@ func TestWaitsSameRowsAsStatus(t *testing.T) {
 		waitsTestLogin,
 		"  2 blocked stories wait on others (swarm.sh status --all lists them)",
 	}, "\n")
-	checked := strings.NewReplacer("  awaiting", "  not ready: awaiting", waitsReady, waitsTestUnread).Replace(want)
-	if got := waitsTestRun(t, fx); got != checked+"\n" {
-		t.Errorf("waits printed\n%s\nwant\n%s", got, checked)
+	if got := waitsTestRun(t, fx); got != want+"\n" {
+		t.Errorf("waits printed\n%s\nwant\n%s", got, want)
 	}
-	log := fx.root + "/calls.log"
-	calls, err := os.ReadFile(log)
-	if err != nil || strings.Contains(string(calls), "agent read") || strings.Count(string(calls), "gh ") != 1 ||
-		!strings.Contains(string(calls), "gh pr view 7 --repo o/r ") || strings.Count(string(calls), "agent list") != 1 {
-		t.Errorf("waits called\n%s(%v)\nwant herdr's agent list once, gh once for the PR's head, and no pane read", calls, err)
-	}
-	if err := os.Remove(log); err != nil {
-		t.Fatal(err)
+	calls, err := os.ReadFile(fx.root + "/calls.log")
+	if err != nil || strings.Contains(string(calls), "agent read") || strings.Contains(string(calls), "gh ") || strings.Count(string(calls), "agent list") != 1 {
+		t.Errorf("waits called\n%s(%v)\nwant herdr's agent list once, and no pane read and no gh", calls, err)
 	}
 	if got := fx.run(t).out; !strings.Contains(got, "\n"+want+"\n"+statusWaitingEnd+"\n\nNext\n") {
 		t.Errorf("status printed\n%s\nwant in it\n%s\n%s", got, want, statusWaitingEnd)
-	}
-	if calls, err := os.ReadFile(log); err != nil || strings.Contains(string(calls), "gh pr view 7") {
-		t.Errorf("status called\n%s(%v)\nwant no gh for the PR", calls, err)
 	}
 }
 
@@ -175,8 +162,8 @@ func TestWaitsCutRead(t *testing.T) {
 	if took := clock.Real().Sub(began); took > 30*time.Second {
 		t.Errorf("waits took %v, past git's sleep: the read was not cut", took)
 	}
-	if !strings.Contains(got, "  lead: l, age not known, docs/stories/l.md\n") || !strings.HasSuffix(got, "\nskipped (over 5 s): "+waitsItemsRead+", "+waitsReadyRead+"\n") {
-		t.Errorf("waits printed\n%s\nwant l's age not known, and the git log and the PR's check named as skipped", got)
+	if !strings.Contains(got, "  lead: l, age not known, docs/stories/l.md\n") || !strings.HasSuffix(got, "\nskipped (over 5 s): "+waitsItemsRead+"\n") {
+		t.Errorf("waits printed\n%s\nwant l's age not known and the git log named as skipped", got)
 	}
 }
 
@@ -192,7 +179,7 @@ func TestWaitsCutBoardPRs(t *testing.T) {
 	t.Setenv(nextEnvSeconds, "5")
 	got := waitsTestRun(t, fx)
 	if !strings.Contains(got, "\n  board PRs: not checked: git for-each-ref ran out of time\n") ||
-		!strings.HasSuffix(got, "\nskipped (over 5 s): "+waitsBoardPRsRead+", "+waitsItemsRead+", "+waitsReadyRead+"\n") {
+		!strings.HasSuffix(got, "\nskipped (over 5 s): "+waitsBoardPRsRead+", "+waitsItemsRead+"\n") {
 		t.Errorf("waits printed\n%s\nwant the board PRs not checked, and their reads named as skipped", got)
 	}
 	s := &statusWire{c: fx.call(t, nil, nil)}
@@ -262,22 +249,9 @@ func waitsTestFiles(t *testing.T, dir string) string {
 	return files.String()
 }
 
-// waitsTestDiff is the lines of two file lists that only one of them has, - for before's and + for after's.
-func waitsTestDiff(before, after string) string {
-	var diff strings.Builder
-	for _, s := range []struct{ sign, lines, other string }{{"- ", before, after}, {"+ ", after, before}} {
-		for l := range strings.Lines(s.lines) {
-			if !strings.Contains(s.other, l) {
-				diff.WriteString(s.sign + l)
-			}
-		}
-	}
-	return diff.String()
-}
-
 // swarm.sh waits, as a process of its own, only reads. If it logged an events.tsv line, as it would with no
-// bin/readonly/waits, left a file in the project, as an entry that is timed does, but the gh shim's log of its
-// calls, called gh for more than the PR's head, or ran on a project the tests must keep off, this goes red.
+// bin/readonly/waits, left a file in the project, as an entry that is timed does, called gh, or ran on a
+// project the tests must keep off, this goes red.
 func TestWaitsReadOnly(t *testing.T) {
 	fx := waitsTestFx(t)
 	before := waitsTestFiles(t, fx.proj)
@@ -288,16 +262,16 @@ func TestWaitsReadOnly(t *testing.T) {
 		return string(out), err
 	}
 	out, err := run()
-	if err != nil || !strings.HasPrefix(out, "Waiting on you\n") || !strings.Contains(out, "  not ready: awaiting your merge: r "+waitsTestPR) {
+	if err != nil || !strings.HasPrefix(out, "Waiting on you\n") || !strings.Contains(out, "  awaiting your merge: r "+waitsTestPR) {
 		t.Errorf("waits printed\n%s(%v)\nwant the list", out, err)
 	}
-	if calls, err := os.ReadFile(fx.root + "/calls.log"); err != nil || strings.Count(string(calls), "gh ") != 1 {
-		t.Errorf("waits called\n%s(%v)\nwant gh once", calls, err)
+	if calls, err := os.ReadFile(fx.root + "/calls.log"); err != nil || strings.Contains(string(calls), "gh ") {
+		t.Errorf("waits called\n%s(%v)\nwant no gh", calls, err)
 	}
 	if out, err := run("SWARM_FORBID_PROJECT=" + fx.proj); err == nil || !strings.Contains(out, "SWARM_FORBID_PROJECT: ") {
 		t.Errorf("on a forbidden project waits printed\n%s(%v)\nwant it refused", out, err)
 	}
-	if diff := waitsTestDiff(before, waitsTestFiles(t, fx.proj)); !strings.HasPrefix(diff, "+ "+fx.proj+"/.swarm/gh-calls.tsv ") || strings.Count(diff, "\n") != 1 {
-		t.Errorf("waits changed the project's files:\n%swant the log of its gh calls alone", diff)
+	if after := waitsTestFiles(t, fx.proj); after != before {
+		t.Errorf("waits left the project's files as\n%s\nwant\n%s", after, before)
 	}
 }
