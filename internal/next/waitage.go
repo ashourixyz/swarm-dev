@@ -30,6 +30,7 @@ const (
 	waitageColAt    = 0
 	waitageDay      = 24 * time.Hour
 	waitageNotRepo  = "not a git repository" // git's words for a board outside git, under LC_ALL=C
+	waitageNoCommit = "does not have any commits yet"
 	waitageOrigin   = "refs/remotes/origin/"
 	waitageCommit   = "\x00" // starts each commit's line in the log, as no diff line does
 	waitageOldFile  = "--- "
@@ -313,7 +314,8 @@ func (w WaitAges) Branches(branches []string) (map[string]time.Time, error) {
 	return ages, err
 }
 
-// git is the stdout of one git run in dir, "" with no error when dir is in no git repository.
+// git is the stdout of one git run in dir, "" with no error when dir is in no git repository, or in one with no
+// commit yet.
 func (w WaitAges) git(dir string, args []string) (string, error) {
 	got, err := w.Repo.Run(iface.GitCall{Dir: dir, Env: []string{"LC_ALL=C"}, Bound: w.Bound, Args: args})
 	switch {
@@ -321,7 +323,7 @@ func (w WaitAges) git(dir string, args []string) (string, error) {
 		return "", errors.New("how long items have waited: git could not run: " + err.Error())
 	case got.TimedOut:
 		return "", errors.New("how long items have waited: git did not end within " + w.Bound.String())
-	case got.Code != 0 && strings.Contains(got.Stderr, waitageNotRepo):
+	case got.Code != 0 && (strings.Contains(got.Stderr, waitageNotRepo) || strings.Contains(got.Stderr, waitageNoCommit)):
 		return "", nil
 	case got.Code != 0:
 		why, _, _ := strings.Cut(strings.TrimSpace(got.Stderr), "\n")
