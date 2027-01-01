@@ -2,14 +2,18 @@ package tellcheck
 
 import (
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/events"
+	"github.com/redscaresu/swarm-dev/internal/tellhandoff"
 	"github.com/redscaresu/swarm-dev/internal/tells"
 )
 
@@ -218,6 +222,191 @@ func TestNoListHandsOn(t *testing.T) {
 	checkEqual(t, []string{"b1.findings: herdr gave its check no agent list for 5 looks in a row, so it was never sent"}, r.handoffs)
 	checkEqual(t, false, r.exists("b1.listfail"))
 	checkEqual(t, 0, len(r.tells))
+}
+
+// realHandoff gives the rig tellhandoff's own Handoff, so a test reads the files the lead gets.
+func (r *checkRig) realHandoff() {
+	r.d.Handoff = tellhandoff.Deps{
+		Store: checkStore{}, Mover: store.Files{}, Events: events.New(checkStore{}, r.t.TempDir(), r.d.Home, io.Discard),
+		Now: r.d.Now, Queue: r.d.Path, Lock: r.d.Lock, Queued: r.d.Queued, CheckLive: r.dir.CheckLive,
+	}.Handoff
+}
+
+// looks runs n passes.
+func (r *checkRig) looks(n int) {
+	for range n {
+		r.d.Pass(checkName, checkTok)
+	}
+}
+
+// read is the text of name in the queue, "" when it is not there.
+func (r *checkRig) read(name string) string {
+	data, err := os.ReadFile(filepath.Join(r.d.Path, name))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		r.t.Fatal(err)
+	}
+	return string(data)
+}
+
+// An agent that waits on a question, or gives no state, keeps its tells queued for 29 looks; the 30th
+// gives the lead each one's line, which names the state, and its whole text, unsent.
+func TestStuckHandsOn(t *testing.T) {
+	for _, state := range []string{"waiting: permission prompt", "waiting", "herdr:blocked", "unknown", "herdr:unknown"} {
+		t.Run(state, func(t *testing.T) {
+			r := newCheckRig(t)
+			r.realHandoff()
+			r.queue("w:1")
+			checkNoErr(t, os.WriteFile(r.dir.Entry(checkName, "nudge"), []byte("s1 w:1 conductor 2\nline one\n\nline two\n"), 0o644))
+			r.state, r.clear = state, tells.PaneNotClear
+			r.looks(29)
+			checkEqual(t, "s1 w:1 rev 1\nfix it", r.read("b1.findings"), "after 29 looks the findings are queued")
+			checkEqual(t, true, r.exists("b1.nudge"), "after 29 looks the nudge is queued")
+			checkEqual(t, false, r.exists("b1.nudge.undelivered"))
+			r.looks(1)
+			for _, kind := range []string{"findings", "nudge"} {
+				line := r.read("b1." + kind + ".undelivered")
+				want := "(its check found b1 neither idle nor busy for 30 looks in a row (last state: " + state +
+					"), so it was never sent; clear that first, see herdr agent read b1), exit: if it still applies, "
+				if !strings.HasPrefix(line, "tell undelivered: s1 "+kind+" at ") || !strings.Contains(line, want) {
+					t.Errorf("the lead's %s line is %q, want it to hold %q", kind, line, want)
+				}
+				checkEqual(t, false, r.exists("b1."+kind), "the tell left the queue")
+			}
+			checkEqual(t, "fix it", r.read("b1.findings.undelivered.md"))
+			checkEqual(t, "line one\n\nline two\n", r.read("b1.nudge.undelivered.md"))
+			checkEqual(t, false, r.exists("b1.stuck"), "the hand-off clears the count")
+			checkEqual(t, 0, len(r.tells))
+		})
+	}
+}
+
+// A newer nudge that replaces the queued one at look 20 does not move the limit, which an age read from
+// the tell's time would.
+func TestStuckCountsLooksNotAge(t *testing.T) {
+	r := newCheckRig(t)
+	r.realHandoff()
+	r.state = "unknown"
+	nudge := func(body string) {
+		f := r.dir.Entry(checkName, "nudge")
+		checkNoErr(t, os.WriteFile(f, []byte("s1 w:1 conductor "+strconv.FormatInt(r.now.UnixNano(), 10)+"\n"+body), 0o644))
+		checkNoErr(t, os.Chtimes(f, r.now, r.now))
+	}
+	look := func(n int) {
+		for range n {
+			r.now = r.now.Add(r.d.Wake)
+			r.looks(1)
+		}
+	}
+	nudge("old")
+	look(20)
+	nudge("new")
+	look(9)
+	checkEqual(t, true, r.exists("b1.nudge"), "after 29 looks the nudge is queued")
+	look(1)
+	checkEqual(t, false, r.exists("b1.nudge"), "after 30 looks the nudge left the queue")
+	checkEqual(t, "new", r.read("b1.nudge.undelivered.md"))
+}
+
+// One busy look, one idle look though its delivery goes back in the queue, or one waiting look over a clear
+// pane that sends clears the count. A look with no agent list leaves it, and a waiting look over a clear
+// pane whose delivery goes back is counted.
+func TestStuckCountCleared(t *testing.T) {
+	cases := map[string]struct {
+		look  func(r *checkRig)
+		stays bool
+	}{
+		"busy":           {look: func(r *checkRig) { r.state = "busy" }},
+		"herdr:working":  {look: func(r *checkRig) { r.state = "herdr:working" }},
+		"idle":           {look: func(r *checkRig) { r.state = "idle" }},
+		"herdr:idle":     {look: func(r *checkRig) { r.state = "herdr:idle" }},
+		"no list":        {look: func(r *checkRig) { r.list = nil }, stays: true},
+		"clear, back":    {look: func(r *checkRig) { r.clear = 0 }, stays: true},
+		"clear and sent": {look: func(r *checkRig) { r.clear = 0; r.child = exited(true, 0, "") }},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			r := newCheckRig(t)
+			r.queue("w:1")
+			r.child = exited(false, 0, "")
+			stuck := func() { r.state, r.clear, r.list = "waiting", tells.PaneNotClear, []byte(checkList) }
+			stuck()
+			r.looks(29)
+			c.look(r)
+			r.looks(1)
+			if name == "clear, back" {
+				checkEqual(t, 1, len(r.handoffs), "a look over a clear pane that sent nothing is the 30th")
+				return
+			}
+			stuck()
+			r.queue("w:1")
+			r.looks(1)
+			checkEqual(t, c.stays, len(r.handoffs) == 1, "handed on by the next look")
+			if !c.stays {
+				r.looks(28)
+				checkEqual(t, 0, len(r.handoffs), "29 looks after the clear")
+				r.looks(1)
+				checkEqual(t, 1, len(r.handoffs), "30 looks after the clear")
+			}
+		})
+	}
+}
+
+// A long turn is not stuck: 100 busy looks hand nothing over.
+func TestStuckNeverCountsBusy(t *testing.T) {
+	for _, state := range []string{"busy", "herdr:working"} {
+		r := newCheckRig(t)
+		r.queue("w:1")
+		r.state = state
+		r.looks(100)
+		checkEqual(t, 0, len(r.handoffs), state)
+		checkEqual(t, true, r.exists("b1.findings"), state)
+	}
+}
+
+// A hand-off that cannot take the queue's lock keeps the count, so the next look hands the tells on and
+// not one 30 looks later.
+func TestStuckTriesAgainPastAHeldLock(t *testing.T) {
+	r := newCheckRig(t)
+	r.realHandoff()
+	r.queue("w:1")
+	r.state = "unknown"
+	r.looks(29)
+	lock := filepath.Join(r.d.Path, "b1.lock")
+	checkNoErr(t, os.Mkdir(lock, 0o755))
+	checkNoErr(t, os.Chtimes(lock, r.now, r.now))
+	r.looks(1)
+	checkEqual(t, true, r.exists("b1.findings"), "the lock is held, so the tell stays")
+	checkNoErr(t, os.Remove(lock))
+	r.looks(1)
+	checkEqual(t, false, r.exists("b1.findings"))
+	checkEqual(t, "fix it", r.read("b1.findings.undelivered.md"))
+}
+
+// A check started after another ended 29 looks in begins from none: its own 29 hand nothing on, and its
+// 30th does.
+func TestStuckCountStartsWithTheCheck(t *testing.T) {
+	r := newCheckRig(t)
+	r.queue("w:1")
+	home := filepath.Join(r.d.Home, "bin", "swarm.sh")
+	// run is one whole check, which ends after n looks, as its plugin's files are gone.
+	run := func(tok string, n int) {
+		checkNoErr(t, os.WriteFile(home, nil, 0o644))
+		checkNoErr(t, os.WriteFile(r.d.later(checkName), []byte("0 "+tok+" 1\n"), 0o644))
+		seen := 0
+		r.d.State = func(string, string, []byte) string {
+			if seen++; seen == n {
+				checkNoErr(t, os.Remove(home))
+			}
+			return "unknown"
+		}
+		r.d.Check(checkName, tok)
+		checkEqual(t, n, seen, "looks of check "+tok)
+	}
+	run("1.1", 29)
+	run("2.2", 29)
+	checkEqual(t, 0, len(r.handoffs), "the second check's 29 looks")
+	run("3.3", 30)
+	checkEqual(t, 1, len(r.handoffs), "the third check's 30 looks")
 }
 
 // A tell queued for a pane that no longer holds b1 is dropped with its why, never sent; one for b1's

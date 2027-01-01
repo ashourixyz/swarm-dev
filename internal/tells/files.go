@@ -26,6 +26,9 @@ const (
 	// ListTries is TELL_LIST_TRIES: how many looks in a row may find no agent list from herdr before a
 	// check hands every tell it holds to the lead.
 	ListTries = 5
+	// StuckTries is how many looks in a row, one a minute, may find the agent neither idle nor busy and
+	// send nothing before a check hands every tell it holds to the lead.
+	StuckTries = 30
 	// CheckDeadSecs is TELL_CHECK_DEAD_SECS: how long a check may go without stamping <name>.later
 	// before it counts as stopped.
 	CheckDeadSecs = 600
@@ -170,7 +173,7 @@ func (d Dir) CheckLive(name string) bool {
 
 // Count is tell_count: it adds one to the count in path, where a missing file or one that holds anything
 // but digits counts 0, writes the new count back, ignoring a failed write, and gives it. path is an
-// entry's Tries or a name's ListFail.
+// entry's Tries, a name's ListFail or the check's <name>.stuck.
 func (d Dir) Count(path string) int {
 	n := 0
 	if data, err := d.Store.ReadFile(path); err == nil {
