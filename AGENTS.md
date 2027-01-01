@@ -471,6 +471,7 @@ It is green only when `go-checks-main` (every check but `cmd/swarm`'s tests) and
 `build-check` (`.github/workflows/build-check.yml`) is required on `main` too: on a PR that changes `.claude-plugin/plugin.json` it builds the eight binaries and checks them against `scripts/build.sh --list`, and on every other PR it skips those steps and passes.
 `macos-tests` (`.github/workflows/macos.yml`) runs the Go tests on macOS arm64, with macOS's bash 3.2 first on `PATH` for those that run `bin/swarm.sh` and the hooks.
 It is green only when each of the 4 `macos-shard` jobs passed: each runs a quarter of `cmd/swarm`'s tests (`GO_TEST_SHARD=i/4`), and shard 1 also runs every other package's.
+A merge group whose every changed file is under `board/` skips them: its `scope` job says so, each shard runs on Linux and passes, and any doubt (empty diff, unreadable base, a changed macos.yml) runs macOS.
 The merge queue's run skips each test named `TestBashCompare` (a package's Go against the bash it replaced) to keep the run short, and the run on `main` keeps them.
 It also skips each test whose name starts with `TestMoved` (a check of a whole command, in `cmd/swarm`), which `go-checks` runs on Linux on each PR and in the queue, and the run on `main` keeps them.
 A test in a `moved_*_test.go` file starts with `TestMoved` and no other test does: `TestWorkflowTriggersMovedTests` in `internal/layers/workflow_triggers_test.go` fails, naming the test, on one that breaks this.
