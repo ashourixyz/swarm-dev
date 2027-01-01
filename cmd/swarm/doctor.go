@@ -67,7 +67,7 @@ type doctorDeps struct {
 func init() {
 	register("doctor", entry{needsFrame: true, run: func(c *call) int {
 		return doctorCmd(c, doctorDeps{host: gh.Host{}, repo: git.Repo{}, runner: herdr.Runner{},
-			desktop: desktop.Desktop{}, getenv: os.Getenv, now: clock.Real, mac: desktop.Mac(), linger: doctorOutsideLinger})
+			desktop: desktop.Desktop{}, getenv: os.Getenv, now: clock.Real, mac: desktop.Desktop{}.Launchd(), linger: doctorOutsideLinger})
 	}})
 }
 

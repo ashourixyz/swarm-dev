@@ -265,7 +265,7 @@ It prints one line per check, in this order:
   - In an agent's session, in codex's sandbox or with `SWARM_NOTIFY=off`, the line is `ok: notification: not checked (<why>)`.
 - The outside check: a job of the system's scheduler that looks at your projects every 5 minutes, outside any Claude session, and tells you when the lead has stopped.
   doctor only reads it: it installs, loads and removes nothing.
-  - Not installed, the line is `ok: outside check: not installed, ...` with the command that installs it, which takes your yes.
+  - Not installed, the line is `ok: outside check: not installed, ...` with the command that installs it, which takes your yes ([The outside check](#the-outside-check)).
     doctor then asks the scheduler nothing.
   - Installed, it is `ok: outside check: installed, last ran <N> min ago, runs <version>, the installed one`.
     The time is that of the last run that was not cut short.
