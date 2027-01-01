@@ -359,7 +359,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   When the time in `.swarm/gh-graphql-spent` is 5 minutes ahead or less, the command first asks GraphQL for the real reset, up to 3 times.
   A command that another `swarm.sh` runs never prints the line, and neither does one that ends with `rate limited: ...`, which stays its last line.
   A command that a TERM, HUP or INT stops never prints it either.
-  No other `gh` read follows the setting.
+  No other `gh` read follows the setting: [§ The swarm's GitHub reads](#the-swarms-github-reads) lists those that wait for GraphQL's reset and those that stay on GraphQL, each with its reason.
   [reference-lead.md § The lead](reference-lead.md#the-lead) says how a low budget slows the loops.
   `swarm.sh config gh_api` prints the value in force.
   Any other value stops `swarm.sh` with the file and line.
