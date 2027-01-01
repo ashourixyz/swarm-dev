@@ -6,7 +6,6 @@ package main
 import (
 	"cmp"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -21,11 +20,8 @@ import (
 // doctorOutsideLinger is systemd's folder with a file for each user whose services outlive their logout.
 const doctorOutsideLinger = "/var/lib/systemd/linger"
 
-// doctorOutsideProjectsVar names another file than $HOME/.swarm/projects, or turns the list off when empty.
-const doctorOutsideProjectsVar = "SWARM_PROJECTS"
-
 // doctorOutside gives what doctor's outside check line is made from. With no job file it starts nothing.
-func doctorOutside(st iface.OwnerStore, d doctorDeps) doctor.Outside {
+func doctorOutside(st iface.RegularStore, d doctorDeps) doctor.Outside {
 	home := os.Getenv(envUserHome)
 	o := doctor.Outside{Now: d.now(), Err: "HOME is not an absolute path"}
 	var args []string
@@ -37,7 +33,7 @@ func doctorOutside(st iface.OwnerStore, d doctorDeps) doctor.Outside {
 			lookup = func(name string) (string, bool) { return outsidejob.JobVar(d.mac, text, name) }
 		}
 	}
-	projects, err := doctorOutsideProjects(st, lookup, home)
+	projects, err := doctorOutsideProjects(st, lookup)
 	o.Projects, o.ProjectsErr, o.Limits = projects, doctorOutsideWhy(err), doctorOutsideLimits(st, d, home, projects)
 	if args == nil {
 		return o
@@ -194,28 +190,15 @@ func doctorOutsideLogout(st iface.Store, linger string) []string {
 	return nil
 }
 
-// doctorOutsideProjects is the list that swarm.sh waits --projects reads under lookup, a path a line, none
-// when there is no file or the list is turned off. lookup is the installed job's environment, which can name
-// another list than this shell's, and this shell's with no job.
-func doctorOutsideProjects(st iface.Store, lookup lookupEnv, home string) ([]string, error) {
-	path, set := lookup(doctorOutsideProjectsVar)
-	if !set {
-		path = filepath.Join(home, ".swarm", "projects")
-	}
-	if path == "" {
-		return nil, nil
-	}
-	info, err := st.Lstat(path)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return nil, nil
-	case err != nil:
+// doctorOutsideProjects is the list that swarm.sh waits --projects reads under lookup, none when it is turned
+// off. lookup is the installed job's environment, which can name another list than this shell's, and this
+// shell's with no job.
+func doctorOutsideProjects(st iface.RegularStore, lookup lookupEnv) ([]string, error) {
+	file, on, err := waitsProjectsFile(lookup, st, false)
+	if err != nil || !on {
 		return nil, err
-	case !info.Mode().IsRegular():
-		return nil, fmt.Errorf("%s is not a regular file", path)
 	}
-	text, err := st.ReadFile(path)
-	return strings.FieldsFunc(string(text), func(r rune) bool { return r == '\n' }), err
+	return file.List()
 }
 
 // doctorOutsideWhy is err on one line, "" for none.
