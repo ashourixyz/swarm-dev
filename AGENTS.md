@@ -283,7 +283,7 @@ cmd/swarm/            the Go command, the wiring layer: the table of entries by 
 cmd/ghshim/           the gh shim's lean binary, which bin/gh-shim/gh runs from beside the swarm binary; its
                       wiring is cmd/ghshim/shim, which the swarm binary's _gh-shim entry runs where there is none
 cmd/releaseplan/      prints the steps a push to main needs to release, over internal/release/publish.go; both jobs of release.yml run it
-internal/iface/       the five interfaces the rules packages take (agent runner, code host, repo, store, desktop),
+internal/iface/       the interfaces the rules packages take (agent runner, code host, repo, store, desktop, record),
                       the store's methods for reading, stating, resolving and appending to a file, for listing, writing and removing one and making a folder, and the store's types
                       the store also makes a file only where none is, removes an empty folder and checks a pid
                       the store also makes a folder only where none is, as mkdir(2) does
@@ -305,12 +305,14 @@ internal/iface/       the five interfaces the rules packages take (agent runner,
                       desktop.go's Desktop shows a notification on this machine, and says why when it cannot
                       it also loads a job file into the user's scheduler, unloads a job and says whether one is loaded
                       job_reload.go's JobDesktop is the desktop with two more methods: it says which scheduler it has, and has it read its folders again once a job's files are gone
+                      record.go's Record is the project's SQLite store: it says whether there is one, and the number its tables are at
 internal/adapter/     the one implementation of each: herdr/, gh/, git/ (each runs its program from PATH)
                       and store/ (.swarm/, the board's files, and a file bash names,
                       such as .claude.json)
                       desktop/ shows a notification, with osascript on macOS and notify-send on Linux
                       desktop/job.go loads and unloads a job, with launchctl on macOS and systemctl --user on Linux
                       desktop/job_reload.go says whether the scheduler is launchd, and runs systemctl --user daemon-reload on Linux
+                      sqlite/ reads and writes the project's store, .swarm/store.db, through modernc.org/sqlite, which cmd/swarm alone links
 internal/boardonly/   the rules cmd/boardonly runs: whether a pull request changes only the board's files, or only
                       plugin.json's version on a main whose CI is green
 internal/clock/       the one package that may read the time
@@ -323,8 +325,8 @@ hooks/                hooks.json; merge-guard.sh (runs the binary's guard on mer
                       and user-caught-reminder.sh (reminds the lead to log a time a person had to step in, and logs
                       which prompts reach the lead while .swarm/lead/prompt-log is there)
 scripts/              pre-commit, the hook make hooks installs
-scripts/build.sh      the release contract: builds the swarm-<os>-<arch> and ghshim-<os>-<arch> binaries, four of each, and SHA256SUMS into dist/;
-                      --list prints the assets, checksum file and signer without running go
+scripts/build.sh      the release contract: builds the files scripts/build.sh --list names into dist/;
+                      --list prints them and the signer without running go
 tests/                files Go tests read: fixtures/ (an events.tsv, agents' screens) and dropped_holds_cases/ (recorded merges for the dropped-lines check)
 docs/method.md        the method; change it when behaviour changes
 docs/reference*.md    every rule, setting, command and log; reference.md lists which file holds each §
@@ -367,7 +369,7 @@ Development rules for anyone, agent or person, working in this repository:
   A new command is a binary entry (its own file under `cmd/swarm/`), with its rules in a rules package under `internal/`.
   New logic in an area a Go package already has goes in that package.
   Bash stays on purpose in the starter and the hooks (`bin/swarm.sh`, `bin/binary.sh`, `bin/gh-shim/gh`, `hooks/*.sh`, `scripts/*.sh`, `scripts/pre-commit`): a fix there lands in place, with a Go test.
-- Go layers: a rules package (every package but `cmd/` and those under it, `internal/iface`, `internal/clock` and the five adapters under `internal/adapter/`) starts no process, touches no file, uses no network and imports no adapter.
+- Go layers: a rules package (every package but `cmd/` and those under it, `internal/iface`, `internal/clock` and the adapters under `internal/adapter/`) starts no process, touches no file, uses no network and imports no adapter.
   Only `internal/clock` reads the time.
   Wiring imports no `os/exec` either, except `cmd/swarm/bridge.go`, which runs another command through `bin/swarm.sh`.
   `bridge.go` also starts the binary's own detached form (`_report-read --fill`) in a process group of its own, so a report read cut at `next`'s deadline still lands in the cache.
@@ -525,7 +527,7 @@ release through `/swarm-dev:swarm`'s release arm and `swarm.sh merge --release`:
 `.claude-plugin/plugin.json` and nothing else. `claude plugin update` fetches nothing while the version is
 unchanged. No story PR bumps it, and a story PR without a bump is not a review finding. Merging a version
 bump to `main` publishes the release and its `v<version>` tag (`.github/workflows/release.yml`).
-The workflow attaches the eight binaries (`swarm` and `ghshim`, each for four platforms) and `SHA256SUMS`, then moves `prerelease`.
+The workflow attaches the files `scripts/build.sh --list` names, then moves `prerelease`.
 It never moves `stable`; the lead does that when the stage ends.
 A merge without a bump publishes nothing. Before a release, bring AGENTS.md, README.md, docs/ and commands/ in
 line with everything merged since the last tag. `merge --release` refuses the bump while `bin/`,

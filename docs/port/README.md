@@ -70,6 +70,7 @@ With `SWARMDEV_BIN` set, or in a copy with no `.git`, that is the file `binary_f
 When there is no such file, the command stops with `binary_find`'s line.
 In a git checkout with `SWARMDEV_BIN` unset, `binary_path` builds `./cmd/swarm` into `swarm` at the root when there is none there, or when a `.go` or `.txt` file under `cmd/` or `internal/`, a setting file in `bin/settings/`, or `go.mod` or `go.sum`, is newer than it.
 It runs one `find` for that on each call.
+A checkout's first build needs the network once: Go downloads the modules the binary links into its module cache, about 45 MB, and each later build reads them there.
 It builds into a file of its own beside `swarm` and renames it, so two calls at once never run half a file.
 With no go on PATH it stops in one line, and a failed build stops with Go's error and leaves the old binary unrun.
 `binary_find` itself never builds, so a hook that sources `bin/binary.sh` and calls it starts no build.
@@ -92,7 +93,7 @@ An entry that needs another command as a process of its own runs `bash <SWARMDEV
 It sets `SWARM_PROJECT` to the frame's project, so the nested `swarm.sh` finds the same project from any cwd.
 It passes on the `SWARM_GH_VIA` that `cmd/swarm/main_gh_env.go` set before the entry ran, so the nested call logs its gh calls under the same via.
 stdin, stdout, stderr and the exit code pass through unchanged.
-`bridge.go` is the one file outside the five adapters that may import `os/exec`, and `internal/layers` names it.
+`bridge.go` is the one file outside the adapters that may import `os/exec`, and `internal/layers` names it.
 `signals.go` is the one file outside them that may import `os/signal` and `syscall`, which ci_gate's queued and stop need, and `internal/layers` names it too.
 `_board-lock` (`board_lock.go`) takes and lets go of a board lock under its `ignoreStops`.
 `_state-set` (`state.go`) takes an item's lock, writes its state and lets go under it too, and `_state-write` writes under it.

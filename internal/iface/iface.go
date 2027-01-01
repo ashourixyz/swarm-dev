@@ -1,5 +1,5 @@
-// Package iface holds the five interfaces the rules packages take in place of starting a process or
-// touching a file: the agent runner, the code host, the repo, the store and the desktop. Each has
+// Package iface holds the interfaces the rules packages take in place of starting a process or
+// touching a file: the agent runner, the code host, the repo, the store, the desktop and the record. Each has
 // exactly one implementation, under internal/adapter/. The types an interface's methods take or give
 // sit here beside it.
 //
