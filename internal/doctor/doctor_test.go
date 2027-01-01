@@ -186,6 +186,7 @@ func TestChecksWithEveryPiece(t *testing.T) {
 		"ok: merge rule: permissions.allow lets swarm.sh merge run",
 		"ok: go cache: no build cached yet in /cache",
 		"ok: notification: you said on 2027-01-01 that you saw the test",
+		"ok: outside check: not installed, so nothing tells you when the lead stops. To install it, run " + OutsideInstall,
 	}
 	results := Checks(checksReady())
 	if got := checksLines(results, ""); !slices.Equal(got, want) || Exit(results) != 0 {
@@ -276,7 +277,7 @@ func TestChecksNotification(t *testing.T) {
 		f := checksReady()
 		f.Notification = c.n
 		results := Checks(f)
-		if got := results[len(results)-1].Line(); got != c.want || Exit(results) != 0 {
+		if got := results[len(results)-2].Line(); got != c.want || Exit(results) != 0 {
 			t.Errorf("%+v: exit %d and %q; want exit 0 and %q", c.n, Exit(results), got, c.want)
 		}
 	}
