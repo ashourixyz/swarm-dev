@@ -34,3 +34,5 @@ plan_parallel = 5
 max_load = 2.5
 stack_on_clash = on
 gh_api = rest
+notify_minutes = 15
+quiet_hours = 22:00-07:00

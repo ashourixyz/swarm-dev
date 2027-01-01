@@ -124,8 +124,6 @@ So two PRs that each add a setting change no shared line.
 
 `max_load` keeps new builds off a busy machine.
 While the 1-minute load average per core is over it, `swarm.sh story --strict` refuses to start a build and names the load.
-Each build started in the last minute counts as more load, as the average rises only once a build has run a while.
-The conductor then logs a `hold` line for the story with that load, and starts it once the load drops.
 Builds already running go on.
 It is `off` by default (reference-models.md § Settings).
 
@@ -135,6 +133,8 @@ Each poll costs GitHub one GraphQL read of every watched repo's open PRs, so a b
 
 `patch_batch` sets how many fixes since the tag name a patch on their own, 1 by default.
 A `loop: true` fix still names one at once ([reference-models.md § Settings](reference-models.md#settings)).
+
+`notify_minutes` (30) and `quiet_hours` (empty, for none, else such as `22:00-07:00` in local time) say how often and when a notification may come; nothing reads either yet ([reference-models.md § Settings](reference-models.md#settings)).
 
 `codex_web` sets whether a codex agent started in a pane, such as a planning pass's reviewer, may search the web.
 It is `live` by default, so a plan review can look things up, and `off` turns search off.

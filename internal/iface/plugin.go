@@ -7,8 +7,8 @@ import (
 
 // Plugin runs what the plugin's own commands start: claude, a script of a plugin copy, and an HTTP
 // read of a published file. It sits in its own file, so AgentRunner in iface.go is unchanged.
-// herdr.Runner is its one implementation (internal/adapter/herdr), since a fifth adapter would break
-// the layer table.
+// herdr.Runner is its one implementation (internal/adapter/herdr): it starts programs as the agent
+// runner does, so it needs no adapter of its own.
 type Plugin interface {
 	// Claude runs claude from PATH with call.Args, stdin /dev/null, and stdout and stderr this
 	// process's own, in a process group of its own. Once ctx ends it stops that group as call.Grace

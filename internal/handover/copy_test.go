@@ -475,3 +475,27 @@ func TestCopyTree(t *testing.T) {
 		})
 	}
 }
+
+// If a KEEP entry took notified.tsv, a new machine would count as shown what only the old one's desktop
+// showed, and its user would not hear of it: this goes red.
+func TestCopyTreeLeavesNotifiedBehind(t *testing.T) {
+	src, out := t.TempDir(), filepath.Join(t.TempDir(), "out")
+	for _, name := range []string{"events.tsv", "notified.tsv"} {
+		if err := os.WriteFile(filepath.Join(src, name), []byte("x\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, skipped, err := CopyTree(store.Files{}, Copy{Src: src, Dest: out, Label: SwarmLabel, Keep: Allowlist{Entries: Keep}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []Skip{{Path: SwarmLabel + "/notified.tsv", Why: NotKept}}; !slices.Equal(skipped, want) {
+		t.Errorf("CopyTree skipped %q, want %q", skipped, want)
+	}
+	if _, err := os.Stat(filepath.Join(out, "events.tsv")); err != nil {
+		t.Errorf("events.tsv was not copied: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(out, "notified.tsv")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("notified.tsv's stat in the copy = %v, want none there", err)
+	}
+}
