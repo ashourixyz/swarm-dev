@@ -212,9 +212,9 @@ func (fx *leadStopFx) run(t *testing.T, stdin string) leadStopResult {
 			return fx.herdrEnv
 		case leadfile.EnvPid:
 			return fx.claudePid
-		case leadStopProjectDirEnv:
+		case hookLeadProjectDirEnv:
 			return fx.projectDir
-		case leadStopHomeEnv:
+		case hookLeadHomeEnv:
 			return fx.home
 		case leadStopHerdrBinEnv:
 			return fx.herdrBin

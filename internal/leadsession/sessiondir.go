@@ -48,3 +48,31 @@ func SessionDir(store iface.Store, d Dirs) (string, bool) {
 	}
 	return real, true
 }
+
+// SessionProject returns the project whose lead's session a hook runs in, and true; or "" and false. It is
+// Project's from SessionDir's folder, whatever s.Dir holds. When that folder is in no project, as for a
+// session started above its project, it is Project's from d.Cwd, and only when leads says this session
+// leads it: a folder can hold several projects, and a second session there is not the lead. A folder that
+// is refused (a plugin copy, a linked worktree, an agent's session) is refused for good: d.Cwd is not tried.
+func SessionProject(repo iface.Repo, store iface.Store, d Dirs, s Session, leads func(project string) bool) (string, bool) {
+	start, ok := SessionDir(store, d)
+	if !ok {
+		return "", false
+	}
+	s.Dir = start
+	project, refused := leadsessionProject(repo, store, s)
+	if project != "" || refused {
+		return project, project != ""
+	}
+	d.ProjectDir = ""
+	cwd, ok := SessionDir(store, d)
+	if !ok || cwd == start {
+		return "", false
+	}
+	s.Dir = cwd
+	project, ok = Project(repo, store, s)
+	if !ok || !leads(project) {
+		return "", false
+	}
+	return project, true
+}

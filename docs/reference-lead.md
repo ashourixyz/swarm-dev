@@ -1452,8 +1452,19 @@ The lead's own stop goes on as above too, and so does a stop with no session id 
 The check comes after `stop_hook_active` and `lead_stop = off`, so a superseded session's stop logs no line under either, as any stop's does.
 
 **The lead's Stop hook reads the project the session started in.**
-The hook looks for the lead from the folder Claude Code started the session in (`CLAUDE_PROJECT_DIR`), and from the shell's current folder only when there is none.
+The hook looks for the lead in this order:
+
+1. From the folder Claude Code started the session in (`CLAUDE_PROJECT_DIR`).
+   When that names no folder, the shell's current folder (`cwd` in the hook's input) takes its place, with no check of the lead file.
+2. When the start folder is in no swarm project, from the shell's current folder.
+   A project found this way counts only when its lead file names this session as the lead.
+
 So a lead whose shell is in the plugin's copy, reading docs, still gets its own project's `next`.
+A lead started in `~/Work` that works in `~/Work/app` gets the `next` of `~/Work/app`.
+The second step needs the lead file because a parent folder can hold several projects, and another session there is not the lead.
+The session matches as in `swarm.sh lead`: by its `session_id`, or by its `CLAUDE_PID` and that process's start.
+When neither matches, or the lead file is missing or cannot be read, the hook allows the stop and logs nothing.
+An agent's session, a linked worktree and a plugin copy are refused in both steps, and a start folder that is refused ends the search.
 A folder in a plugin copy (under `plugins/cache/` or `plugins/marketplaces/` in the Claude config folder) is no lead's project: the hook allows the stop and runs no `next`.
 `hooks/user-caught-reminder.sh` finds the lead the same way.
 

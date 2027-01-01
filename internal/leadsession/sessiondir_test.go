@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
 
@@ -51,6 +52,58 @@ func TestSessionDir(t *testing.T) {
 			got, ok := SessionDir(store.Files{}, d)
 			if want := sessiondirAt(c.want, root); got != want || ok != c.ok {
 				t.Errorf("SessionDir(%+v) = %q, %v; want %q, %v", d, got, ok, want, c.ok)
+			}
+		})
+	}
+}
+
+// TestSessionProject runs SessionProject over the real store and git, on leadsessionBuild's fixture and a
+// plugin copy of its own. If the start folder stops winning over the cwd, or needs the lead check, or the
+// cwd is not tried when the start folder is in no project, or is taken with no lead check, or is tried past
+// a start folder that is refused, or is taken where it is refused itself, a case goes red.
+func TestSessionProject(t *testing.T) {
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	leadsessionBuild(t, root)
+	pluginCopy := "{root}/config/plugins/cache/p"
+	if err := os.MkdirAll(sessiondirAt(pluginCopy, root)+"/.claude/swarm", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sessiondirAt(pluginCopy, root)+leadsessionConfig, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, start, cwd string
+		s                Session
+		leads            bool   // what the lead check says
+		asked            string // the project the lead check was asked about, "" when it was not
+		want             string
+	}{
+		{name: "the start folder's project, with no lead check", start: "{root}/proj/sub", cwd: "{root}/plainproj", want: "{root}/proj"},
+		{name: "the cwd's when the start folder is in none", start: "{root}", cwd: "{root}/proj/sub", leads: true, asked: "{root}/proj", want: "{root}/proj"},
+		{name: "but not one this session does not lead", start: "{root}", cwd: "{root}/proj/sub", asked: "{root}/proj"},
+		{name: "the cwd's with no start folder, with no lead check", cwd: "{root}/proj", want: "{root}/proj"},
+		{name: "none when the cwd is in none too", start: "{root}", cwd: "{root}/plain", leads: true},
+		{name: "nor when the cwd is missing", start: "{root}", cwd: "{root}/nowhere", leads: true},
+		{name: "nor from a cwd in a linked worktree", start: "{root}", cwd: "{root}/proj-wt/sub", leads: true},
+		{name: "nor from a cwd in a plugin copy", start: "{root}", cwd: pluginCopy, leads: true},
+		{name: "nor past a start folder in a linked worktree", start: "{root}/proj-wt", cwd: "{root}/proj", leads: true},
+		{name: "nor past a start folder in a plugin copy", start: pluginCopy, cwd: "{root}/proj", leads: true},
+		{name: "nor in an agent's session", start: "{root}", cwd: "{root}/proj", s: Session{Agent: "builder-a"}, leads: true},
+		{name: "nor in one with a gh caller", start: "{root}", cwd: "{root}/proj", s: Session{GhCaller: "builder-a"}, leads: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			asked := ""
+			got, ok := SessionProject(git.Repo{}, store.Files{},
+				Dirs{Cwd: sessiondirAt(c.cwd, root), ProjectDir: sessiondirAt(c.start, root), ConfigDir: root + "/config"},
+				c.s, func(project string) bool { asked = project; return c.leads })
+			if want := sessiondirAt(c.want, root); got != want || ok != (want != "") {
+				t.Errorf("SessionProject = %q, %v; want %q", got, ok, want)
+			}
+			if want := sessiondirAt(c.asked, root); asked != want {
+				t.Errorf("the lead check was asked about %q; want %q", asked, want)
 			}
 		})
 	}

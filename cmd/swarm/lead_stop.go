@@ -13,14 +13,12 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
-	"github.com/redscaresu/swarm-dev/internal/agentenv"
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/events"
 	"github.com/redscaresu/swarm-dev/internal/hookinput"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/leadfile"
-	"github.com/redscaresu/swarm-dev/internal/leadsession"
 	"github.com/redscaresu/swarm-dev/internal/leadstop"
 	"github.com/redscaresu/swarm-dev/internal/panes"
 )
@@ -63,13 +61,6 @@ const (
 	leadStopHerdrProgram = "herdr"
 )
 
-// The environment the session folder is found from (leadsession.SessionDir).
-const (
-	leadStopProjectDirEnv = "CLAUDE_PROJECT_DIR"
-	leadStopConfigDirEnv  = "CLAUDE_CONFIG_DIR"
-	leadStopHomeEnv       = "HOME"
-)
-
 var (
 	errLeadStopOutsideHerdr = errors.New("_lead-stop: HERDR_ENV is not 1, so there is no herdr to ask")
 	errLeadStopDeadline     = errors.New("_lead-stop: the deadline has passed")
@@ -96,7 +87,7 @@ func init() {
 // leadStop is the _lead-stop entry: hooks/lead-stop.sh's decision from its JSON read to its verdict,
 // run as `_lead-stop <plugin root> <pwd>` with the hook's JSON on stdin, <pwd> the hook's folder. It
 // needs no frame. The hook runs it past its agent gate, and the entry finds the project itself
-// (leadStopProject), as the hook's lead_project "$(session_dir <cwd>)" found it. It runs the root's
+// (hookLead), from the input's cwd as the hook's read -r left it, else <pwd>. It runs the root's
 // swarm.sh through the bridge, so the frame it makes names the root as its home and the project as its
 // project. The hook's functions these comments name (swarm(), within, allow(), board(), fresh_step,
 // live() and the rest) are the bash hooks/lead-stop.sh of v0.40.0, the last before the hook ran this
@@ -105,7 +96,7 @@ func init() {
 // It does what that hook did, in order:
 //   - stdin as the hook's python3 reads it (hookinput.Fields). An input that python3 would fail
 //     on, or a stop_hook_active of true, allows the stop with no line.
-//   - The project (leadStopProject). A session that is no lead's allows with no line.
+//   - The project (hookLead). A session that is no lead's allows with no line.
 //   - The root's swarm.sh not executable allows with no line.
 //   - The deadline (leadstop.Deadline). A sleep scale bin/swarm.sh refuses gets the 1 s floor, as
 //     the hook's perl read it, and the swarm.sh call after it refuses that scale, which allows,
@@ -126,7 +117,8 @@ func init() {
 //
 // Every swarm.sh, git and herdr call runs under the deadline, and one past it allows. At the deadline
 // the bridge kills swarm.sh's process group, as the hook's within does, so no swarm.sh of a turn
-// end runs on. The project lookup's git runs before the deadline is set, under leadsession's own bound.
+// end runs on. The project lookup's git and ps run before the deadline is set, each
+// under its own bound.
 //
 // It exits 0 on every path but wrong arguments, which exit leadStopUsageExit with one line.
 func leadStop(c *call, d leadStopDeps) int {
@@ -142,7 +134,12 @@ func leadStop(c *call, d leadStopDeps) int {
 	if v.Fails(hookinput.KeyCwd) || v.StopHookActive {
 		return 0
 	}
-	project, ok := leadStopProject(d, hookinput.ShellRead(v.Cwd), c.args[1])
+	cwd := hookinput.ShellRead(v.Cwd)
+	if cwd == "" {
+		cwd = c.args[1]
+	}
+	lead := hookLead{store: d.store, repo: d.repo, agents: d.agents, getenv: d.getenv, session: v.SessionID}
+	project, ok := lead.project(cwd)
 	if !ok {
 		return 0
 	}
@@ -157,24 +154,6 @@ func leadStop(c *call, d leadStopDeps) int {
 	}
 	r.deadline = deadline
 	return r.decide()
-}
-
-// leadStopProject is the project whose lead's session this is, and true; or "" and false for a
-// session that is no lead's. The session folder is leadsession.SessionDir's: CLAUDE_PROJECT_DIR when it
-// names a folder, else cwd (the input's, as the hook's read -r left it), else pwd, refused in a plugin
-// copy. The project is leadsession.Project's from that folder and the agent, gh caller and project
-// settings.
-func leadStopProject(d leadStopDeps, cwd, pwd string) (string, bool) {
-	if cwd == "" {
-		cwd = pwd
-	}
-	dir, ok := leadsession.SessionDir(d.store, leadsession.Dirs{Cwd: cwd, ProjectDir: d.getenv(leadStopProjectDirEnv),
-		ConfigDir: d.getenv(leadStopConfigDirEnv), Home: d.getenv(leadStopHomeEnv)})
-	if !ok {
-		return "", false
-	}
-	return leadsession.Project(d.repo, d.store, leadsession.Session{Dir: dir, Agent: d.getenv(agentenv.SwarmAgent),
-		GhCaller: d.getenv(agentenv.SwarmGhCaller), Project: d.getenv(agentenv.SwarmProject)})
 }
 
 // leadStopRun is one run of the entry past its gate.

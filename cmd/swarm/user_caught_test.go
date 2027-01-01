@@ -53,17 +53,17 @@ func TestUserCaught(t *testing.T) {
 		{"an input that is no JSON falls back to the pwd", "not json", proj, nil, true},
 		{"an input with no cwd falls back to the pwd", `{"prompt":"go on"}`, proj, nil, true},
 		{"the input's cwd is used untrimmed", input(spaced), other, nil, true},
-		{"CLAUDE_PROJECT_DIR before the input's cwd", input(other), other, map[string]string{userCaughtProjectDirEnv: proj}, true},
+		{"CLAUDE_PROJECT_DIR before the input's cwd", input(other), other, map[string]string{hookLeadProjectDirEnv: proj}, true},
 		{"the project setting as given", input(other), other, map[string]string{agentenv.SwarmProject: proj}, true},
 		{"a Claude agent's session", input(proj), proj, map[string]string{agentenv.SwarmAgent: "builder-a"}, false},
 		{"an agent's gh caller", input(proj), proj, map[string]string{agentenv.SwarmGhCaller: "builder-a"}, false},
 		{"a session in a plugin copy", input(cache), cache, nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			for _, name := range []string{agentenv.SwarmAgent, agentenv.SwarmGhCaller, agentenv.SwarmProject, userCaughtProjectDirEnv} {
+			for _, name := range []string{agentenv.SwarmAgent, agentenv.SwarmGhCaller, agentenv.SwarmProject, hookLeadProjectDirEnv} {
 				t.Setenv(name, tc.env[name])
 			}
-			t.Setenv(userCaughtConfigDirEnv, config)
+			t.Setenv(hookLeadConfigDirEnv, config)
 			want := ""
 			if tc.reminds {
 				want = userCaughtReminder + "\n"
