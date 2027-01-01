@@ -66,4 +66,6 @@ CFG_max_load=2.5
 SRC_max_load=edge-every-key:33
 CFG_stack_on_clash=on
 SRC_stack_on_clash=edge-every-key:34
+CFG_gh_api=rest
+SRC_gh_api=edge-every-key:35
 exit 0

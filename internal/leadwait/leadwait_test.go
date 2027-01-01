@@ -234,11 +234,11 @@ func TestHeadsPassEvery(t *testing.T) {
 	}
 }
 
-// RATE_WAIT 90 s with 30 s left pauses 30 s.
+// RATE_WAIT 90 s, both budgets spent, with 30 s left pauses 30 s.
 func TestBackoffNeverPastTheTimeout(t *testing.T) {
 	g := leadwaitTestNew(t)
 	g.setting.Timeout = "30000"
-	g.write(".swarm/gh-rate", "10 5000 "+strconv.Itoa(leadwaitTestStart+85)+"\n")
+	g.write(".swarm/gh-rate", "10 5000 "+strconv.Itoa(leadwaitTestStart+85)+"\ngraphql 10 5000 "+strconv.Itoa(leadwaitTestStart+900)+"\n")
 	g.run()
 	if len(g.pauses) == 0 || g.pauses[0] != 30*time.Second {
 		t.Errorf("pauses = %v, want 30s first", g.pauses)
