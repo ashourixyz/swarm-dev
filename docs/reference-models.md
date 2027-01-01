@@ -335,12 +335,7 @@ The table in [the guide](method.md) lists every key. The rules the table leaves 
   `swarm.sh config go_cache_gb` prints the value in force.
   Any other value stops `swarm.sh` with the file and line.
 - `gh_api` (default `graphql`): `auto`, `graphql` or `rest`: which of GitHub's two hourly budgets a read spends, where the read has both a GraphQL and a REST form.
-  These reads follow it:
-  - `watch`'s polls
-  - `wait-pr`'s polls, merge's own wait for CI among them
-  - the check of its head that `merge` and `swarm.sh ready` make
-  - the lists of open PRs behind `next`'s `queued:` and `unlisted:` lines, `swarm.sh stalls` and `wait --lead`'s heads pass
-
+  Three reads follow it: `watch`'s polls, `wait-pr`'s polls (merge's own wait for CI among them) and the check of its head that `merge` and `swarm.sh ready` make.
   `graphql` reads by GraphQL, and by REST while GraphQL has under 2% of its limit left.
   `rest` reads by REST, and by GraphQL while REST has under 2% left.
   `auto` reads by the budget with the larger share left. A loop starts on GraphQL and changes only when the other budget's share is at least 10 points above, so it does not flip from one poll to the next.
