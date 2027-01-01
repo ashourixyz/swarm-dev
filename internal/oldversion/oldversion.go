@@ -1,7 +1,9 @@
 // Package oldversion finds the agents still running an older plugin than the one installed, for
 // swarm.sh status. herdr's agent list carries no version, but every events.tsv line ends with its
 // writer's version=<v>, and its fourth column is the writer's herdr pane. So an agent's version is the
-// version= of the last line swarm.sh wrote from its pane. A line a hook wrote is left out of it: with two
+// version= of the last line swarm.sh wrote from its pane, or the version recorded for it under the
+// versions folder (by its start, or by the swarm.sh upgrade that moved it) when that was written later.
+// A line a hook wrote is left out of it: with two
 // swarm-dev installs enabled, the other install's hooks write from the same pane with their own version.
 //
 // It reads through the store and starts nothing. The binary's _old-version entry
@@ -15,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/eventsoutcome"
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -31,8 +34,10 @@ const manifest = "/.claude-plugin/plugin.json"
 // versionField is the key of an events.tsv line's tail field that names its writer's version.
 const versionField = "version"
 
-// The columns of an events.tsv line a hook is told apart by: its command and its target.
+// The columns of an events.tsv line read before its pane: its time, and the two a hook is told apart
+// by, its command and its target.
 const (
+	timeColumn    = 0
 	commandColumn = 1
 	targetColumn  = 2
 )
@@ -77,12 +82,13 @@ const twoInstalls = ": more than one swarm-dev install may be enabled (claude pl
 
 // Input is what Lines reads.
 type Input struct {
-	State  string // STATE_DIR, the tab records of the panes this project opened
-	Events string // EVENTS_LOG, the project's events.tsv
-	Home   string // the plugin root, whose plugin.json holds the installed version
-	Agents string // the text of `herdr agent list`
-	Log    string // AGENTS_LOG, the agents.tsv that records each agent's Claude session
-	Claude string // the text of `claude agents --json`, "" when that call failed
+	State    string // STATE_DIR, the tab records of the panes this project opened
+	Events   string // EVENTS_LOG, the project's events.tsv
+	Versions string // VERSIONS_DIR, one file per agent name: the version it last started on or was moved to
+	Home     string // the plugin root, whose plugin.json holds the installed version
+	Agents   string // the text of `herdr agent list`
+	Log      string // AGENTS_LOG, the agents.tsv that records each agent's Claude session
+	Claude   string // the text of `claude agents --json`, "" when that call failed
 }
 
 // Lines is one line per agent on an older version than the installed one, sorted by agent name:
@@ -90,6 +96,11 @@ type Input struct {
 // line for each pair of versions where a counted agent's last hook line is on another version than its
 // last swarm.sh line, sorted: `hooks on <v>, swarm.sh on <w>: more than one swarm-dev install may be
 // enabled (claude plugin list)`. It names no upgrade, which cannot fix it.
+//
+// An agent's version is its last swarm.sh line's, or the one recorded for it under Versions when that
+// line was not logged after the record was written. A hook line not logged after the record is from
+// before the agent's start or move, so it is compared with nothing. An agent with no record is read
+// from its lines alone.
 //
 // An agent counts when herdr lists it in a pane this project opened (panes.PaneRecords over State).
 // Its name is herdr's, or the tab record's when herdr gives none. A retired agent (retire_agent's
@@ -143,8 +154,17 @@ func Lines(st iface.Store, in Input) ([]string, error) {
 		if retired(name) || gone(st, in, name) {
 			continue
 		}
-		v, found := own[r.Pane]
-		if h := hooks[r.Pane]; found && v != "" && h != "" && h != v {
+		last, found := own[r.Pane]
+		v, h := last.version, hooks[r.Pane].version
+		if rec, at, ok := recorded(st, in.Versions, name); ok {
+			if !last.at.After(at) {
+				v = rec
+			}
+			if !hooks[r.Pane].at.After(at) {
+				h = ""
+			}
+		}
+		if found && v != "" && h != "" && h != v {
 			differ["hooks on "+h+", swarm.sh on "+v+twoInstalls] = true
 		}
 		if !found || !older(v, installed) {
@@ -221,11 +241,30 @@ func gone(st iface.Store, in Input, name string) bool {
 	return ok && s.Status == sessions.StateGone
 }
 
-// lastVersions is the version= of the last events.tsv line written from each pane in keep, "" for a
-// last line with none: own over the lines swarm.sh wrote, hooks over the lines a hook wrote (hookLine).
+// recorded is the version in name's file under dir and when it was written, and false when there is no
+// such file, or it cannot be read or is empty.
+func recorded(st iface.Store, dir, name string) (string, time.Time, bool) {
+	file := dir + "/" + name
+	info, err := st.Stat(file)
+	if err != nil {
+		return "", time.Time{}, false
+	}
+	data, err := st.ReadFile(file)
+	v := strings.TrimSpace(string(data))
+	return v, info.ModTime(), err == nil && v != ""
+}
+
+// logged is what one events.tsv line says of its writer: its version=, "" for none, and its time, to
+// the second, the zero time when it cannot be read.
+type logged struct {
+	version string
+	at      time.Time
+}
+
+// lastVersions is the last events.tsv line written from each pane in keep: own over the lines swarm.sh wrote, hooks over the lines a hook wrote (hookLine).
 // A pane with no such line has no entry in that map. A missing file is no line.
-func lastVersions(st iface.Store, path string, keep map[string]bool) (own, hooks map[string]string, err error) {
-	own, hooks = map[string]string{}, map[string]string{}
+func lastVersions(st iface.Store, path string, keep map[string]bool) (own, hooks map[string]logged, err error) {
+	own, hooks = map[string]logged{}, map[string]logged{}
 	data, err := st.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return own, hooks, nil
@@ -242,7 +281,8 @@ func lastVersions(st iface.Store, path string, keep map[string]bool) (own, hooks
 		if hookLine(cols) {
 			last = hooks
 		}
-		last[cols[paneColumn]] = eventsoutcome.Fields(cols)[versionField]
+		at, _ := time.Parse(time.RFC3339, cols[timeColumn])
+		last[cols[paneColumn]] = logged{eventsoutcome.Fields(cols)[versionField], at}
 	}
 	return own, hooks, nil
 }

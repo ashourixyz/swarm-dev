@@ -224,3 +224,25 @@ func TestStatusArmsUpgradeLines(t *testing.T) {
 		}
 	}
 }
+
+// If status read an agent's version from its last line alone, or looked for its record in another folder
+// than an upgrade writes it to, an agent the upgrade moved would still be named as old: this goes red. So
+// it does if a line logged on an older version after the record went unnamed.
+func TestStatusArmsUpgradedAgent(t *testing.T) {
+	fx := statusArmsSetup(t)
+	line := func(at time.Time) string {
+		return at.UTC().Format(time.RFC3339) + "\tstory\ta1\tw:p1\tok ~~ version=0.0.1\n"
+	}
+	before, after := line(time.Now().Add(-time.Hour)), line(time.Now().Add(time.Hour))
+	nextArmsWrite(t, fx.proj+"/.swarm/events.tsv", before)
+	nextArmsWrite(t, fx.proj+"/.swarm/versions/a1", statusArmsInstalled(t)+"\n")
+	s := statusArmsWire(t, fx, "120", io.Discard, [3]string{"a1", "idle", "w:p1"})
+	if got := s.upgradeLines(""); got != "" {
+		t.Errorf("a1 moved to the installed version after its last line: %q; want no line", got)
+	}
+	nextArmsWrite(t, fx.proj+"/.swarm/events.tsv", before+after)
+	want := "  old version: a1 on 0.0.1 (installed " + statusArmsInstalled(t) + "), exit: swarm.sh upgrade\n"
+	if got := s.upgradeLines(""); got != want {
+		t.Errorf("a1 ran 0.0.1 after its record: %q; want %q", got, want)
+	}
+}

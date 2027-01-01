@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 )
@@ -108,6 +109,55 @@ func TestLinesByPane(t *testing.T) {
 				t.Fatal(err)
 			}
 			in.Agents = `{"result":{"agents":[{"name":"b1","pane_id":"w1:p1"},{"name":"a1","pane_id":"w1:p2"},{"name":"c1","pane_id":"w1:p3"}]}}`
+			got, err := Lines(store.Files{}, in)
+			if err != nil {
+				t.Fatalf("Lines: %v", err)
+			}
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("Lines = %q; want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// If Lines read an agent's version from its last line alone, an agent swarm.sh upgrade moved would read as
+// old until it ran a command: the first case goes red. If the record won over every line, an agent that
+// runs an older swarm.sh after it would go unnamed: the second does. If a hook line from before the move
+// were still compared, the move itself would read as two installs: the last but one does. The record of b1
+// is written at 10:00:00.5, its lines at the times each case gives.
+func TestLinesRecordedVersion(t *testing.T) {
+	const older = "0.40.0"
+	at := func(clock, line string) string { return "2026-12-15T" + clock + "Z" + line[strings.Index(line, "\t"):] }
+	own := func(clock, version string) string { return at(clock, oldversionTestLine("story", "b1", "ok", version)) }
+	hook := func(clock, version string) string {
+		return at(clock, oldversionTestLine("lead-stop", "-", "allowed", version))
+	}
+	named := "old version: b1 on 0.40.0 (installed 0.47.2), exit: swarm.sh upgrade"
+	cases := []struct {
+		name, record string
+		events, want []string
+	}{
+		{"moved after its last line", oldversionTestInstalled, []string{own("09:00:00", older)}, []string{}},
+		{"an older line after the record", oldversionTestInstalled, []string{own("09:00:00", older), own("10:00:01", older)}, []string{named}},
+		{"a line in the record's second", oldversionTestInstalled, []string{own("10:00:00", older)}, []string{}},
+		{"a record that is itself old", older, []string{own("09:00:00", "0.39.0")}, []string{named}},
+		{"an empty record", "", []string{own("09:00:00", older)}, []string{named}},
+		{"a hook line from before the move", oldversionTestInstalled, []string{own("09:00:00", older), hook("09:00:01", older)}, []string{}},
+		{"a hook line after the move", oldversionTestInstalled, []string{own("09:00:00", older), hook("10:00:01", "0.32.0")},
+			[]string{"hooks on 0.32.0, swarm.sh on 0.47.2: more than one swarm-dev install may be enabled (claude plugin list)"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			in := oldversionTestInput(t, c.events)
+			in.Versions = t.TempDir()
+			file := filepath.Join(in.Versions, "b1")
+			if err := os.WriteFile(file, []byte(c.record+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			written := time.Date(2026, 12, 15, 10, 0, 0, int(500*time.Millisecond), time.UTC)
+			if err := os.Chtimes(file, written, written); err != nil {
+				t.Fatal(err)
+			}
 			got, err := Lines(store.Files{}, in)
 			if err != nil {
 				t.Fatalf("Lines: %v", err)
