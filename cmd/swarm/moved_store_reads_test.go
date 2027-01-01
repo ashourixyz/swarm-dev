@@ -366,6 +366,9 @@ func (f movedStoreReadsFix) start(t *testing.T, root, name string, row movedStor
 	if ctx.Err() != nil {
 		got.wrong = append(got.wrong, "it still ran after "+movedStoreReadsBound.String())
 	}
+	if got.code == 126 || got.code == 127 { // sh's own, for a program it could not start
+		got.wrong = append(got.wrong, "it never started: "+got.said)
+	}
 	_ = held.SetReadDeadline(time.Now().Add(movedStoreReadsBound))
 	if _, err := io.Copy(io.Discard, held); err != nil {
 		got.wrong = append(got.wrong, "a process it started still ran "+movedStoreReadsBound.String()+" after it ended")

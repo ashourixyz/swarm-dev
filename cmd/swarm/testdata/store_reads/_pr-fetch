@@ -1,4 +1,4 @@
 safe: it fetches from a folder of the test's
-args: merge o/proj 5 ${HEAD} main 1 20 5
+args: merge o/proj 5 ${HEAD} main 1 60 60
 makes: proj/.git/refs/swarm/dropped-lines/5-1/base
 makes: proj/.git/refs/swarm/dropped-lines/5-1/head
