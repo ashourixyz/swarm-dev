@@ -1467,6 +1467,10 @@ A story or epic the base already tracks passes all of these.
 A story with no `kind:` counts too, since it is built as code.
 No plan wrote a story when no `/plan-epic` run's `.swarm/<epic>/lead.json` names it and the PR is not its epic's `scope-<epic>`.
 The warning skips a `fix: true` story and one whose body links the GitHub issue it was filed from.
+`open` also warns on stderr for each relative Markdown link to a file the PR deletes or moves away, and still opens the PR: `warning: <file>:<line> links to <deleted file>, exit: change that link in a PR that merges first`.
+It reads the worktree's tracked `.md` files and the root `llms.txt`, and skips a link inside a code fence.
+A board-only PR skips the docs tests on its head, so without the warning such a link first fails in the merge queue.
+`finish` and `drop` print it too, as they open their board PR the same way.
 Each git or gh call it makes stops after 60 seconds when it reaches origin or GitHub (`SWARM_BOARD_PR_WAIT`), or after 600 when it is local, the signed commit included (`SWARM_BOARD_PR_LOCAL_WAIT`), and then fails as a failed call does, except where that would pass a check: there it stops with `cannot tell`.
 A call whose failure has no message of its own, such as `git worktree prune` in `done`, ends the command with exit 142 and no message when it runs out of time.
 A Ctrl-C, or a TERM or HUP, kills the call under way and ends the command, with exit 130, 143 or 129.
