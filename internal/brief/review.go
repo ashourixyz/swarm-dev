@@ -130,7 +130,7 @@ const reviewRefusedMerge = "When Claude Code itself denies your merge, the comma
 	"quoting the denial, with one more line under the first, on a line of its own:\n" +
 	"`" + next.WaitRefusedLine + " <the reason it gave>`\n" +
 	"That line puts the PR on the user's list. A stop the swarm can act on never gets it: a refusal\n" +
-	"`swarm.sh merge` printed, a red check, a conflict, a moved head, or any other stop this brief names.\n"
+	"merge itself printed, a red check, a conflict, a moved head, or any other stop this brief names.\n"
 
 // reviewStory is story's touches: and repo: as fm reads them and its **Done when** items as
 // story_items prints them, each as $( ) gave it, trailing newlines cut. A read that fails leaves its part
