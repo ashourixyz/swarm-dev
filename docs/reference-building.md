@@ -1483,3 +1483,21 @@ When that read is the one that dates a row, the row says `age not known`.
 It reads no agent's pane and works out no next step, and it asks GitHub nothing that `swarm.sh status` does not.
 It writes nothing: no line in events.tsv and no file in the project.
 An argument it does not know exits 2 with the usage.
+
+**`swarm.sh waits --since <time>`**
+Sum up what happened while you were away, in three parts: what merged, what was held or escalated, and what came to wait on you.
+`<time>` is a duration back from now (`8h`, `90m`), a day (`2027-01-01`, from its local midnight) or a local minute (`2027-01-01T18:00`).
+Any other text, and a time in the future, exits 2 with the usage.
+
+- Merged has one line for each item, with its PR's URL when a `review` line in `.swarm/events.tsv` names it.
+  It counts each `merge` line with outcome `ok`, and each merge you made yourself, which `reconcile` logs as `ok (finished by its PR)`.
+  A merge that was refused, held or left unconfirmed is not listed.
+- Held or escalated has each story whose lead hold was set or released since the time, with the hold's reason or that it was released.
+  A story that moved to a stronger model reads `stepped up to a stronger model`, and one whose last build failed reads `handed to the lead, to reset or drop`, also when it has since been reset or has left the board.
+  The holds a conductor makes to pace its builds are one count, since none of them lifts a lead hold.
+- Came to wait on you has the rows of `swarm.sh waits` whose wait began at the time or after it.
+  Rows whose age is not known are counted in a line of their own, blocked stories among them, since any of them may be new.
+
+A part with no row says `none since <time>`.
+When `.swarm/events.tsv` starts after the time or cannot be read, each part says that instead, as `not known: ...`, or as `there may be more: ...` under the rows it has.
+This form asks GitHub nothing, so each PR's row ends `(ready: not checked)`, and its last line names `swarm.sh waits`.
