@@ -79,7 +79,7 @@ func init() {
 func waitsCmd(c *call) int {
 	signalsIgnorePipe() // a reader that stops early leaves the run to its cleanup, as status does
 	if len(c.args) == 0 {
-		return waitsReport(c, waitsHeading, waitsReadyRows)
+		return waitsReport(c, waitsHeading, nil)
 	}
 	f, ok := waitsForms[c.args[0]]
 	if !ok {
@@ -101,9 +101,10 @@ func waitsBadUsage(c *call) int {
 	return c.die(exitUsage, usage)
 }
 
-// waitsReport prints heading, then the rows pick gives for the run's, then the line that names each read the
-// deadline cut, pick's own included. It exits 0, and 1 when the deadline cannot start.
-func waitsReport(c *call, heading string, pick func(*statusWire, []waitsRow) []waitsRow) int {
+// waitsReport prints heading, then the rows pick keeps, as status prints them, then the line that names each
+// read the deadline cut. With a nil pick it keeps every row and checks each PR (waitsReadyRows). It exits 0, and
+// 1 when the deadline cannot start.
+func waitsReport(c *call, heading string, pick func([]waitsRow) []waitsRow) int {
 	s := &statusWire{c: c}
 	ctx, stop := signalsReportCatch(context.Background(), s.remove, os.Exit)
 	defer stop()
@@ -120,7 +121,13 @@ func waitsReport(c *call, heading string, pick func(*statusWire, []waitsRow) []w
 			s.waitsLogins(agents)
 		}
 	}
-	out := heading + "\n" + status.WaitingRows(waitsText(pick(s, s.waitsRows(agents))), "") + "\n"
+	rows := s.waitsRows(agents)
+	if pick == nil {
+		rows = waitsReadyRows(s, rows)
+	} else {
+		rows = pick(rows)
+	}
+	out := heading + "\n" + status.WaitingRows(waitsText(rows), "") + "\n"
 	if cut, err := window.Skipped(s.w.base); err == nil && cut != "" {
 		out += "\n" + cut + "\n"
 	}
