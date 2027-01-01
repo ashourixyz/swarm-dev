@@ -1332,7 +1332,7 @@ var movedWaitTold = map[string]string{
 }
 
 // tell reads a Claude builder's state from its session and never herdr's: it sends an idle one the file,
-// queues for a busy one, and refuses one waiting, gone or unread, or one of another project's. herdr
+// queues for a busy one, one waiting on a prompt or one unread, and refuses one gone or of another project's. herdr
 // answers for a builder with no session. A turn that stopped on an API error takes the tell while its
 // session reads busy. If tell takes one's word for the other's, or types into a builder it should not, a
 // case goes red.
@@ -1348,19 +1348,20 @@ func TestMovedWaitTell(t *testing.T) {
 	}
 	screen := func(s string) files { return files{"claude.json": busy, "screen": s} }
 	const told, queued = "told s1", "queued: s1 (busy); delivered when its turn ends, so do not tell it again"
+	const waits, none = "queued: s1 (waiting on ", "queued: s1 (no state); "
 	const kinds = "findings, nudge or resume, not "
 	stub := movedWaitStubFile(t)
 	for _, tc := range []struct {
-		name, want string // told, queued, or a part of the refusal
+		name, want string // told, queued, the start of another queued: line, or a part of the refusal
 		files      files
 		args       []string // after s1, FILE the findings; findings FILE by default
 	}{
 		{"idle, herdr working", told, files{"agents.json": agents("working")}, nil},
 		{"busy, herdr done", queued, files{"claude.json": busy, "agents.json": agents("done")}, nil},
-		{"waiting", "waiting on permission prompt", files{"claude.json": movedWaitSessions("sess=waiting:permission prompt")}, nil},
+		{"waiting", waits + "permission prompt); ", files{"claude.json": movedWaitSessions("sess=waiting:permission prompt")}, nil},
 		{"gone", "gone", files{"claude.json": "[]"}, nil},
-		{"a state it does not know", "(unknown)", files{"claude.json": movedWaitSessions("sess=compacting")}, nil},
-		{"a listing that fails", "(unknown)", files{"claude.json": "-"}, nil},
+		{"a state it does not know", none + "Claude Code gives no state for its session (unknown)", files{"claude.json": movedWaitSessions("sess=compacting")}, nil},
+		{"a listing that fails", none + "Claude Code gives no state for its session (unknown)", files{"claude.json": "-"}, nil},
 		{"a nudge", told, nil, []string{"nudge", "FILE"}},
 		{"a resume", told, nil, []string{"resume", "FILE"}},
 		{"no kind", kinds + "''", nil, []string{}},
@@ -1373,8 +1374,8 @@ func TestMovedWaitTell(t *testing.T) {
 		{"no session, herdr idle", told, codex("idle"), nil},
 		{"no session, herdr done", told, codex("done"), nil},
 		{"no session, herdr working", queued, codex("working"), nil},
-		{"no session, herdr blocked", "waiting on a prompt", codex("blocked"), nil},
-		{"no session, no herdr status", "herdr gives no state for it (unknown)", codex(""), nil},
+		{"no session, herdr blocked", waits + "a prompt); ", codex("blocked"), nil},
+		{"no session, no herdr status", none + "herdr gives no state for it (unknown)", codex(""), nil},
 		{"an API stop", told, screen(movedWaitAPIStop), nil},
 		{"no API stop", queued, screen("⏺ Waiting on the builders.\n\n> \n"), nil},
 		{"a reply that quotes an API error", queued, screen("⏺ The log said:\n  API Error: Connection dropped (ECONNRESET)\n\n> \n"), nil},
@@ -1405,7 +1406,11 @@ func TestMovedWaitTell(t *testing.T) {
 					t.Errorf("exit %d, %q, sent %q; want them queued; stderr %q", code, out, sent, errs)
 				}
 			default:
-				if code != 1 || !strings.Contains(errs, tc.want) || sent != "" {
+				if strings.HasPrefix(tc.want, "queued: ") {
+					if code != 0 || !strings.HasPrefix(out, tc.want) || sent != "" {
+						t.Errorf("exit %d, %q, sent %q; want them queued with %q; stderr %q", code, out, sent, tc.want, errs)
+					}
+				} else if code != 1 || !strings.Contains(errs, tc.want) || sent != "" {
 					t.Errorf("exit %d, stderr %q, sent %q; want it refused with %q", code, errs, sent, tc.want)
 				}
 			}
@@ -1426,8 +1431,8 @@ func TestMovedWaitTellCheckReadsNoState(t *testing.T) {
 		t.Fatalf("exit %d, %q, stderr %q; want the tell queued", code, out, errs)
 	}
 	f.write(t, map[string]string{"proj/.swarm/agents.tsv": "2026-10-15\tcode\ts1\tcodex\tgpt\thigh\t-\n", "agents.json": movedWaitAgents("s1  w:1")})
-	if code, _, errs, _ := f.start(t, nil, "tell", "s1", "nudge", f.root+"/findings.md"); code != 1 || !strings.Contains(errs, "(unknown)") {
-		t.Errorf("the tell with no state exited %d, stderr %q; want it refused", code, errs)
+	if code, out, errs, _ := f.start(t, nil, "tell", "s1", "nudge", f.root+"/findings.md"); code != 0 || !strings.HasPrefix(out, "queued: s1 (no state); ") {
+		t.Errorf("the tell with no state exited %d, %q, stderr %q; want it queued", code, out, errs)
 	}
 	// Two more looks: the one under way may have read the state before it went.
 	for looks, last, until := 0, f.read("proj/.swarm/tells/s1.later"), time.Now().Add(movedWaitAtOnce); looks < 2; time.Sleep(20 * time.Millisecond) {
