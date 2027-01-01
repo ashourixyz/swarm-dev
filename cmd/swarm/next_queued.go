@@ -5,11 +5,15 @@ package main
 // (watch.go); this file gives them next's reads. Each read keeps to the report's deadline: one cut there
 // is named in the skip file, and a not checked: line stands where its queued: lines would. A repo's
 // origin and its PR list go through the report cache, so a second next soon after asks GitHub neither.
+// The list is GraphQL's or REST's, as gh_api's rule gives (rateBackoffREST), and REST's too when GitHub's
+// hourly limit refused GraphQL's. REST's has no mergeable state, so each PR about to get a line is read for it.
 
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"slices"
@@ -19,9 +23,11 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
 	"github.com/redscaresu/swarm-dev/internal/base"
 	"github.com/redscaresu/swarm-dev/internal/clock"
+	"github.com/redscaresu/swarm-dev/internal/ghrest"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/merge"
 	"github.com/redscaresu/swarm-dev/internal/reportcache"
+	"github.com/redscaresu/swarm-dev/internal/watch"
 )
 
 const (
@@ -29,6 +35,8 @@ const (
 	nextQueuedAge  = "ci_gate age"   // and one PR's read of how long it has been green
 	nextQueuedSeen = "/watch-seen"   // the heads watch or a tell sent their conductor, under the tab records
 	nextQueuedSent = "queued "       // starts a watch-seen line for one
+	nextQueuedGQL  = "gh pr list"    // the list's read by GraphQL, as a not checked: line names it
+	nextQueuedREST = "gh api"        // and each read by REST
 	nextQueuedPRs  = `.[] | select((.headRefName | startswith("story/")) and .mergeable == "MERGEABLE") | "\(.number) \(.headRefOid) \(.headRefName)"`
 )
 
@@ -94,11 +102,16 @@ func (q nextQueued) repos(names []string) (repos, lines []string) {
 // watch-seen says their conductor was told of. A list gh cannot give is a warning on stderr, and one cut
 // a not checked: line.
 func (q nextQueued) prs(repo string, heads []string) []string {
-	rows, code, cut := q.gh(nextQueuedList(repo), q.c.stderr)
-	if cut {
-		return []string{"not checked: " + repo + "'s open PRs waiting for a review (gh pr list " + q.cutAt() + ")"}
+	h := &nextQueuedHost{q: q}
+	rows, rest, ok := q.list(h, repo)
+	if h.cut {
+		read := nextQueuedGQL
+		if rest {
+			read = nextQueuedREST
+		}
+		return []string{"not checked: " + repo + "'s open PRs waiting for a review (" + read + " " + q.cutAt() + ")"}
 	}
-	if code != 0 {
+	if !ok {
 		q.w.warnNow("warning: gh cannot list " + repo + "'s open PRs, so which of them wait for a review is unknown")
 		return nil
 	}
@@ -115,25 +128,74 @@ func (q nextQueued) prs(repo string, heads []string) []string {
 		if err != nil {
 			continue
 		}
-		if line := q.line(repo, n, f[1], f[2]); line != "" {
+		line, cut := q.line(repo, n, f[1], f[2])
+		if rest && line != "" && !cut {
+			if said, ok := q.mergeable(repo, n, f[1], f[2]); !ok {
+				line = said
+			}
+		}
+		if line != "" {
 			out = append(out, line)
 		}
 	}
 	return out
 }
 
-// line is the watch entry's queued: line for the PR, or a not checked: line when its ci_gate age was cut.
-func (q nextQueued) line(repo string, n int, sha, branch string) string {
-	cut := false
-	line := (&watchWire{c: q.c}).queued(repo, n, sha, branch, func() string {
+// list is repo's open story PRs through h, `<number> <head> <branch>` each, whether REST gave them, and
+// whether they were read: GraphQL's the mergeable ones, and REST's all of them.
+func (q nextQueued) list(h *nextQueuedHost, repo string) (rows string, rest, ok bool) {
+	ctx := q.c.readCtx()
+	res, rest := nextQueuedOpen(h, repo).ListOr(ctx, rateBackoffREST(q.c), func() iface.GhResult { return h.Run(ctx, nextQueuedList(repo)...) })
+	_, _ = q.c.stderr.Write(res.Stderr)
+	if res.Exit != 0 {
+		return "", rest, false
+	}
+	if !rest {
+		return string(res.Stdout), false, true
+	}
+	var prs []struct {
+		Number                  int
+		HeadRefOid, HeadRefName string
+	}
+	if err := json.Unmarshal(res.Stdout, &prs); err != nil {
+		return "", true, false
+	}
+	for _, pr := range prs {
+		rows += fmt.Sprintf("%d %s %s\n", pr.Number, pr.HeadRefOid, pr.HeadRefName)
+	}
+	return rows, true, true
+}
+
+// line is the watch entry's queued: line for the PR, or a not checked: line when its ci_gate age was cut, and
+// whether it was.
+func (q nextQueued) line(repo string, n int, sha, branch string) (line string, cut bool) {
+	line = (&watchWire{c: q.c}).queued(repo, n, sha, branch, func() string {
 		age := ""
 		age, cut = q.age(repo, sha)
 		return age
 	})
 	if cut {
-		return "not checked: whether " + repo + " #" + strconv.Itoa(n) + " " + branch + " waits for a review (" + nextQueuedAge + " " + q.cutAt() + ")"
+		return "not checked: whether " + repo + " #" + strconv.Itoa(n) + " " + branch + " waits for a review (" + nextQueuedAge + " " + q.cutAt() + ")", true
 	}
-	return line
+	return line, false
+}
+
+// mergeable reports whether the PR, which REST's list gave, is mergeable with its head still at sha: a head
+// pushed since the list was read has not been green long enough to wait. It is read past the report cache,
+// since a kept answer could hide a new conflict. A read that fails is a warning on stderr, and one cut gives
+// said, the not checked: line in the PR's place.
+func (q nextQueued) mergeable(repo string, n int, sha, branch string) (said string, ok bool) {
+	h := &nextQueuedHost{q: q, fresh: true}
+	state, res := nextQueuedOpen(h, repo).Mergeable(q.c.readCtx(), n, sha)
+	pr := "whether " + repo + " #" + strconv.Itoa(n) + " " + branch
+	switch {
+	case h.cut:
+		return "not checked: " + pr + " waits for a review (" + nextQueuedREST + " " + q.cutAt() + ")", false
+	case res.Exit != 0:
+		_, _ = q.c.stderr.Write(res.Stderr)
+		q.w.warnNow("warning: gh cannot read " + pr + " has a conflict, so whether it waits for a review is unknown")
+	}
+	return "", state == watch.Mergeable
 }
 
 // age is `ci_gate age <repo> <sha>` through the poll cache concurrent watches share, "" when it fails or
@@ -163,14 +225,27 @@ func (q nextQueued) age(repo, sha string) (string, bool) {
 // gh's within the time left. With the cache off, or for a read of no origin, it is gh's alone. What gh
 // said on stderr goes to errs.
 func (q nextQueued) gh(args []string, errs io.Writer) (out string, code int, cut bool) {
-	host := iface.CodeHost(gh.Host{Group: true})
+	host := q.fresh()
 	if dir, age, on := q.w.reportCache(); on && args[2] != "" {
 		if kept, ok := q.w.kept(dir, age, args); ok {
 			return string(kept), 0, false
 		}
 		host = nextCachedHost{c: q.c, dir: dir, age: age}
 	}
+	return q.run(host, args, errs)
+}
+
+// fresh is gh past the report cache, its REST reads conditional.
+func (q nextQueued) fresh() iface.CodeHost {
+	return ghEnvConditional(gh.Host{Group: true}, q.c.frame.project)
+}
+
+// run is host's run of args within the time left. What gh said on stderr goes to errs.
+func (q nextQueued) run(host iface.CodeHost, args []string, errs io.Writer) (out string, code int, cut bool) {
 	name := nextGhProgram + " " + args[0] + " " + args[1]
+	if strings.HasPrefix(name, nextQueuedREST+" ") {
+		name = nextQueuedREST // its path would fill the skipped line
+	}
 	ctx, cancel, ok := q.within(name)
 	if !ok {
 		return "", 0, true
@@ -260,10 +335,17 @@ func (q nextQueued) prefetchRead(name string) []string {
 	if origin == "" {
 		return nil
 	}
+	rest := rateBackoffREST(q.c)
 	if own := redScanKept(q.c, origin); own != "" {
+		if page, ok := nextQueuedOpen(nil, own).FirstPage(); ok && rest {
+			return append([]string{nextGhProgram}, page...)
+		}
 		return append([]string{nextGhProgram}, nextQueuedList(own)...)
 	}
 	read := append([]string{nextGhProgram}, redScanView(origin)...)
+	if rest {
+		return read // a chain puts the answer in a word of its own, and REST's path holds the repo
+	}
 	return append(append(read, reportcache.Then, nextGhProgram), nextQueuedList(reportcache.Answer)...)
 }
 
@@ -272,18 +354,32 @@ func nextQueuedList(repo string) []string {
 	return []string{"pr", "list", "-R", repo, "--state", "open", "--json", "number,headRefOid,headRefName,mergeable", "-q", nextQueuedPRs}
 }
 
-// nextQueuedHost is gh for redScanRepoSlug through nextQueued's gh, which bounds each read by the
-// report's deadline in place of the caller's own bound. cut says a read was cut there.
+// nextQueuedOpen is the read by REST of repo's open story PRs through host.
+func nextQueuedOpen(host iface.CodeHost, repo string) ghrest.OpenPRs {
+	return ghrest.OpenPRs{Host: host, Repo: repo, Fields: "number,headRefOid,headRefName", Prefix: watchBranch}
+}
+
+// nextQueuedHost is gh through nextQueued's gh, which bounds each read by the report's deadline in place
+// of the caller's own bound, past the report cache when fresh is set. cut says a read was cut there.
 type nextQueuedHost struct {
-	q   nextQueued
-	cut bool
+	q     nextQueued
+	fresh bool
+	cut   bool
 }
 
 // Run is gh args, an exit of 1 for a read that was cut.
 func (h *nextQueuedHost) Run(_ context.Context, args ...string) iface.GhResult {
-	out, code, cut := h.q.gh(args, io.Discard)
+	var errs bytes.Buffer
+	var out string
+	var code int
+	var cut bool
+	if h.fresh {
+		out, code, cut = h.q.run(h.q.fresh(), args, &errs)
+	} else {
+		out, code, cut = h.q.gh(args, &errs)
+	}
 	if cut {
 		h.cut, code = true, 1
 	}
-	return iface.GhResult{Exit: code, Stdout: []byte(out)}
+	return iface.GhResult{Exit: code, Stdout: []byte(out), Stderr: errs.Bytes()}
 }

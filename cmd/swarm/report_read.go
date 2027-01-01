@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/redscaresu/swarm-dev/internal/adapter/gh"
@@ -59,9 +60,14 @@ func reportReadFill(c *call, args []string) int {
 		return c.die(exitUsage, err.Error())
 	}
 	var errs bytes.Buffer
+	// gh in a group of its own, so the bound's kill ends every program a gh wrapper started too. Under a
+	// project its REST reads are conditional, so a list asked for again costs nothing while it is unchanged.
+	host := iface.CodeHost(gh.Host{Group: true})
+	if project, ok := strings.CutSuffix(f.Dir, nextCacheDir); ok {
+		host = ghEnvConditional(host, project)
+	}
 	d := merge.PollCmd{
-		// gh in a group of its own, so the bound's kill ends every program a gh wrapper started too.
-		Host:  reportReadBound{host: gh.Host{Group: true}, bound: f.Bound(reportwindow.Seconds(os.Getenv(nextEnvSeconds)))},
+		Host:  reportReadBound{host: host, bound: f.Bound(reportwindow.Seconds(os.Getenv(nextEnvSeconds)))},
 		Store: c.store, Pid: os.Getpid(),
 		Pause: clock.Sleep, Stderr: &errs,
 	}

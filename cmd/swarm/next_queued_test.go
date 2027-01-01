@@ -157,6 +157,16 @@ func TestNextQueuedPrefetchRead(t *testing.T) {
 	if got, want := q.prefetchRead("proj"), append([]string{"gh"}, nextQueuedList("o/svc")...); !slices.Equal(got, want) {
 		t.Errorf("a named repo's read %q; want %q", got, want)
 	}
+	// By REST the list's path holds the repo, which a chained read cannot fill in, so an unnamed repo's is its name alone.
+	nextArmsWrite(t, fx.proj+"/.swarm/gh-rate", openPRsRestSpent)
+	page, _ := nextQueuedOpen(nil, "o/svc").FirstPage()
+	if got, want := q.prefetchRead("proj"), append([]string{"gh"}, page...); !slices.Equal(got, want) {
+		t.Errorf("a named repo's read by REST %q; want %q", got, want)
+	}
+	nextArmsRun(t, fx, "git", "remote", "set-url", "origin", "https://github.com/o/new")
+	if got, want := q.prefetchRead("proj"), append([]string{"gh"}, redScanView("https://github.com/o/new")...); !slices.Equal(got, want) {
+		t.Errorf("an unnamed repo's reads by REST %q; want %q", got, want)
+	}
 	nextArmsRun(t, fx, "git", "remote", "remove", "origin")
 	if got := q.prefetchRead("proj"); got != nil {
 		t.Errorf("a repo with no origin: reads %q; want none", got)
