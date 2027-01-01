@@ -219,6 +219,22 @@ It prints one line per check, in this order:
   - In your `quiet_hours` no test is sent, and the line says when they end.
   - Over SSH, with no desktop session, or on Linux with no `notify-send`, the line says the machine shows none and why, so you get only the list, `swarm.sh waits`.
   - In an agent's session, in codex's sandbox or with `SWARM_NOTIFY=off`, the line is `ok: notification: not checked (<why>)`.
+- The outside check: a job of the system's scheduler that looks at your projects every 5 minutes, outside any Claude session, and tells you when the lead has stopped.
+  doctor only reads it: it installs, loads and removes nothing.
+  - Not installed, the line is `ok: outside check: not installed, ...` with the command that installs it, which takes your yes.
+    doctor then asks the scheduler nothing.
+  - Installed, it is `ok: outside check: installed, last ran <N> min ago, runs <version>, the installed one`.
+    The time is that of the last run that was not cut short.
+    The version is the one the job would run now, since the job looks it up on each run.
+  - It is `not confirmed:` when that run is more than 15 minutes ago, since the machine may have slept, and when no run has ended yet.
+    Run doctor again in 5 minutes.
+  - It is `not confirmed:` too when the last run could check no project, or when no project is listed.
+  - When the scheduler or a file could not be read, it is `not confirmed: outside check: could not be read: <why>`.
+  - It is `missing:`, with what to run, when the scheduler has not loaded the job, or when the job's file, its program or the installed version it runs is gone.
+  - The line then says when the check does not run: while the machine sleeps, and on Linux after you log out, unless you ran `loginctl enable-linger`.
+  - On a Mac it names each listed project that is in a folder macOS protects: `~/Desktop`, `~/Documents`, `~/Downloads`, iCloud Drive, `~/Library/CloudStorage` or `/Volumes`.
+  - It ends with what the last run could not check, and why.
+  - The outside check is not tested on a real Linux machine.
 
 `swarm.sh doctor --asked-file <file>` runs no check.
 `-` in place of the file reads the words from stdin.

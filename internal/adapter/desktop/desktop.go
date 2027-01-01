@@ -169,6 +169,10 @@ func (d Desktop) mac() bool {
 	return d.OS == macOS || d.OS == "" && runtime.GOOS == macOS
 }
 
+// Mac reports whether this machine's scheduler is launchd, a Mac's, and not systemd. Only an adapter may read
+// which system this is.
+func Mac() bool { return Desktop{}.mac() }
+
 // program is the program Notify starts on d's system.
 func (d Desktop) program() string {
 	if d.mac() {
