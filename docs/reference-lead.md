@@ -113,6 +113,10 @@ of life for that story's builder.
 Each row has five tab-separated fields: the kind (`claim`, or `take-back` from `swarm.sh lead --take-back`), the session id, the session's pid (0 when not recorded), that pid's start as `ps -o lstart=` prints it (`-` when not recorded), and the time in UTC.
 Rows are only ever appended, and the state is their replay in file order: a claim by any session but the lead, unless that session was superseded, makes it the lead and supersedes the one before.
 So a superseded session's later claims, such as its `/loop` ticks, take nothing back.
+A row by the lead itself changes only the lead's recorded pid and start: when it took the lead, which session it took it from and which sessions are superseded stay the same.
+`swarm.sh lead` adds one after `claude --resume`, which keeps the session id in a new process, so the file names the process that runs now.
+It does so only when `ps` shows that the recorded process has gone and gives the new one a start, so two live sessions with one id do not take turns adding rows.
+Until that run, the file still names the old process.
 A take-back by any session but the lead, superseded or not, makes it the lead and supersedes the one before.
 The file covers one machine and one project, since `.swarm/` is untracked.
 A session is the pair of its id (`CLAUDE_CODE_SESSION_ID`) and its process (`CLAUDE_PID` with that pid's start), and it is the session of a row when either half matches.
@@ -277,10 +281,8 @@ left it.
 Once it has read the queue, a poll of `wait --lead` sends at most one, for what newly waits on the user ([running.md § Notifications](running.md#notifications) says what is sent and when).
 It does so also when the poll printed a line or its read of the queue failed, since the run then ends.
 `wait --lead 0` sends none.
-The list is the one `swarm.sh waits` prints, without the ages, and the questions and the stopped agents' logins are the ones the poll itself has just found.
+The list is the one `swarm.sh waits` prints, without the ages, and the questions and logins are the ones the poll itself has just found.
 So a question is sent at once, and `swarm.sh waits` lists it only after `question_minutes`.
-A login that stopped a build's start is sent once for each line `.swarm/logins` gets for it, so a second refusal of the same expired login sends nothing.
-While that file cannot be read, a poll prints a `warning: wait --lead: ...` line on stderr and keeps the record of each login it sent.
 A PR the user has to merge is checked as `swarm.sh ready` checks it, just before it is sent.
 One that is ready is sent, and one that is not, or that merged or closed, is held back and checked again after 5 minutes.
 So is a release PR that an HLD's `release` grant makes the swarm's to merge.
@@ -1610,14 +1612,27 @@ It learns its session from `CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID`, which Clau
 An agent's session (`SWARM_AGENT` or `SWARM_GH_CALLER` set) is never the lead: it exits 1 with one line.
 With no board yet (neither `<board>/stories` nor `<board>/epics` is a folder, whether or not `stories/README.md` exists), no session id or one that is not a session id, or a lead file it cannot read, it prints why no lead is recorded and exits 0.
 A session that leads already prints `lead: this session is the lead already`, and a superseded one prints `superseded: another lead took over at <time>, exit: end this session`.
-Neither writes anything, and neither reads `ps`, so a `/loop` tick costs one file read.
-The one exception is a superseded id whose `CLAUDE_PID` is the lead's pid: one `ps` read tells whether it is an old id of the lead's own process, which is the lead already.
+Neither logs anything, and at the recorded pid neither writes to the lead file or reads `ps`, so a `/loop` tick costs one read of that file, and for the lead one of the list of projects below.
+A lead whose `CLAUDE_PID` is not the recorded pid, as after `claude --resume`, costs one `ps` read, and appends a row with its new process once the recorded one has gone (the lead file, § The lead).
+When that row cannot be written, stderr gets one line, and stdout and the exit stay the same.
+A superseded session reads `ps` only when its `CLAUDE_PID` is the lead's pid: one read tells whether its id is an old id of the lead's own process, which is the lead already.
 Otherwise it reads the session's start from one `ps` read and appends its claim.
 Before a claim that would take the lead from another session, a second `ps` read tells whether this session is in the background; one that is prints the `superseded: a background session takes no lead` line and writes nothing (the lead file, § The lead).
 It then reads the file again and prints what the replay now says: `lead: this session took the lead`, `lead: this session took the lead from session <id> (pid <pid>)` (`pid not recorded` for a pid of 0), or the superseded line when another claim landed after its own.
 A session whose id changed in the lead's own process (a `/loop` tick after `/clear`) appends a row with its new id and prints `lead: this session is the lead already (its id changed from <old id>)`.
 A new id in the process of a superseded session is superseded too, at the time that process lost the lead, and writes nothing.
 Only a claim that moves the lead logs a `lead` line in `events.tsv` (the audit log, [reference-logs.md](reference-logs.md#logs-and-outcomes)).
+
+Each run that ends with its session the lead, `--take-back` and a session that leads already included, also keeps this machine's list of projects, which `swarm.sh waits --projects` reads.
+The list is `$HOME/.swarm/projects`: one absolute path a line and nothing else.
+The run adds its project only when no line holds it, and says `lead: added <project> to the list of this machine's projects, <file>` on stderr.
+An agent, a superseded session, a background session that takes no lead and a folder with no board add nothing.
+`$HOME/.swarm` must be a folder of yours and no symlink, and is made at 0700 when it is missing.
+The list itself must be a regular file: a symlink there is refused, and the file it leads to is left as it is.
+When the project cannot be added, stderr gets one line, `lead: this project could not be added to the list of this machine's projects: <why>`, and the run's stdout and exit are as they would be without it.
+`SWARM_PROJECTS` names another file, by its absolute path and in a folder that is there, and `SWARM_PROJECTS=` (set empty) keeps no list.
+No command removes a line: delete one yourself once its project is gone.
+The list names folders on this machine, so `swarm.sh handover` leaves it out.
 
 **`swarm.sh lead --take-back`**
 Take the lead back for this session, even from a session that superseded it; no other command can.
@@ -1895,7 +1910,7 @@ A session whose process has ended is only counted, and one whose pid or start wa
 A Claude process can serve more than one session, as a background daemon does, and stopping what runs under it would then hit the other session.
 So `tidy` calls the process shared, says why and lists nothing under it when any of these holds:
 
-- where the current lead runs is not known: its pid or start was not recorded, or that process is gone, as after a resume in a new process
+- where the current lead runs is not known: its pid or start was not recorded, or that process is gone, as after `claude --resume` until the resumed session next runs `swarm.sh lead`
 - the current lead has the same pid, or runs under that process or over it
 - another session was recorded with the same pid and start, or with the same pid and no start
 - another `claude` runs under it

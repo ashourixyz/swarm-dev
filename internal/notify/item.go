@@ -31,12 +31,11 @@ const (
 
 // Item is one thing that waits on the user. One PR is one Item, so a story with two PRs to merge gives two.
 //
-//   - Slug is what waits: a story, epic or HLD, a stage's version, the agent for a question or a login, the
-//     login that stopped a build's start, or the lead's session.
-//   - Link is the PR's URL, its branch when nothing names its URL, the board file, the pane for a question or an
-//     agent's login, what renews a login that stopped a start, or the lead's pid.
-//   - Since is when it began to wait. Only a question's, a login's and a lead's are part of the key. An agent's
-//     login has none.
+//   - Slug is what waits: a story, epic or HLD, a stage's version, the agent for a question or a login, or
+//     the lead's session.
+//   - Link is the PR's URL, its branch when nothing names its URL, the board file, the pane for a question or a
+//     login, or the lead's pid.
+//   - Since is when it began to wait. Only a question's and a lead's are part of the key.
 //   - Decision and HoldsUp are next.WaitItem's.
 //   - Head is the head a PR's review or its hold names in the board's own records, "" when none does.
 //   - Unchecked says the check of a PR could not run. Only Deps.Check sets it.
