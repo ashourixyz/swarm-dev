@@ -543,6 +543,7 @@ The refusal makes no worktree, branch or pane, and counts no attempt.
 A check that finds no network, gets an error from GitHub or has no answer in 10 seconds stops nothing: `story` prints `<slug>: the <gh|Claude> login could not be checked, which does not stop its start` and goes on.
 `.swarm/logins` has one line for each login that stopped a build: its name, a tab and the time of the first refusal (UTC).
 A start whose check passes takes that login's line out, and a check that got no answer leaves it.
+While the line is there, `swarm.sh status` and `swarm.sh waits` list the login, and `wait --lead` notifies you of it once.
 `story` prints and keeps no other word of what gh or Claude Code says, since both name your account.
 On this refusal a conductor starts no other story, and tries the same one again every 5 minutes until you have logged in.
 
@@ -1466,7 +1467,8 @@ A section that started in time runs to its end, so a run takes at most the deadl
 
 Each row under Waiting on you ends with how long it has waited and its link: `<row>, waiting <age>, <link>`.
 The link is the PR's URL where the row names one, GitHub's search for a board branch's open PR, or the item's board file.
-A login's is the agent's pane, and a question's row gives its own wait and exit.
+A stopped agent's login has the agent's pane for its link, and a question's row gives its own wait and exit.
+A login that stopped a build has no link, since its exit is the command to run.
 The age is in whole minutes, hours or days, and reads `age not known` when no record dates the wait.
 A PR counts from the hold, its review or its close, a board PR's branch from its last push, and a board item from the commit that gave it its status.
 A row that names several PRs counts from the first of them.
@@ -1477,6 +1479,11 @@ Outside herdr, `questions and logins: not checked; run this inside a herdr pane`
 Under Waiting on you, `login: <agent>, its login expired, exit: <exit>` is an agent the agents section calls auth.
 Its exit is the one `wait --lead` gives that agent's `prompt: <agent> (login)` line: `/login`, or a fresh session on Bedrock and Foundry, where the row names the token too.
 `login: not checked: <why>` means status could not read the agents' sessions, so an expired login may be waiting unseen.
+`login: <gh|Claude>, expired or missing, so no build starts, exit: <gh auth login|/login>, waiting <age>` is a login that refused a build's start, from `.swarm/logins` ([The login check](#building)).
+Its age counts from the first refusal.
+The list runs no check of its own, so the row goes when a start's check next passes, which a waiting conductor tries every 5 minutes.
+It shows outside herdr too.
+`login: not checked: .swarm/logins cannot be read: <why>, exit: remove the file, and the next start writes it again` stands in its place when that file cannot be read.
 Under Waiting on you, `refused merge: <slug> <PR URL>, Claude Code refused the swarm's merge, so it waits for your yes (<reason>)` is a PR whose review passed and whose merge Claude Code denied the review agent.
 The reason is the one Claude Code gave, and the wait counts from the review agent's stop note.
 It is the PR's only row: a story with one has no `awaiting your merge` row.

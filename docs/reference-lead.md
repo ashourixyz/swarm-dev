@@ -281,8 +281,10 @@ left it.
 Once it has read the queue, a poll of `wait --lead` sends at most one, for what newly waits on the user ([running.md § Notifications](running.md#notifications) says what is sent and when).
 It does so also when the poll printed a line or its read of the queue failed, since the run then ends.
 `wait --lead 0` sends none.
-The list is the one `swarm.sh waits` prints, without the ages, and the questions and logins are the ones the poll itself has just found.
+The list is the one `swarm.sh waits` prints, without the ages, and the questions and the stopped agents' logins are the ones the poll itself has just found.
 So a question is sent at once, and `swarm.sh waits` lists it only after `question_minutes`.
+A login that stopped a build's start is sent once for each line `.swarm/logins` gets for it, so a second refusal of the same expired login sends nothing.
+While that file cannot be read, a poll prints a `warning: wait --lead: ...` line on stderr and keeps the record of each login it sent.
 A PR the user has to merge is checked as `swarm.sh ready` checks it, just before it is sent.
 One that is ready is sent, and one that is not, or that merged or closed, is held back and checked again after 5 minutes.
 So is a release PR that an HLD's `release` grant makes the swarm's to merge.
@@ -310,6 +312,7 @@ Each more page of review threads adds 1 GraphQL call to a check, and a row that 
 A run with nothing new asks GitHub nothing.
 These numbers are for a run every 5 minutes, as `TestOutsideReads` in `cmd/swarm/outside_check_test.go` measures them. They are no limit.
 The expired logins come from herdr and `claude agents`, as in `swarm.sh waits`, and the questions from `.swarm/lead/stuck`, for each agent herdr still shows stopped.
+A login that stopped a build's start comes from `.swarm/logins`, as in a poll.
 What could not be read keeps its records, so it is not sent again once it can be.
 The reads have 30 seconds in all.
 A run that goes well prints nothing and exits 0.

@@ -6,6 +6,7 @@ package main
 //
 //   - Questions and expired logins come from the record this poll has just written (.swarm/lead/stuck), over the
 //     poll's own herdr list, each from the moment it was found.
+//   - A login that stopped a build comes from .swarm/logins, from the time of its first refusal.
 //   - The rest are the rows swarm.sh waits prints (waitsBoard), with no age. So a poll with nothing new runs no
 //     git log of the board, no claude, no second herdr list and no gh.
 //   - A PR the user has to merge is checked as swarm.sh waits checks it (waitsReadyAnswers), only when it is about
@@ -40,6 +41,9 @@ const (
 	leadNotifyMinutesKey = "notify_minutes"
 	leadNotifyQuietKey   = "quiet_hours"
 )
+
+// leadNotifySender is the poll's name in its warnings.
+const leadNotifySender = "wait --lead"
 
 // leadNotifyBoardKinds is every kind waitsBoard's items have.
 var leadNotifyBoardKinds = []next.WaitKind{
@@ -134,9 +138,14 @@ func (w *leadWaitWire) notifyWire(ctx context.Context, bound time.Duration) (*st
 
 // notifyItems is everything that waits on the user, and the kinds whose every read worked.
 func (w *leadWaitWire) notifyItems(s *statusWire) (items []notify.Item, read []next.WaitKind) {
-	items, ok := w.notifyStops("wait --lead")
-	if ok {
-		read = []next.WaitKind{notify.Question, notify.Login}
+	items, stopsRead := w.notifyStops(leadNotifySender)
+	if stopsRead {
+		read = append(read, notify.Question)
+	}
+	kept, keptRead := w.notifyLogins(leadNotifySender)
+	items = append(items, kept...)
+	if stopsRead && keptRead { // one kind from two sources
+		read = append(read, notify.Login)
 	}
 	board, kinds := leadNotifyBoard(s)
 	return append(items, board...), append(read, kinds...)
@@ -185,6 +194,20 @@ func (w *leadWaitWire) notifyStops(who string) ([]notify.Item, bool) {
 			kind = notify.Login
 		}
 		items = append(items, notify.Item{Kind: kind, Slug: s.Agent, Link: s.Pane, Since: s.Since})
+	}
+	return items, err == nil
+}
+
+// notifyLogins is the logins that stopped a build from starting, and whether the file that keeps them was read. who
+// starts the warning of a read that failed.
+func (w *leadWaitWire) notifyLogins(who string) ([]notify.Item, bool) {
+	rows, err := loginFileRead(w.c)
+	if err != nil {
+		_, _ = fmt.Fprintln(w.c.stderr, nextWarnHead+who+": "+statusWaitsLine(err))
+	}
+	var items []notify.Item
+	for _, r := range rows {
+		items = append(items, notify.Item{Kind: notify.Login, Slug: string(r.Login), Link: "exit: " + r.Login.Exit(), Since: r.Since})
 	}
 	return items, err == nil
 }

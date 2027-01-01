@@ -19,7 +19,7 @@ import (
 // The kinds that are not next's: what the user is asked outside the board's own rows.
 const (
 	Question next.WaitKind = "question" // an agent stopped on a question only the user can answer
-	Login    next.WaitKind = "login"    // an agent stopped on an expired login
+	Login    next.WaitKind = "login"    // an expired login, which stopped an agent or a build's start
 	BoardPR  next.WaitKind = "board PR" // an open board PR of no stage or HLD
 )
 
@@ -31,11 +31,12 @@ const (
 
 // Item is one thing that waits on the user. One PR is one Item, so a story with two PRs to merge gives two.
 //
-//   - Slug is what waits: a story, epic or HLD, a stage's version, the agent for a question or a login, or
-//     the lead's session.
-//   - Link is the PR's URL, its branch when nothing names its URL, the board file, the pane for a question or a
-//     login, or the lead's pid.
-//   - Since is when it began to wait. Only a question's and a lead's are part of the key.
+//   - Slug is what waits: a story, epic or HLD, a stage's version, the agent for a question or a login, the
+//     login that stopped a build's start, or the lead's session.
+//   - Link is the PR's URL, its branch when nothing names its URL, the board file, the pane for a question or an
+//     agent's login, what renews a login that stopped a start, or the lead's pid.
+//   - Since is when it began to wait. Only a question's, a login's and a lead's are part of the key. An agent's
+//     login has none.
 //   - Decision and HoldsUp are next.WaitItem's.
 //   - Head is the head a PR's review or its hold names in the board's own records, "" when none does. A refused
 //     merge's is no part of the key.
@@ -113,15 +114,11 @@ func (it Item) ForUser() bool {
 // keySep parts a key's fields, and a row's.
 const keySep = "\t"
 
-// key is what makes it one wait: its kind, slug and link, then a PR's head or when a question or a lead's
-// stop began. A refused merge has neither, as a new head leaves it waiting on the same yes. It
-// never holds a row's text, which changes each minute.
+// key is what makes it one wait: its kind, slug and link, then a PR's head or when a question, a login's
+// refusal or a lead's stop began. It never holds a row's text, which changes each minute.
 func (it Item) key() string {
 	mark := it.Head
-	switch {
-	case it.Kind == next.WaitRefused:
-		mark = ""
-	case (it.Kind == Question || it.ofLead()) && !it.Since.IsZero():
+	if (it.Kind == Question || it.Kind == Login || it.ofLead()) && !it.Since.IsZero() {
 		mark = it.Since.UTC().Format(time.RFC3339Nano)
 	}
 	return strings.Join([]string{clean(string(it.Kind)), clean(it.Slug), clean(it.Link), clean(mark)}, keySep)
