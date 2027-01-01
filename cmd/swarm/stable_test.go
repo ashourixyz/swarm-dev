@@ -25,6 +25,7 @@ const (
 	stableTestCommit = "2222222222222222222222222222222222222222"
 	stableTestOther  = "3333333333333333333333333333333333333333"
 	stableTestSums   = "SHA256SUMS"
+	stableTestLic    = "THIRD-PARTY-LICENSES"
 	stableTestURL    = "https://github.com/o/r.git"
 )
 
@@ -33,7 +34,7 @@ var stableTestBins = []string{"swarm-darwin-arm64", "swarm-linux-amd64"}
 
 // stableTestContract is the fake scripts/build.sh --list.
 const stableTestContract = "asset\tdarwin/arm64\tswarm-darwin-arm64\nasset\tlinux/amd64\tswarm-linux-amd64\n" +
-	"checksums\tSHA256SUMS\tsha256\nsigner\t.github/workflows/release.yml\n"
+	"checksums\tSHA256SUMS\tsha256\nlicences\tTHIRD-PARTY-LICENSES\nsigner\t.github/workflows/release.yml\n"
 
 // stableTestFile is what the fake gh downloads as name: each binary's bytes, and a checksum file that
 // gives each binary's sum.
@@ -282,7 +283,7 @@ func stableTestReadOnly(t *testing.T, calls []string) {
 // If the entry printed a pass for a tag with a miss, or misread an answer into a pass, the lead would
 // run commands that move stable onto a release no one checked: this goes red.
 func TestStableBefore(t *testing.T) {
-	all := append(slices.Clone(stableTestBins), stableTestSums)
+	all := append(slices.Clone(stableTestBins), stableTestSums, stableTestLic)
 	good := append(slices.Clone(stableTestReads), stableTestFilesCalls()...)
 	for _, tc := range []stableTestCase{
 		{name: "a good tag prints the three commands", args: []string{stableTestTag}, api: stableTestAPI("active", all...),
@@ -294,6 +295,7 @@ func TestStableBefore(t *testing.T) {
 		{name: "a tag with no assets names each", args: []string{stableTestTag}, api: stableTestAPI("active"),
 			exit: 1, calls: stableTestReads, stdout: []string{
 				"checksums-missing: the release has no SHA256SUMS, the checksum file the contract names",
+				"licences-missing: the release has no THIRD-PARTY-LICENSES, the licences file the contract names",
 				"asset-missing: the release has no swarm-darwin-arm64, the binary the contract names for darwin/arm64",
 				"asset-missing: the release has no swarm-linux-amd64, the binary the contract names for linux/amd64",
 			}},

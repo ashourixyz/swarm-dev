@@ -16,6 +16,7 @@ const (
 	stableTestLockedID = "27812633"
 	stableTestBin      = "swarm-linux-amd64"
 	stableTestSums     = "SHA256SUMS"
+	stableTestLicences = "THIRD-PARTY-LICENSES"
 	stableTestShort    = "c23820cadfed1ad59793d1c19370140a87132ba" // answersTestCommit short a digit
 )
 
@@ -70,8 +71,8 @@ var stableTestGoodCert = answersTestCert(answersTestQ(answersTestSigner), answer
 	answersTestQ(answersTestCommit))
 
 // stableTestFacts are a good tag's facts. Each answer is parsed by its parser from text shaped as the
-// real one: the contract as scripts/build.sh --list prints it, a release of its eight binaries and
-// SHA256SUMS, one good attestation per binary, ls-remote with stable behind the tag and prerelease on
+// real one: the contract as scripts/build.sh --list prints it, a release of its eight binaries,
+// SHA256SUMS and THIRD-PARTY-LICENSES, one good attestation per binary, ls-remote with stable behind the tag and prerelease on
 // it, the real repo's four rulesets and a compare of ahead.
 func stableTestFacts(t *testing.T) Facts {
 	t.Helper()
@@ -86,7 +87,8 @@ func stableTestFacts(t *testing.T) Facts {
 		assets = append(assets, answersTestAssetJSON(a.Name, answersTestQ(answersDigestPrefix+sum)))
 	}
 	sums := stableTestSumsText(names)
-	assets = append(assets, answersTestAssetJSON(contract.Checksums, answersTestQ(answersDigestPrefix+stableTestSha(sums))))
+	assets = append(assets, answersTestAssetJSON(contract.Checksums, answersTestQ(answersDigestPrefix+stableTestSha(sums))),
+		answersTestAssetJSON(stableTestLicences, answersTestQ(answersDigestPrefix+stableTestSha("the licences"))))
 	release, err := ParseRelease([]byte(answersTestRelease("false", "["+strings.Join(assets, ",")+"]")))
 	stableTestMust(t, err)
 	refs, err := ParseRefs(answersTestTag, []byte(answersTestLine(answersTestStable, answersStableRef)+
@@ -203,6 +205,10 @@ func TestBefore(t *testing.T) {
 			[]Miss{{MissChecksums, "the release has no SHA256SUMS, the checksum file the contract names"}}},
 		{"SHA256SUMS not uploaded", func(t *testing.T, f *Facts) { stableTestAsset(t, f, stableTestSums).State = "starter" },
 			[]Miss{{MissNotUploaded, `SHA256SUMS's state is "starter", not uploaded`}}},
+		{"no licences file in the release", func(_ *testing.T, f *Facts) { stableTestDrop(f, stableTestLicences) },
+			[]Miss{{MissLicences, "the release has no THIRD-PARTY-LICENSES, the licences file the contract names"}}},
+		{"a licences file not uploaded", func(t *testing.T, f *Facts) { stableTestAsset(t, f, stableTestLicences).State = "starter" },
+			[]Miss{{MissNotUploaded, `THIRD-PARTY-LICENSES's state is "starter", not uploaded`}}},
 		{"no digest for a binary", func(t *testing.T, f *Facts) { stableTestAsset(t, f, stableTestBin).Sha256 = "" },
 			[]Miss{{MissNoDigest, "the release gives no digest for swarm-linux-amd64, so its download cannot be checked"}}},
 		{"no download of a binary", func(_ *testing.T, f *Facts) { delete(f.Binaries, stableTestBin) },
@@ -431,6 +437,7 @@ func TestBeforeRefuses(t *testing.T) {
 		{"a contract with no asset", func(f *Facts) { f.Contract.Assets = nil }, "the contract"},
 		{"a contract asset with no name", func(f *Facts) { f.Contract.Assets[0].Name = "" }, "the contract"},
 		{"a contract with no checksum file", func(f *Facts) { f.Contract.Checksums = "" }, "the contract"},
+		{"a contract with no licences file", func(f *Facts) { f.Contract.Licences = "" }, "the contract"},
 		{"a contract with no signer", func(f *Facts) { f.Contract.Signer = "" }, "the contract"},
 		{"a release with an asset twice", func(f *Facts) {
 			f.Release.Assets = append(f.Release.Assets, Asset{Name: stableTestBin, State: "open"})

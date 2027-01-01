@@ -62,6 +62,7 @@ const answersTestContract = "asset\tdarwin/arm64\tswarm-darwin-arm64\n" +
 	"asset\tlinux/arm64\tghshim-linux-arm64\n" +
 	"asset\tlinux/amd64\tghshim-linux-amd64\n" +
 	"checksums\tSHA256SUMS\tsha256\n" +
+	"licences\tTHIRD-PARTY-LICENSES\n" +
 	"signer\t.github/workflows/release.yml\n"
 
 // answersTestBinaries is how many binaries scripts/build.sh --list names.
@@ -71,6 +72,7 @@ const answersTestBinaries = 8
 const (
 	answersTestAsset  = "asset\tlinux/amd64\tswarm-linux-amd64\n"
 	answersTestSumsLn = "checksums\tSHA256SUMS\tsha256\n"
+	answersTestLicLn  = "licences\tTHIRD-PARTY-LICENSES\n"
 	answersTestSignLn = "signer\t.github/workflows/release.yml\n"
 )
 
@@ -83,6 +85,7 @@ func TestParseContract(t *testing.T) {
 			{"linux/arm64", "ghshim-linux-arm64"}, {"linux/amd64", "ghshim-linux-amd64"},
 		},
 		Checksums: "SHA256SUMS",
+		Licences:  "THIRD-PARTY-LICENSES",
 		Signer:    ".github/workflows/release.yml",
 	}
 	cases := []struct {
@@ -92,9 +95,9 @@ func TestParseContract(t *testing.T) {
 	}{
 		{"today's contract", answersTestContract, good, ""},
 		{"no newline at the end", strings.TrimSuffix(answersTestContract, "\n"), good, ""},
-		{"a .yaml signer", answersTestAsset + answersTestSumsLn + "signer\t.github/workflows/r.yaml\n",
+		{"a .yaml signer", answersTestAsset + answersTestSumsLn + answersTestLicLn + "signer\t.github/workflows/r.yaml\n",
 			Contract{Assets: []ContractAsset{{"linux/amd64", "swarm-linux-amd64"}}, Checksums: "SHA256SUMS",
-				Signer: ".github/workflows/r.yaml"}, ""},
+				Licences: "THIRD-PARTY-LICENSES", Signer: ".github/workflows/r.yaml"}, ""},
 		{"an empty answer", "", Contract{}, "the answer is empty"},
 		{"a blank answer", "\n \n", Contract{}, "the answer is empty"},
 		{"no asset line", answersTestSumsLn + answersTestSignLn, Contract{}, "it has no asset line"},
@@ -106,8 +109,16 @@ func TestParseContract(t *testing.T) {
 		{"no checksums line", answersTestAsset + answersTestSignLn, Contract{}, "it has 0 checksums lines, not one"},
 		{"a checksums line of another algorithm", answersTestAsset + "checksums\tMD5SUMS\tmd5\n" + answersTestSignLn,
 			Contract{}, `line 2 names the algorithm "md5", not sha256`},
+		{"two licences lines", answersTestContract + "licences\tNOTICES\n", Contract{}, "it has 2 licences lines, not one"},
+		{"no licences line", answersTestAsset + answersTestSumsLn + answersTestSignLn, Contract{}, "it has 0 licences lines, not one"},
+		{"a licences line with a field more", answersTestAsset + "licences\tTHIRD-PARTY-LICENSES\tx\n", Contract{},
+			`line 2 has 3 fields, where a line of kind licences has 2: "licences\tTHIRD-PARTY-LICENSES\tx"`},
+		{"a licences name with a slash", answersTestAsset + "licences\t../LICENSES\n", Contract{},
+			`line 2 names "../LICENSES", which is not a plain file name`},
+		{"licences named as the checksums", answersTestAsset + answersTestSumsLn + "licences\tSHA256SUMS\n", Contract{},
+			`line 3 names "SHA256SUMS", which an earlier line names`},
 		{"a line of no kind", answersTestContract + "sbom\tswarm.spdx\n", Contract{},
-			`line 11 is of no kind the contract has: "sbom\tswarm.spdx"`},
+			`line 12 is of no kind the contract has: "sbom\tswarm.spdx"`},
 		{"a blank line inside", answersTestAsset + "\n" + answersTestSumsLn + answersTestSignLn, Contract{},
 			`line 2 is of no kind the contract has: ""`},
 		{"an asset line short a field", "asset\tswarm-linux-amd64\n" + answersTestSumsLn + answersTestSignLn,
@@ -127,7 +138,7 @@ func TestParseContract(t *testing.T) {
 		{"two assets of one program and platform", answersTestAsset + "asset\tlinux/amd64\tswarm-2\n" + answersTestSumsLn +
 			answersTestSignLn, Contract{}, `line 2 names the platform "linux/amd64" for swarm, which an earlier line names`},
 		{"two assets of the second program for one platform", answersTestContract + "asset\tlinux/amd64\tghshim-2\n", Contract{},
-			`line 11 names the platform "linux/amd64" for ghshim, which an earlier line names`},
+			`line 12 names the platform "linux/amd64" for ghshim, which an earlier line names`},
 		{"a platform with no arch", "asset\tlinux\tswarm-linux\n" + answersTestSumsLn + answersTestSignLn,
 			Contract{}, `line 1 names the platform "linux", not <os>/<arch>`},
 		{"an empty signer", answersTestAsset + answersTestSumsLn + "signer\t\n", Contract{},
@@ -160,7 +171,7 @@ func TestParseContract(t *testing.T) {
 
 // TestParseContractReal reads the contract scripts/build.sh --list prints in this tree, so a change to
 // its form that the parser refuses goes red here. The count is the binaries a release holds beside its
-// checksum file: swarm and ghshim, each for four platforms.
+// checksum and licences files: swarm and ghshim, each for four platforms.
 func TestParseContractReal(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), answersTestTimeout)
 	defer cancel()
@@ -173,12 +184,14 @@ func TestParseContractReal(t *testing.T) {
 		t.Fatalf("the tree's contract does not parse: %v", err)
 	}
 	var assets []string
-	signer := ""
+	licences, signer := "", ""
 	for _, line := range strings.Split(strings.TrimSuffix(string(out), "\n"), "\n") {
 		f := strings.Split(line, "\t")
 		switch f[0] {
 		case "asset":
 			assets = append(assets, f[2])
+		case "licences":
+			licences = f[1]
 		case "signer":
 			signer = f[1]
 		}
@@ -190,8 +203,9 @@ func TestParseContractReal(t *testing.T) {
 	if len(got) != answersTestBinaries {
 		t.Errorf("the tree's contract names %d binaries, want %d", len(got), answersTestBinaries)
 	}
-	if !reflect.DeepEqual(got, assets) || c.Signer != signer {
-		t.Fatalf("parsed assets %v and signer %q, the text names %v and %q", got, c.Signer, assets, signer)
+	if !reflect.DeepEqual(got, assets) || c.Licences != licences || c.Signer != signer {
+		t.Fatalf("parsed assets %v, licences %q and signer %q, the text names %v, %q and %q",
+			got, c.Licences, c.Signer, assets, licences, signer)
 	}
 }
 
