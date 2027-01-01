@@ -463,8 +463,9 @@ When it can neither fetch nor build the binary, it says why after its version li
 It then skips the check for a newer version, so it prints no WARNING until the binary is there: fix what the `binary:` line says first.
 The next `swarm.sh` call tries again.
 
-Agents already running keep their old briefs and stay on the old version until
-`swarm.sh upgrade <epic>` restarts them on the new one, each resuming its own session, or you restart them. A builder
+Agents already running stay on the old version until
+`swarm.sh upgrade <epic>` restarts them on the new one, each resuming its own session.
+They keep their old briefs: a resumed agent is sent no new one, and only an agent started fresh gets the current brief. A builder
 waits while the Claude review agent reviewing its PR is busy and still on the old version. upgrade
 runs detached until every agent is moved, and prints its log, `.swarm/upgrade-<version>.log`.
 It also prints a `will move:` line naming the agents it moves, before its closed check, so a closed agent is named there too.
@@ -486,8 +487,8 @@ Then it prints `retro v<x.y.z>` until the stage's retro file is done, and `relea
 
 A project set up before v0.54.0 keeps its CI workflow and pre-commit hook, so neither refuses files under `.swarm/`.
 Run `swarm.sh init` again: it leaves a workflow that swarm-dev wrote, and prints the hook lines to add to your hook.
-To get the new workflow, delete the `ci.yml` swarm-dev wrote and `.github/workflows/` with it, if nothing else is in it, before you run init.
-If other workflows are there, init prints the steps to add to the job that runs your checks instead.
+To get the new workflow when `ci.yml` is the only file in `.github/workflows/`, delete that folder before you run init.
+With other workflows there, keep `ci.yml` and copy the `Refuse files under .swarm/` step from the plugin's `templates/ci/ci.yml` into its job, before `make check`.
 
 Upgrading to 0.27: an HLD that was split into epics before 0.27 has no `planned:` line. Once its
 epics leave the board, `next` offers to plan it again. Add `planned: <date>` to its front matter
