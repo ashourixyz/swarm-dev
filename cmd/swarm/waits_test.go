@@ -210,6 +210,25 @@ func TestWaitsUsage(t *testing.T) {
 	}
 }
 
+// A registered form runs with the arguments after its flag, and the usage names it. If either were lost, a flag
+// that is a file of its own would not work: this goes red.
+func TestWaitsForm(t *testing.T) {
+	const flag = "--test-form"
+	var got []string
+	registerWaits(flag, waitsForm{usage: flag + " <x>", run: func(_ *call, args []string) int { got = args; return 3 }})
+	defer delete(waitsForms, flag)
+	fx := statusTestSetup(t, true, "120")
+	var errs bytes.Buffer
+	c := fx.call(t, nil, &errs)
+	c.args = []string{flag, "a"}
+	if code := waitsCmd(c); code != 3 || strings.Join(got, " ") != "a" {
+		t.Errorf("waits %s a exited %d and ran the form with %q; want 3 and a", flag, code, got)
+	}
+	if waitsBadUsage(c); !strings.Contains(errs.String(), flag+" <x>") {
+		t.Errorf("the usage is %q; want it to name %s", errs.String(), flag)
+	}
+}
+
 // waitsTestFiles is each file under dir with its size and the time it was written.
 func waitsTestFiles(t *testing.T, dir string) string {
 	t.Helper()

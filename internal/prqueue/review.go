@@ -66,6 +66,8 @@ const (
 	reviewExitUser      = "the user merges it"
 	reviewExitDropped   = "the builder restores them in a commit of its own, or the user reads the PR's answer and merges by hand"
 	reviewExitUnchecked = "the user checks the merge by hand and merges it, or runs swarm.sh merge again"
+	// reviewHeld starts what follows a held merge: line's PRs.
+	reviewHeld = " (held: "
 	// reviewChanges starts a held line's paths, and reviewWhyNone is its why when no entry gave one.
 	reviewChanges = "changes "
 	reviewWhyNone = "a protected path"
@@ -107,9 +109,11 @@ type ReviewDeps struct {
 	Seen, Verdicts string
 	// Threads reads a PR's open review-bot threads, which Heads needs: it reads them for each item
 	// whose heads are green. ThreadsFile is the file it writes them to, which ReviewLines reads.
-	// ReviewLines reads them again too, for each green merge: line about to print.
+	// ReviewLines reads them again too, for each green merge: line about to print, and says through Say
+	// when a spent GraphQL budget refused that read.
 	Threads     ThreadsRead
 	ThreadsFile string
+	Say         ThreadsSay
 }
 
 // ReviewItems is lead_review_items: waiting_on_user's review items as the lead's queue weighs them.
@@ -213,7 +217,7 @@ func MergeShown(tag, line, holds string, dropped func(string) (bool, error)) (st
 	if exits == "" {
 		exits = reviewExitUser
 	}
-	return line + " (held: " + why + "; exit: " + exits + ")", nil
+	return line + reviewHeld + why + "; exit: " + exits + ")", nil
 }
 
 // reviewAfterSlug is what `${line#merge: * }` leaves: line past "merge: ", the slug and the blank after
@@ -326,7 +330,8 @@ func reviewVerdict(code int) string {
 // The green file then holds this pass's green heads, the first for each PR, and of its own lines those
 // of a PR this pass did not reach that is still in review. A green item's PRs then have their review
 // threads read (Threads): one with an unresolved thread a bot opened makes its verdict ReviewThreads,
-// and a read that fails makes it ReviewUnread. Every PR's read goes to the threads file, one line
+// a read that fails makes it ReviewUnread, and one refused for a spent GraphQL budget makes it
+// ReviewLimited, which counts as reported, as unread does. Every PR's read goes to the threads file, one line
 // each. The pass's green heads go to a temp file of its own beside the green file (green.new, a dot
 // and a random part), which it removes at its end, whether it wrote its files or not; _heads-green's
 // green.new is not read. The verdicts, green and threads files are each written through a temp file of
@@ -394,7 +399,7 @@ func Heads(d ReviewDeps, holdURLs []string) (err error) {
 			}
 		}
 		verdicts.WriteString(v + " " + line + "\n")
-		if tag != ReviewTagPlain && (v == ReviewUnread || HeadWakes(d, v, shown)) {
+		if tag != ReviewTagPlain && (v == ReviewUnread || v == ReviewLimited || HeadWakes(d, v, shown)) {
 			seen += strings.TrimPrefix(prs, " ") + " "
 		}
 	}
@@ -472,9 +477,11 @@ func reviewReplace(st iface.StampStore, file, data string) error {
 // about to print, has its PRs' threads read again (threadsLive), and is held for an open one or a read
 // that failed. An unread item whose line the seen file lacks prints the unread: line in its place,
 // `unread: <slug> <PR URL>...` and its exit, on each poll, which the seen file dedupes, so a first read
-// while gh fails still says so once. An error from ReviewItems or MergeShown is returned
-// with no line and the verdicts file as it was; that write's error is returned with the lines, as bash
-// prints them whether or not it lands.
+// while gh fails still says so once. An item whose threads' read GitHub refused for a spent GraphQL
+// budget, by the verdict or by the read made again here, prints only the merge: line for its PRs the seen
+// file holds, as it was (reviewSeenMerge), and counts as reported. An error from ReviewItems or MergeShown
+// is returned with no line and the verdicts file as it was; that write's error, or Say's, is returned with
+// the lines, as bash prints them whether or not it lands.
 func ReviewLines(d ReviewDeps, holds string) ([]string, error) {
 	items, err := ReviewItems(d, holds, true)
 	if err != nil {
@@ -512,9 +519,13 @@ func ReviewLines(d ReviewDeps, holds string) ([]string, error) {
 		case v == ReviewThreads:
 			shown = threadsHeld(threadsFile(st, d.ThreadsFile), slug, prs)
 		case v == ReviewGreen && !headsHasLine(st, d.Seen, shown):
-			shown = threadsLive(live, slug, prs, shown)
+			shown, v = threadsLive(live, slug, prs, shown)
 		}
 		switch {
+		case v == ReviewLimited:
+			if kept := reviewSeenMerge(st, d.Seen, reviewMerge+slug+prs); kept != "" {
+				out = append(out, kept)
+			}
 		case v == ReviewUnread && !headsHasLine(st, d.Seen, shown):
 			out = append(out, reviewUnreadLine+slug+prs+reviewUnreadExit)
 		case HeadWakes(d, v, shown):
@@ -526,12 +537,23 @@ func ReviewLines(d ReviewDeps, holds string) ([]string, error) {
 			seen += strings.TrimPrefix(prs, " ") + " "
 		}
 	}
+	err = d.Say.say(live.got)
 	if st.IsFile(d.Verdicts) {
-		if err := reviewReplace(st, d.Verdicts, keep.String()); err != nil {
-			return out, err
+		err = errors.Join(err, reviewReplace(st, d.Verdicts, keep.String()))
+	}
+	return out, err
+}
+
+// reviewSeenMerge is the seen file's line for base, `merge: <slug> <PR URL>...`: that line alone, or held
+// for any reason; "" when it has none.
+func reviewSeenMerge(st iface.Store, seen, base string) string {
+	data, _ := st.ReadFile(seen)
+	for _, l := range reviewLines(data) {
+		if l == base || strings.HasPrefix(l, base+reviewHeld) {
+			return l
 		}
 	}
-	return out, nil
+	return ""
 }
 
 // reviewVerdictOf is line's verdict in the verdicts file's bytes, as lead_queue's awk reads it: the

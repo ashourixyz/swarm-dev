@@ -228,7 +228,8 @@ func (p *prsPoll) closed(slug, url string) bool {
 // line of a swarm.sh merge names, or one whose base is closed to merges (Closed), whose mergeable state
 // may be UNKNOWN: the line comes back once Closed no longer holds it. The items and ps are read once, at the first PR due a line. A ps
 // read that fails keeps the PR's unmerged: line from LEAD_SEEN: a list not read says nothing about a
-// running merge.
+// running merge. So does a PR whose threads the last heads pass could not read for a spent GraphQL budget:
+// the line it had stays, and it gets no new one until a pass reads them.
 //
 // As in the bash, a LEAD_PRS or LEAD_SEEN the store cannot read reads as empty.
 func PRLines(in PRLinesInput) []string {
@@ -312,6 +313,9 @@ func (p *prsPoll) unmerged(slug, url, head, opened string) ([]string, bool) {
 	}
 	if prsNamesURL(p.ps, url, nil, 0) {
 		return nil, false
+	}
+	if threadsFile(p.in.Store, p.in.Threads)[url].state == threadsLimited {
+		return p.seenWith(prsUnmerged + " " + slug + " " + url + ","), true
 	}
 	exit := "swarm.sh merge --head " + head + " " + url
 	step := threadsStep(p.in.Store, p.in.Threads, url, head)

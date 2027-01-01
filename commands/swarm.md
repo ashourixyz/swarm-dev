@@ -291,6 +291,7 @@ Repeat until a step below says stop:
      `next` names the running conductor first and would not get to it. For a
      `merge: <slug> <PR URL>` line, tell the user the PR waits on their merge.
      For an `unread: <slug> <PR URL>... (...)` line, run its exit: check `gh auth status` and that gh can see the repo, and tell the user if either fails. The item's `merge:` line follows once a heads pass reads it.
+     A `not checked: <n> PRs' review threads, until GitHub's GraphQL budget resets at <time>` line on its stderr needs nothing from you: those PRs' lines come after the reset.
      One held for an open review-bot thread (`(held: open review-bot thread: ...)`) is not theirs yet: nudge the story's builder with its line, as its exit says. A
      `kept: <slug> <PR URL>... (not reviewed)` line is a story whose builder was closed while its
      PRs were still open. It is in review, but its PRs are not offered to merge until

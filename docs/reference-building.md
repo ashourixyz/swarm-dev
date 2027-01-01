@@ -910,8 +910,8 @@ a step-up and toward a top-rung hold.
 `tell` sends only to an idle agent. After the user clears a dialog, Claude Code can still list the
 agent as waiting, and herdr as blocked. For such an agent, `tell` reads the pane once. It sends the
 tell only when the pane shows an empty input box with no command running and no prompt, dialog,
-manual mode, login or API error over it. Otherwise it refuses as before, so its keys never answer a
-permission prompt. The refusal names what the pane shows instead, or says it could not be read.
+manual mode, login or API error over it. Otherwise it queues the tell, as below, so its keys never
+answer a permission prompt. The line names what the pane shows instead, or says it could not be read.
 herdr refuses any prompt to an agent it reads as blocked, before sending a key, and clearing a dialog
 fires no hook that would change that. So when herdr refuses a tell that way, `tell` reads the pane
 again. If it is clear, `tell` reports a Claude agent idle to herdr with its session and resume
@@ -950,6 +950,16 @@ builder at its prompt with a test running in the background is told.
 So is an agent whose turn is over while each background task it has running is a `swarm.sh` wait or was started `stall_minutes` or more ago: on 2026-12-17 two tells waited on hung background shells until the lead typed them in.
 Close, tidy and status still count such a task as work at any age, since a close would kill it.
 A resume to an agent whose pane shows its turn ended on a network error goes at once while the network answers, whatever herdr lists: after the 2026-12-08 outage, two resumes to such agents were queued as busy.
+
+A tell to an agent that waits on a question, or whose session gives no state, is queued the same way, and exits 0.
+Until 2026-12-31 `tell` refused these and kept the text nowhere: on that day 109 nudges were refused, 34 of them to an agent waiting on a question and 75 to one with no state.
+The line says what holds the tell:
+
+- `queued: <agent> (waiting on <what>); its pane <shows what, or could not be read>; answer it (herdr agent read <agent>), and the tell is delivered when its turn ends, so do not tell it again`, for an agent Claude Code lists as waiting, or herdr as blocked, whose pane is not clear.
+- `queued: <agent> (no state); <Claude Code or herdr> gives no state for <it> (unknown); look at it (herdr agent read <agent>); delivered once it reads idle, so do not tell it again`, for an agent whose state could not be read.
+
+`tell` keeps no copy of a tell it refuses: the text stays with the sender, and the refusal says why.
+
 A newer tell of the same kind
 replaces a queued one that has not been sent. So does a tell of that kind sent at once after the
 agent goes idle. The newer of two tells is the one that read the agent's state later. `tell` takes
@@ -974,8 +984,8 @@ worktree of the tell that started it. `<agent>.later` holds its last look's time
 (`SWARM_NOTE_WAKE_SECS`, the same minute a note's wake uses), the check reads the agent as `tell`
 does. When the agent is idle, it sends the oldest queued tell through its own `swarm.sh tell`, from
 the same sender, and only to the pane the tell was queued for. That tell is logged like any other,
-so findings count as one round when they are delivered. If the agent is no longer idle by then, the
-tell goes back in the queue. So does one whose own `swarm.sh tell` failed before it claimed the tell
+so findings count as one round when they are delivered. If the agent is no longer idle by then (busy,
+waiting on a question or with no state), the tell goes back in the queue. So does one whose own `swarm.sh tell` failed before it claimed the tell
 (herdr down, say), up to 3 tries; the third goes to the lead. Findings that find the story's step-up
 lock held (by a step-up, a restart or a hold) go back in the queue too. A step-up or a top-rung hold
 that takes queued findings has delivered them: the handover or the lead's block holds them, and
@@ -1137,6 +1147,7 @@ After a fourth such line for one command it stops, as for any read that fails.
 `_pr-ready` reads the threads too, and marks nothing while one is open or while they cannot be read: the agent then hands nothing on.
 After the pass, `wait --lead`'s heads pass reads the threads again, so a thread a bot opens late, or on a new head, holds the PR's `merge:` and `unmerged:` lines ([reference-lead.md](reference-lead.md#the-lead)).
 A bot that skips drafts reviews only once `_pr-ready` marks the PR ready, after every read above, so a green `merge:` line reads the threads once more just before it first prints, and is held when that read fails.
+When GitHub's GraphQL budget is spent, neither read gives the lead a new line: `wait --lead` says on stderr that the threads were not checked, and reads them after the reset.
 `swarm.sh review <slug> --head <sha> <PR URL>` reads them once more before it changes anything, so a thread a bot opened after the pass, or one the pass's read raced, sends the PR back as a round.
 It refuses while a bot thread is open, naming each with `<PR URL> has a review bot's thread open: open review-bot thread: <path>:<line>: <first line> (<bot>, thread <id>)`, and while the threads cannot be read, and leaves the story as it was.
 `swarm.sh merge` reads them again just before it asks GitHub, as [reference-merging.md § Merging](reference-merging.md#merging) says.

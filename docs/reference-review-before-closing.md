@@ -375,8 +375,8 @@ review agent on that head is `queued`: `watch` returns `queued: <repo> #<n> <bra
 and `next` prints the same line, naming the conductor, for the lead to send it (§ Settings, `queue_minutes`). `tell`'s kind (`findings`, `nudge`
 or `resume`) is required and goes in the audit log. `tell` sends only to an idle session. A tell
 to a builder that is still working is queued and sent when its turn ends (§ A tell to a busy
-agent is queued). `tell` refuses a builder waiting on a prompt (it names what the prompt is), or
-whose session is gone or unknown. A builder listed as waiting whose pane shows an empty input box
+agent is queued). So is one to a builder waiting on a prompt (the line names what the prompt is), or
+whose session gives no state. `tell` refuses a builder whose session is gone. A builder listed as waiting whose pane shows an empty input box
 is told (§ Building, under **The goal.**). herdr can read a pane idle through a whole turn, so a message or brief
 (a `tell`, or a start's brief) counts as taken when the agent's own Claude session shows it, too: the
 session reads busy or waiting (when it read idle before the send), or its log

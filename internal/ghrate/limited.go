@@ -3,6 +3,7 @@ package ghrate
 // A GitHub refusal for a rate limit, and .swarm/gh-graphql-spent, the mark of a spent GraphQL budget:
 // one line, the epoch second its budget resets at. merge, _review-threads, _pr-ready and review leave it
 // (cmd/swarm/wait_github.go), and swarm.sh wait-github waits for it.
+// wait --lead's reads of review threads leave it too (cmd/swarm/lead_heads.go).
 //
 // The time never comes from `gh api rate_limit`: GitHub keeps more than one GraphQL counter for a login,
 // each with its own reset, and that read can show room while GraphQL refuses every call.
