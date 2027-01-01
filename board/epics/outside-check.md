@@ -1,7 +1,7 @@
 ---
 status: active
 parent: nothing-waits-unnoticed
-depends_on: [waits-notified]
+depends_on: []
 ---
 
 # A check outside any Claude session notices that the lead has stopped, and tells the user
