@@ -66,3 +66,58 @@ func TestNextNowaitAfterTheStep(t *testing.T) {
 		t.Errorf("next's lines = %q; want the step and its why before the no-wait: line", lines)
 	}
 }
+
+// nextNowaitTestStale is a project with an empty board whose wait --lead last polled 16 minutes ago.
+func nextNowaitTestStale(t *testing.T) string {
+	t.Helper()
+	t.Setenv(nextEnvHerdr, "")
+	project := t.TempDir()
+	nextTestWrite(t, filepath.Join(project, "docs", "stories", "README.md"), "# Stories\n")
+	seen := filepath.Join(project, ".swarm", "lead", "seen")
+	nextTestWrite(t, seen, "\n")
+	old := time.Now().Add(-time.Duration(next.NoWaitMinutes)*time.Minute - time.Minute)
+	if err := os.Chtimes(seen, old, old); err != nil {
+		t.Fatal(err)
+	}
+	return project
+}
+
+// Two runs of next from the lead's pane with no watcher for 16 minutes both print the line, and log one
+// lead-woken event of kind no-wait between them; _step logs none. If next logged on each run, or its own
+// event hid the line from the second, or _step logged, this goes red.
+func TestNextNowaitLogsOncePerStop(t *testing.T) {
+	project := nextNowaitTestStale(t)
+	t.Setenv(nextEnvPane, "w:lead")
+	log := filepath.Join(project, ".swarm", "events.tsv")
+	nextNowaitTestRun(t, project, nextStepWork)
+	if b, err := os.ReadFile(log); err == nil && strings.Contains(string(b), "lead-woken") {
+		t.Errorf("_step logged %q; want no lead-woken line", b)
+	}
+	for i := range 2 {
+		if out, errs := nextNowaitTestRun(t, project, nextCmd); !strings.Contains(out, "no-wait: ") || strings.Contains(errs, "no-wait") {
+			t.Errorf("run %d of next = %q, stderr %q; want the no-wait: line and no warning of it", i+1, out, errs)
+		}
+	}
+	b, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(b), "\tlead-woken\t-\tw:lead\tok (no-wait)"); n != 1 || strings.Count(string(b), "lead-woken") != 1 {
+		t.Errorf("events.tsv = %q; want one lead-woken line, of kind no-wait", b)
+	}
+}
+
+// An events.tsv next may not write to (the checkout the tests run from) costs the event, never the line:
+// stderr says it was not logged.
+func TestNextNowaitPrintsUnlogged(t *testing.T) {
+	project := nextNowaitTestStale(t)
+	t.Setenv(nextEnvPane, "")
+	t.Setenv("SWARM_FORBID_PROJECT", project)
+	out, errs := nextNowaitTestRun(t, project, nextCmd)
+	if !strings.Contains(out, "no-wait: ") || !strings.Contains(errs, "swarm: no-wait: the line was not logged: SWARM_FORBID_PROJECT") {
+		t.Errorf("next = %q, stderr %q; want the line, and a warning that it was not logged", out, errs)
+	}
+	if b, err := os.ReadFile(filepath.Join(project, ".swarm", "events.tsv")); err == nil && strings.Contains(string(b), "lead-woken") {
+		t.Errorf("events.tsv = %q; want no lead-woken line", b)
+	}
+}

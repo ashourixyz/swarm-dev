@@ -22,6 +22,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/redscaresu/swarm-dev/internal/base"
+	"github.com/redscaresu/swarm-dev/internal/ghrest"
 	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/merge"
 	"github.com/redscaresu/swarm-dev/internal/pyfmt"
@@ -61,11 +62,11 @@ var (
 	reposNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 )
 
+// reposListFields is what open_story_prs reads of each PR.
+const reposListFields = "url,headRefName,headRefOid,mergeable,statusCheckRollup,createdAt,isCrossRepository,baseRefName"
+
 // reposListArgs is open_story_prs' gh pr list after -R <owner/repo>, in its order.
-var reposListArgs = []string{
-	"--state", "open", "--limit", "1000",
-	"--json", "url,headRefName,headRefOid,mergeable,statusCheckRollup,createdAt,isCrossRepository,baseRefName",
-}
+var reposListArgs = []string{"--state", "open", "--limit", "1000", "--json", reposListFields}
 
 // RepoReads is what Nwo and OpenStoryPRs read through, and the two numbers bash passes in.
 type RepoReads struct {
@@ -79,6 +80,10 @@ type RepoReads struct {
 	// to Stderr, once until a read succeeds.
 	WarnAfter int
 	Stderr    io.Writer
+	// REST lists the open PRs by REST in place of gh pr list, and ByREST runs those reads, conditional ones,
+	// which a list that GitHub's hourly limit refused falls back to too.
+	REST   bool
+	ByREST iface.CodeHost
 }
 
 // Nwo is lead_nwo: the owner/repo of a repo a story names (name, "." for the project's own). It is
@@ -114,8 +119,8 @@ func (r RepoReads) Nwo(m *Memory, name string) (string, int) {
 
 // OpenStoryPRs is open_story_prs: the heads pass's read of the open story PRs, the lines bash
 // writes to LEAD_PRS. stories is `stories_fm repo`'s output, a `<slug>\x1f<repo:>` line per story.
-// Each repo they name (reposNames) prints `= <name> <owner/repo>` once Nwo resolves it, then one gh
-// pr list per owner/repo within Wait gives `+ <owner/repo> <row>` per open story PR (reposRows). A
+// Each repo they name (reposNames) prints `= <name> <owner/repo>` once Nwo resolves it, then one list
+// per owner/repo (reposList) gives `+ <owner/repo> <row>` per open story PR (reposRows). A
 // repo whose name or list could not be read prints `- <name>` and counts a failed pass (reposFailed),
 // and so does a second name of an owner/repo whose list failed, with no second read. A name whose
 // list was read, by it or an earlier name, has its count of failed passes cleared. A repo with no
@@ -142,7 +147,7 @@ func (r RepoReads) OpenStoryPRs(m *Memory, stories string) string {
 			continue
 		}
 		if !listed[nwo] {
-			got, ok := reposRead(r.Host, r.Wait, append([]string{"pr", "list", "-R", nwo}, reposListArgs...)...)
+			got, ok := r.reposList(nwo)
 			rows := ""
 			if ok {
 				rows, ok = reposRows(got)
@@ -158,6 +163,16 @@ func (r RepoReads) OpenStoryPRs(m *Memory, stories string) string {
 		m.PRsFails = reposDrop(m.PRsFails, name)
 	}
 	return out.String()
+}
+
+// reposList is nwo's open PRs as gh pr list gives them, read by gh pr list within Wait or by REST with
+// each of its calls within Wait, and whether the whole list was read.
+func (r RepoReads) reposList(nwo string) ([]byte, bool) {
+	list := ghrest.OpenPRs{Host: r.ByREST, Repo: nwo, Fields: reposListFields, Prefix: reposStoryPrefix, Bound: max(r.Wait, reposMinWait)}
+	res, _ := list.ListOr(context.Background(), r.REST, func() iface.GhResult {
+		return reposRun(r.Host, r.Wait, append([]string{"pr", "list", "-R", nwo}, reposListArgs...)...)
+	})
+	return res.Stdout, reposRan(res)
 }
 
 // reposFailed is open_prs_failed: count a pass that could not read name's open PRs, as
@@ -181,10 +196,20 @@ func (r RepoReads) reposFailed(m *Memory, name string) {
 // reposRead runs one gh read within wait, floored at a second as within floors it, and gives its
 // stdout and whether gh exited 0 in time.
 func reposRead(host iface.CodeHost, wait time.Duration, args ...string) ([]byte, bool) {
+	res := reposRun(host, wait, args...)
+	return res.Stdout, reposRan(res)
+}
+
+// reposRun is reposRead's run.
+func reposRun(host iface.CodeHost, wait time.Duration, args ...string) iface.GhResult {
 	ctx, cancel := context.WithTimeout(context.Background(), max(wait, reposMinWait))
 	defer cancel()
-	res := host.Run(ctx, args...)
-	return res.Stdout, res.NoStart == nil && !res.CutShort && res.Signal == 0 && res.Exit == 0
+	return host.Run(ctx, args...)
+}
+
+// reposRan reports whether gh exited 0 in time.
+func reposRan(res iface.GhResult) bool {
+	return res.NoStart == nil && !res.CutShort && res.Signal == 0 && res.Exit == 0
 }
 
 // reposNames is the awk and sort -u over stories_fm repo: each line's value after its first 0x1f,

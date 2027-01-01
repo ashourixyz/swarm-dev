@@ -1,6 +1,7 @@
 // Package ghrest gives a gh read of a PR, a PR list or a repo, which spends GraphQL's budget inside
-// gh, its REST form: the arguments of one `gh api` call that prints the same answer. It runs nothing
-// and reads no variable. A call it does not know for sure has no form, and the caller runs it as it is.
+// gh, its REST form: the arguments of one `gh api` call that prints the same answer. A call it does not
+// know for sure has no form, and the caller runs it as it is. OpenPRs (openprs.go) is the one read that
+// takes more than one call, and it alone runs gh, through the caller's host. Nothing here reads a variable.
 package ghrest
 
 import (
