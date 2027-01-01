@@ -18,11 +18,12 @@ import (
 // doctorNotifyAsks starts the line doctor prints after it sent a test.
 const doctorNotifyAsks = "not confirmed: notification: a test was sent, and only the user can say whether it showed. Ask them."
 
-// doctorNotifyDesktop is a desktop that keeps each notification it takes, and gives err for it.
+// doctorNotifyDesktop is a desktop that keeps each notification it takes, and gives err for it. The
+// embedded interface is nil, so a call to any other method panics.
 type doctorNotifyDesktop struct {
-	iface.Desktop // nil: no job file is there, so a call to the scheduler panics
-	posts         []string
-	err           error
+	iface.Desktop
+	posts []string
+	err   error
 }
 
 func (d *doctorNotifyDesktop) Hidden() string { return "" }
