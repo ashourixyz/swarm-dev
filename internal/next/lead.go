@@ -1,7 +1,9 @@
 package next
 
 import (
+	"cmp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/stalls"
@@ -19,17 +21,28 @@ const (
 	leadDraft        = "draft"
 )
 
-// The lead line's text around its slug and the epics it holds.
+// The lead line's text around its slug, the epics it holds and the agent stories that wait on it.
 const (
 	leadLineHead = "lead "
 	leadLineMid  = " is ready and holds "
 	leadLineBare = " is ready"
 	leadLineExit = ", exit: do its steps, then swarm.sh finish "
+	leadLineOne  = " (1 agent story waits on it)"
+	leadLineMany = " agent stories wait on it)"
 )
 
-// frontLeads gives a `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish
-// <slug>` line for each ready story of a kind no agent builds (stalls.AgentKinds: kind: lead among
-// them) that holds an epic open (leadHolds), in the store's order. It leaves out one whose depends_on,
+// leadLine is one of frontLeads' lines, and what it is sorted by: how many stories an agent builds
+// wait on its story, and how many epics it names.
+type leadLine struct {
+	text           string
+	stories, epics int
+}
+
+// frontLeads gives a `lead <slug> is ready and holds <epics> (<n> agent stories wait on it), exit: do
+// its steps, then swarm.sh finish <slug>` line for each ready story of a kind no agent builds
+// (stalls.AgentKinds: kind: lead among them) that holds an epic open (leadHolds). The line most agent
+// stories wait on comes first, then the one that names the most epics, then the store's order; a line
+// no agent story waits on has no brackets. It leaves out one whose depends_on,
 // or its epic's less its parent:, still has an entry open (unblock would not have readied it), an
 // after: story (one whose after: names its own epic) while that epic is open, an escalated one
 // (escalated_from:, next's escalated step names it) and one in an epic the user holds (later or
@@ -38,9 +51,9 @@ const (
 // story in such an epic either. With one epic the user does not hold, the line names them all.
 // A story whose every **You:** step has a decision (Opener.Decided) is the lead's to run, with no
 // user stop: the gate leaves it out, so it gets a line whatever it holds, its decisions before its
-// exit (`lead <slug> is ready[ and holds <epics>], decided: ..., exit: ...`).
+// exit (`lead <slug> is ready[ and holds <epics>][ (<n> agent stories wait on it)], decided: ..., exit: ...`).
 func frontLeads(o *unblockscan.Opener) ([]string, error) {
-	var lines []string
+	var leads []leadLine
 	for _, s := range o.Stories() {
 		ok, err := leadReady(o, s)
 		if err != nil {
@@ -49,32 +62,55 @@ func frontLeads(o *unblockscan.Opener) ([]string, error) {
 		if !ok {
 			continue
 		}
-		holds, err := leadHolds(o, s)
+		l, err := leadLineOf(o, s)
 		if err != nil {
 			return nil, err
 		}
-		live, err := leadAnyLive(o, holds)
-		if err != nil {
-			return nil, err
+		if l.text != "" {
+			leads = append(leads, l)
 		}
-		decided, err := o.Decided(s)
-		if err != nil {
-			return nil, err
-		}
-		if !live && decided == "" {
-			continue
-		}
-		slug := frontSlug(s)
-		l := leadLineHead + slug + leadLineBare
-		if live {
-			l = leadLineHead + slug + leadLineMid + strings.Join(holds, " ")
-		}
-		if decided != "" {
-			l += ", " + decided
-		}
-		lines = append(lines, l+leadLineExit+slug)
+	}
+	slices.SortStableFunc(leads, func(a, b leadLine) int {
+		return cmp.Or(cmp.Compare(b.stories, a.stories), cmp.Compare(b.epics, a.epics))
+	})
+	var lines []string
+	for _, l := range leads {
+		lines = append(lines, l.text)
 	}
 	return lines, nil
+}
+
+// leadLineOf is the line of the story file s, which leadReady holds for; its text is "" when s gets none.
+func leadLineOf(o *unblockscan.Opener, s string) (leadLine, error) {
+	holds, stories, err := leadHolds(o, s)
+	if err != nil {
+		return leadLine{}, err
+	}
+	live, err := leadAnyLive(o, holds)
+	if err != nil {
+		return leadLine{}, err
+	}
+	decided, err := o.Decided(s)
+	if err != nil || (!live && decided == "") {
+		return leadLine{}, err
+	}
+	slug := frontSlug(s)
+	l := leadLine{text: leadLineHead + slug + leadLineBare, stories: stories}
+	if live {
+		l.text = leadLineHead + slug + leadLineMid + strings.Join(holds, " ")
+		l.epics = len(holds)
+	}
+	switch {
+	case stories == 1:
+		l.text += leadLineOne
+	case stories > 1:
+		l.text += " (" + strconv.Itoa(stories) + leadLineMany
+	}
+	if decided != "" {
+		l.text += ", " + decided
+	}
+	l.text += leadLineExit + slug
+	return l, nil
 }
 
 // leadAnyLive is true when one of the epic slugs is not later or draft: one the user does not hold.
@@ -159,7 +195,8 @@ func leadOpenDeps(o *unblockscan.Opener, f, key string) (bool, error) {
 }
 
 // leadHolds is the epics on the board, in the store's order, that wait on the story file s while it
-// is open. It walks the stories and epics that wait on s until no more do:
+// is open, and how many of the stories that wait on it an agent builds (stalls.AgentKinds). It walks
+// the stories and epics that wait on s until no more do:
 //   - a story waits when it is not done and its depends_on (FMList), or its epic's less its parent:
 //     (epic_deps, which unblock waits on too), names s, a story that waits or an epic that waits, or
 //     when it is an after: story whose own epic waits;
@@ -171,21 +208,31 @@ func leadOpenDeps(o *unblockscan.Opener, f, key string) (bool, error) {
 //
 // So an epic held through a parent, down a chain of depends_on, or through a blocked story of its
 // own, counts. An epic that is not open (OpenItem) is never held.
-func leadHolds(o *unblockscan.Opener, s string) ([]string, error) {
+func leadHolds(o *unblockscan.Opener, s string) (epics []string, stories int, err error) {
 	w := leadWalk{o: o, stories: map[string]bool{frontSlug(s): true}, epics: map[string]bool{}}
 	for grew := true; grew; {
-		var err error
 		if grew, err = w.round(); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 	}
-	var out []string
 	for _, e := range o.Epics() {
 		if w.epics[frontSlug(e)] {
-			out = append(out, frontSlug(e))
+			epics = append(epics, frontSlug(e))
 		}
 	}
-	return out, nil
+	for _, f := range o.Stories() {
+		if !w.stories[frontSlug(f)] {
+			continue
+		}
+		kind, err := o.FM(f, frontKeyKind)
+		if err != nil {
+			return nil, 0, err
+		}
+		if slices.Contains(stalls.AgentKinds, kind) {
+			stories++ // never s itself: leadReady passes no kind an agent builds
+		}
+	}
+	return epics, stories, nil
 }
 
 // leadWalk is leadHolds' walk: the slugs of the stories and epics found to wait so far.

@@ -118,7 +118,8 @@ Repeat until a step below says stop:
    No conduct or finish line comes while a red main's fix-main is the
    step. Handle each front line by its arm below, then the step.
    After the held lines may come an `idle: conductor <name> has reported (<time>), exit: read <report> and relay it, then swarm.sh close <name>` front line for each conductor report you have not collected.
-   After those may come a `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>` front line for each ready lead story that holds an epic open.
+   After those may come a `lead <slug> is ready and holds <epics> (<n> agent stories wait on it), exit: do its steps, then swarm.sh finish <slug>` front line for each ready lead story that holds an epic open.
+   The lead line that the most agent stories wait on comes first, then the one that names the most epics, then board order, so take them from the top.
    A ready lead story whose every **You:** step has a decision gets that line whatever it holds, with `decided: ...` before its exit.
    After the front lines may come a `took-over: this session took the lead at <time> from the session with pid <pid>, which is still open; it no longer leads, and closing it is yours when you like` line, once for each takeover: tell the user the old session is still open and that closing it is theirs, and run nothing for it.
    After them, the first line is the step, the rest is why. Tell the user both in one line. A `skipped (over
@@ -808,11 +809,12 @@ Repeat until a step below says stop:
      for you (`held_for:`), named whatever the step is, so a hold never waits behind a working
      conductor. Decide it as the `escalated <slug>` arm's held story says: lift the hold with
      `swarm.sh reset <slug> <reason>`, or drop it.
-   - `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>`: a front
+   - `lead <slug> is ready and holds <epics> (<n> agent stories wait on it), exit: do its steps, then swarm.sh finish <slug>`: a front
      line for a ready `kind: lead` story whose dependencies have closed, named whatever the step is.
      It holds the epics it names open: its own, every epic with a story blocked on it, and every epic
      that waits on one of those, directly or through a parent epic. Do its steps that are yours, list for the user the ones that are theirs,
      and once its **Done when** holds, run `swarm.sh finish <slug>`, so the epics after it can start.
+     The brackets say how many stories an agent builds wait on it: `(1 agent story waits on it)` for one, and no brackets for none.
      A line with `decided: ...` before its exit is a story whose every **You:** step the user answered ahead of time in its `decisions:` block: do those steps yourself on the answers it names, with no stop for the user.
    - `escalated <slug>`: Fable's build of the story failed too, or its builder called it impossible
      (its block starts **Impossible.**): no Fable build failed then, the judge called its **Done

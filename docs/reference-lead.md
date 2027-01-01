@@ -158,8 +158,11 @@ Before its step, and before any read of herdr or gh, `swarm.sh next` reads the b
   The line comes while a red main's fix-main is the step too, since collecting a report starts no build.
   The drive's tick collects it once the conductor holds nothing open (below), and the line stays until then.
   When no conductor of that name runs any more, the lead reads the report, then deletes it, as the `no conductor started: <conductor> is gone` line says.
-- `lead <slug> is ready and holds <epics>, exit: do its steps, then swarm.sh finish <slug>`: a ready story of a kind no agent builds, such as `kind: lead`, that holds an epic open, after the idle lines.
+- `lead <slug> is ready and holds <epics> (<n> agent stories wait on it), exit: do its steps, then swarm.sh finish <slug>`: a ready story of a kind no agent builds, such as `kind: lead`, that holds an epic open, after the idle lines.
+  The line that the most agent stories wait on comes first, then the one that names the most epics, then board order.
   `<epics>` are its own epic and every epic that waits on it, in board order.
+  `<n>` counts the stories of a kind an agent builds (`code`, `docs`, `chore` or none) that wait on it, in `later` and `draft` epics too.
+  It reads `(1 agent story waits on it)` for one, and the brackets are left out when there is none.
   A story that is not done waits on it when its `depends_on`, or its epic's less that epic's `parent:`, names the story, a story that waits or an epic that waits.
   So does an `after:` story whose own epic waits.
   An epic waits on it when it holds a story that waits and counts in it (not an `after:` story), when its `depends_on`, less its `parent:`, names a story or an epic that waits, or when it is split and one of its child epics waits.
@@ -1492,7 +1495,7 @@ Two **You:** lines under one numbered step are one step, and one decision covers
 Once every **You:** step of a ready `kind: lead` story has a decision, the story is the lead's to run, with no stop for the user:
 
 - the gate, and so `status`'s Waiting on you, leaves it out;
-- `next` gives it a front line whatever it holds, with its decisions before the exit: `lead <slug> is ready[ and holds <epics>], decided: <step> (<who>, <date>): <answer>; ..., exit: do its steps, then swarm.sh finish <slug>`;
+- `next` gives it a front line whatever it holds, with its decisions before the exit: `lead <slug> is ready[ and holds <epics>][ (<n> agent stories wait on it)], decided: <step> (<who>, <date>): <answer>; ..., exit: do its steps, then swarm.sh finish <slug>`;
 - the drive's need line names the decisions in place of `an owner's decision`.
 
 A story with a step left undecided, or with no **You:** step at all, stays the user's, as before.
