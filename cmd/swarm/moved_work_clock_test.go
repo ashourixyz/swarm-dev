@@ -122,7 +122,7 @@ type movedWorkClockRow struct {
 	before  []string // shell lines run first, as the user's or GitHub's own doing
 	as      string   // the agent that runs it, "<name> <pane>"
 	args    string   // the command's arguments, as the shell reads them
-	exit    string   // the code it exits with, -1 when it kills itself
+	exit    string   // the code it exits with
 	logs    string   // the events.tsv line it adds: its command, target and outcome's start
 	says    []string // what it prints
 	refused string   // what it prints when an agent may not run it; no logs: is needed then
@@ -300,7 +300,9 @@ func movedWorkClockCheck(t *testing.T, bin, name string, row movedWorkClockRow) 
 	if !strings.HasPrefix(row.as, "s ") {
 		dir = f.proj
 	}
-	code, out := f.run(row.as, dir, `exec bash "$S" `+name+" "+row.args)
+	// The bash stays and leads the group: _upgrade-guard KILLs the one it leads and exits 0 at once, and either could
+	// come first.
+	code, out := f.run(row.as, dir, `bash "$S" `+name+" "+row.args+"; exit $?")
 	if strconv.Itoa(code) != row.exit || code == exitUsage {
 		t.Fatalf("exit %d, want %s and never the usage exit, %d:\n%s", code, row.exit, exitUsage, out)
 	}
