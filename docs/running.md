@@ -145,6 +145,7 @@ links to the Commands section at the end of each reference file.
 The lead can record what you ask for, so that a restart, a `/clear` or a new lead does not lose it.
 It writes your request as one line to a file and runs `swarm.sh request add <file>`, which prints the request's id.
 Only the lead's own session may do this; an agent is refused.
+Once the story, epic or PR that a request points to has merged or finished, the lead's next `swarm.sh reconcile` marks the request done, with the time.
 The requests are in `.swarm/store.db`, a SQLite file on this machine that only you can read and that git ignores.
 
 On a full disk, or when another process has the store locked, the command says that nothing was stored, and the lead still has the text in its file.

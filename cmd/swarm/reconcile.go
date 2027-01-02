@@ -64,7 +64,9 @@ type reconcileSaid struct{ code int }
 func (e *reconcileSaid) Error() string { return fmt.Sprintf("a close failed (exit %d)", e.code) }
 
 // reconcileRun is one reconcile. ctx ends on a TERM, HUP or INT, and the programs its reads start die
-// with it. closes is the call its closes run on: under ctx, with no stdin. states is what Batch read.
+// with it. closes is the call its closes run on: under ctx, with no stdin. states is what Batch read, until
+// ClearBatch. inside is that --pid was given, so another command runs this one. batchPR is a PR's state from
+// what Batch read, also after ClearBatch, else from gh; board sets it.
 type reconcileRun struct {
 	*call
 	ctx      context.Context
@@ -72,14 +74,17 @@ type reconcileRun struct {
 	wait     time.Duration
 	readWait time.Duration
 	pid      int
+	inside   bool
 	states   reconcile.PRStates
+	batchPR  func(url string) (string, error)
 }
 
 // reconcileCmd is `reconcile [--pid <pid>]`: it finishes each item in review whose PRs merged, sends back
 // to ready one whose PR closed unmerged, and pulls the main checkout (reconcile.Board). It exits 0, or
 // reconcileDied with one line for a lock it could not take, a step that failed, and a read GitHub's rate
 // limit refused, whose line names the reset. <pid> is the command a retired agent's pane waits for before
-// it closes, such as the merge that runs this; without it, that is this process. A TERM, HUP
+// it closes, such as the merge that runs this; without it, that is this process. Without it, and in the
+// lead's session, it then also ends each of the user's requests whose work has ended (requestEnds). A TERM, HUP
 // or INT kills the read in flight, lets a write, a tell, a close waiter's start or the clear of a build end, frees the lock
 // and exits 128 plus the signal's number. Any other argument is ignored.
 func reconcileCmd(c *call) int {
@@ -90,7 +95,7 @@ func reconcileCmd(c *call) int {
 		if !ok || pid == 0 {
 			return c.die(exitUsage, "reconcile: "+reconcilePidFlag+" takes a process id, not '"+c.args[1]+"'")
 		}
-		r.pid = pid
+		r.pid, r.inside = pid, true
 	}
 	var err error
 	if r.wait, err = reconcileSeconds(reconcileWaitVar, reconcileWaitSecs, 0); err != nil {
@@ -147,7 +152,8 @@ func (r *reconcileRun) end(err error) int {
 	return reconcileDied
 }
 
-// run is locked, its error errReconcileStopped when a signal ended it in here.
+// run is locked, then requestEnds unless another command runs this one: a merge writes nothing to the store.
+// Its error is errReconcileStopped when a signal ended it in here.
 func (r *reconcileRun) run() (err error) {
 	defer func() {
 		p := recover()
@@ -158,7 +164,11 @@ func (r *reconcileRun) run() (err error) {
 			err = errReconcileStopped
 		}
 	}()
-	return r.locked()
+	if err := r.locked(); err != nil || r.inside {
+		return err
+	}
+	r.step(func() int { r.requestEnds(recordStore(r.call)); return 0 })
+	return nil
 }
 
 // here ends the run once a signal has come, with a panic that run recovers: the rules' funcs mostly have
@@ -211,6 +221,8 @@ func (r *reconcileRun) board() (reconcile.BoardDeps, error) {
 	reads := reconcile.ReadsDeps{FM: fm, ReposDir: r.frame.setting(reposDirKey), Repo: repo, Host: host,
 		ReadWait: r.readWait, WorktreeFor: boardstate.WorktreeFor, Err: r.stderr}
 	state := func(url string) (string, error) { return reads.PRState(r.states, url) }
+	var batch reconcile.PRStates
+	r.batchPR = func(url string) (string, error) { return reads.PRState(batch, url) }
 	build := r.build(fm, repo, host, names)
 	log := events.New(r.store, r.frame.project, r.frame.home, r.stderr)
 	event := func(slug, outcome string) { _ = log.Append(clock.Real(), reconcileName, slug, outcome) } // a lost line fails nothing
@@ -228,6 +240,7 @@ func (r *reconcileRun) board() (reconcile.BoardDeps, error) {
 		FM: fm, BoardInRepo: r.frame.boardInRepo,
 		Batch: func() (err error) {
 			r.states, err = reads.ReadAll()
+			batch = r.states
 			return err
 		},
 		ClearBatch: func() { r.states = reconcile.PRStates{} },
