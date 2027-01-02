@@ -60,7 +60,8 @@ func stepsRead(files fs.FS) ([]step, error) {
 
 // stepsRun brings the store's tables up to the last of steps, in the transaction conn has open, and gives
 // the number they were at. When it raises that number it records release beside it, and fails before the
-// first step when release is not x.y.z. It changes nothing in a store whose number is none of this binary's.
+// first step when release is not x.y.z. It changes nothing in a store whose number is none of this binary's,
+// and gives a *ReleaseError for one that a later build wrote.
 func stepsRun(conn *sql.Conn, steps []step, release string) (from int, err error) {
 	if err := conn.QueryRowContext(context.Background(), "PRAGMA user_version").Scan(&from); err != nil {
 		return 0, err

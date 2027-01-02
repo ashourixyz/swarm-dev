@@ -121,7 +121,6 @@ func (r Record) read(do func(*sql.Conn) error) (there bool, err error) {
 // write runs do in one transaction on a connection to the store, which it makes when there is none.
 // The transaction first brings the store's tables up to this binary's steps, so the tables and do's rows
 // land together or not at all, and a store it moved on from an older number gets a line in Notices.
-// A store that a later build wrote gives a *ReleaseError.
 // An error from do stores nothing, and is returned as it is: SQLite rolls back a transaction that is
 // still open when its connection closes. A lock that is not free in time gives iface.ErrRecordBusy.
 func (r Record) write(do func(*sql.Conn) error) error {
