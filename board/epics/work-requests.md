@@ -22,6 +22,8 @@ The requests in goal 2 of `sqlite-store`, and what its goal 5 says of them. It i
 8. `swarm.sh work --forget <id>` removes a request's line and says so. This and `tidy` both delete through the store's own rule, which `store-driver` tests.
 9. No column holds a credential and no command stores its environment. A test records a request with every credential variable an agent may get set to a marker, and finds no marker in the file.
 10. The requests can be printed with no SQL. Where the store cannot be read, `work` and `next` say so and never print 0. The rollback steps in `docs/running.md` gain one line: print the open requests first.
+11. This is the first command that writes to the store, so it proves and documents what `store-holds-up` built for it. SQLite reports a full disk while the lead records a request: the command exits non-zero, says that nothing was stored, and the lead's text is not lost.
+    The docs say that a write moves a damaged store aside and leaves the lead a note, and that an older version refuses a newer version's store and names the one to install.
 
 Out of scope: a row for each prompt, and messages between agents.
 
