@@ -210,6 +210,7 @@ Watching:
 - `swarm.sh waits --since <time>`: what merged, what was held or escalated and what came to wait on the user from that time on, read from `events.tsv` and `waits` alone, with no gh call.
 - `swarm.sh waits --decisions`: the decisions and questions alone, oldest first, each with what it holds up.
 - `swarm.sh waits --projects`: the same for every project on this machine, which `swarm.sh lead` lists in `$HOME/.swarm/projects` ([reference-building.md](docs/reference-building.md#commands)).
+- `swarm.sh work`: each open story and epic with its owner, what it waits on and when it last moved, the longest quiet first; read-only ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens, and once when one merges.
   It returns too, with a `base-green:` line, when a red base that reviewed PRs waited on takes merges again.
 - `swarm.sh wait-github`: after a command whose last line is `rate limited: ...`, wait in the background until GitHub's GraphQL budget resets, then run that command again; it makes no gh call ([merging](docs/reference-merging.md#merging)).

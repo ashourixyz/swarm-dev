@@ -96,6 +96,7 @@ The board is plain Markdown in your repo, so a run can stop anywhere and the nex
 | `swarm.sh waits` | What waits on you and nothing else: each merge, decision, question and expired login, with how long it has waited and its link. |
 | `swarm.sh waits --decisions` | Only what you have to decide or answer, oldest first, each with the stories and epics it holds up. Read it before you leave the swarm to run. |
 | `swarm.sh where <agent>` | Which workspace and tab one of this project's agents is in, and its pane id. `<agent>` is a story's slug, `review-<slug>`, `conduct-<epic>` or the agent's herdr name. |
+| `swarm.sh work` | Every story and epic that is not done, the longest quiet first, each with its owner, what it waits on and when it last moved. |
 | `swarm.sh swarms` | Every swarm running on this machine, whichever project you run it from: each `swarm-lead · <project>` workspace with the folder its lead runs in, then that project's other workspaces with their agents. |
 | `swarm.sh flow` | Cost, CI health and the flaky tests, where stories spent their time (including how long a ready story waited for its build, how long a green PR waited for its next review round, and how long ready work sat with no build while its conductor ran), how each model did, how well the planner guessed which stories were easy and how big, what each review round found, and which agents spend GitHub's API budget. Finished GitHub history is cached in `.swarm/gh-cache/`, so a second run asks GitHub only for what is open or new (`--no-cache` reads it all again). |
 
@@ -116,6 +117,25 @@ A login that kept a build from starting is listed there too.
 Once you have logged in again, the next `swarm.sh waits` takes it off the list.
 `swarm.sh waits --projects` prints that list for every project you have led on this machine, each under its path.
 It names a project whose folder has gone.
+
+### Where everything stands
+
+`swarm.sh status` and `swarm.sh waits` list what needs someone now.
+`swarm.sh work` lists the rest too: each story and epic on the board that is not done, later and draft ones included.
+Run it when you want to know who has a piece of work, or which one nothing has happened to for a while:
+
+```text
+Open stories and epics, the longest quiet first
+  epic checkout: owner user, waits on the user: draft epic; last moved 12 d ago (2026-12-20T09:14:02Z, board commit)
+  story add-cart: owner builder, waits on failed check: https://github.com/o/shop/pull/7; last moved 3 h ago (2027-01-01T10:02:11Z, check's result)
+```
+
+The owner is whoever has to act next.
+The last movement is something that happened to the work, such as a commit or a finished check.
+A note, a report or a hold is no movement, so a story that agents only talk about still grows old in the list.
+When something could not be read, the row says what and why after `not read:`, and its age becomes `3 h ago or less`.
+Run it inside a herdr pane: outside one it cannot see the agents, so a story that may have one has the owner `not known`.
+It changes nothing. [reference-lead.md § Commands](reference-lead.md#commands) says which events count and how the owner is chosen.
 
 The other commands are ones the lead runs. [reference.md § Commands](reference.md#commands)
 links to the Commands section at the end of each reference file.
