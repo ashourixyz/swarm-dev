@@ -2,6 +2,7 @@ package next
 
 import (
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -398,6 +399,37 @@ func TestStepLeadHold(t *testing.T) {
 		if err != nil || !slices.Equal(res.Lines, tc.want) {
 			t.Errorf("%s: error %v, printed\n%s\nwant\n%s", tc.name, err, strings.Join(res.Lines, "\n"), strings.Join(tc.want, "\n"))
 		}
+	}
+}
+
+// If a board whose only open items are epics under the lead's hold reads as done, if a held story's row
+// goes once an epic is held too, or if a read of the held epics that failed still names a step, this goes red.
+func TestStepHeldEpics(t *testing.T) {
+	board := filepath.Join(t.TempDir(), stepTestBoard)
+	readyTestCopy(t, filepath.Join(stepTestDir, stepTestBoard), board)
+	gate := []string{"gate", "only you can move the board now:"}
+	row := "  held epic: e, swarm.sh hold --release e lets its plan start"
+	for _, tc := range []struct {
+		name string
+		c    stepTestCase
+		want []string
+	}{
+		{"alone", stepTestCase{}, append(slices.Clone(gate), row)},
+		{"beside a held story", stepTestCase{"buildable": "one-a"},
+			append(slices.Clone(gate), "  held story: one-a, swarm.sh hold --release one-a lets it build", row)},
+		{"with another epic to plan", stepTestCase{"plannable": "f"}, []string{"plan-epic f", "the active epic f has no stories yet"}},
+	} {
+		d := stepTestDeps(board, tc.c)
+		d.Held = map[string]bool{"one-a": true}
+		d.HeldEpics = func() ([]string, error) { return []string{"e"}, nil }
+		if res, err := Step(d); err != nil || !slices.Equal(res.Lines, tc.want) {
+			t.Errorf("%s: step %q, error %v; want %q", tc.name, res.Lines, err, tc.want)
+		}
+	}
+	d := stepTestDeps(board, stepTestCase{})
+	d.HeldEpics = func() ([]string, error) { return nil, fs.ErrPermission }
+	if res, err := Step(d); !errors.Is(err, fs.ErrPermission) || len(res.Lines) != 0 {
+		t.Errorf("an unread hold: step %q, error %v; want none and the read's error", res.Lines, err)
 	}
 }
 

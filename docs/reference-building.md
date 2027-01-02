@@ -305,6 +305,7 @@ that a rerun of an interrupted `/plan-hld` will overwrite gets no line, as `next
 rerun. Both lines come from the predicates `next`'s steps use, so they read what those read: the
 board, `.swarm/state`, the board PR worktrees and, for an active epic with no open story, the board's
 history.
+An epic under the lead's hold (`swarm.sh hold --lead`) gets no `has no plan running` line (**A held epic** in [reference-lead.md](reference-lead.md#commands)).
 
 **A plan whose lead is done.** When a plan stopped between its lead and its reviewers, the no-plan line says so.
 It is then `idle: epic <epic> has a plan whose lead is done with <n> stories, and its reviewers come next, exit: /swarm-dev:plan-epic <epic>`.

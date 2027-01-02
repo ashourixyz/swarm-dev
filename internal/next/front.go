@@ -286,8 +286,8 @@ func frontConducted(rows [][]string, epic string) bool {
 // lead can match it against the log.
 const frontTimeLayout = "2006-01-02T15:04:05Z"
 
-// FrontLeadHolds is each story slug under the lead's hold in events (events.tsv's text), as hold.Leads
-// reads them: the set FrontBoard's Held and ReadyDeps' Held take. Empty for a nil log.
+// FrontLeadHolds is each story or epic slug under the lead's hold in events (events.tsv's text), as hold.Leads
+// reads them: the set FrontBoard's Held and ReadyDeps' Held and EpicHolds take. Empty for a nil log.
 func FrontLeadHolds(events []byte) map[string]bool {
 	held := map[string]bool{}
 	for _, h := range hold.Leads(events) {

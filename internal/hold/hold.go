@@ -1,6 +1,7 @@
 // Package hold is a hold on a story: a conductor's, for one wave (Conductor), and the lead's. The
 // lead's, swarm.sh hold --lead <slug> <why>, keeps the story out of every conductor's start, and out
-// of a step-up, until swarm.sh hold --release <slug> lifts it. Both are hold lines in events.tsv, as a
+// of a step-up, until swarm.sh hold --release <slug> lifts it. It also takes an active epic with no
+// story (NamesEpic), whose plan next then never offers. Both are hold lines in events.tsv, as a
 // conductor's own hold line is. Their outcomes tell them apart: a conductor logs ok (<why>), the lead
 // logs lead (<why>) and released. The story's last lead or released line says whether it is held, so
 // a conductor's hold line, logged after the lead's, never lifts it.
@@ -41,7 +42,7 @@ const slugPattern = `^[a-z0-9-]+$`
 
 var slugShape = regexp.MustCompile(slugPattern)
 
-// Hold is one story under a lead hold, and the why the lead gave.
+// Hold is one story or epic under a lead hold, and the why the lead gave.
 type Hold struct {
 	Slug, Why string
 }
@@ -87,10 +88,25 @@ func Why(events []byte, slug string) (string, bool) {
 	return "", false
 }
 
-// Line is how next and status name a lead hold: the slug, its why and the command that lifts it.
+// Line is how next and status name a lead hold on a story: the slug, its why and the command that lifts it.
 func Line(h Hold) string {
 	return "lead-hold: " + h.Slug + " (" + h.Why + "): no conductor starts it and no step-up runs; swarm.sh hold --release " +
 		h.Slug + " lifts it"
+}
+
+// EpicLine is Line for a hold on an epic (NamesEpic).
+func EpicLine(h Hold) string {
+	return "lead-hold: " + h.Slug + " (" + h.Why + "): no plan of this epic starts; swarm.sh hold --release " + h.Slug + " lifts it"
+}
+
+// NamesEpic reports whether a lead hold on slug is an epic's: an epic on r's board has the slug, and no
+// story there does. One that both have is the story's.
+func NamesEpic(r frontmatter.Reader, slug string) bool {
+	if _, err := r.Store.Stat(r.Board + "/stories/" + slug + ".md"); err == nil {
+		return false
+	}
+	_, err := r.Store.Stat(r.Board + "/epics/" + slug + ".md")
+	return err == nil
 }
 
 // leadWhy is the why in a lead outcome, lead (<why>), and whether outcome is one.

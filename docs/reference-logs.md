@@ -62,7 +62,8 @@ The stall rule skips those lines, because none is a sign of life.
   A tidy that had no cause to trim writes none, and nor does one stopped during the trim.
 - `hold`: `swarm.sh hold <slug> <why>`, a conductor's, writes one `hold` line, target the slug, outcome `ok (<why>)`.
   `hold --lead <slug> <why>` writes one with outcome `lead (<why>)`, and `hold --release <slug>` one with outcome `released`.
-  A story is under the lead's hold while its last `lead` or `released` line is a `lead` one, so a conductor's `ok` line never lifts it.
+  The slug of the lead's two is a story's, or that of an active epic with no story.
+  A story or epic is under the lead's hold while its last `lead` or `released` line is a `lead` one, so a conductor's `ok` line never lifts it.
   The last-line read for a reopen skips the lead's two kinds, so a lead hold drops no reopen mark.
 - `incident`: Something that went wrong is an `incident` line, its outcome `<kind>: <detail>`, which `flow`'s `incidents` section counts.
   An incident on an agent (`api-error`, `model-error`, `auto-denied`, `stalled`, `wait-timeout`, `login`, `stale-blocked`, `sign-blocked`, `sign-clear`, `idle-no-pr`, `codex-limit`, `codex-unreachable`) ends in a `slug=<slug> role=<role>` tail.

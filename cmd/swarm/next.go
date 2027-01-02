@@ -696,7 +696,8 @@ func (w *nextWire) repoDir(name string) (string, error) {
 	return base.RepoDir(w.c.store, w.c.frame.project, w.c.frame.setting(reposDirKey), name)
 }
 
-// ready is the ready rules over the snapshot.
+// ready is the ready rules over the snapshot, with the lead's holds on epics alone: a caller that leaves out
+// held stories sets Held too.
 func (w *nextWire) ready() next.ReadyDeps {
 	return next.ReadyDeps{
 		Graph: w.graph, InRepo: w.c.frame.boardInRepo, AgentKinds: w.c.frame.agentKinds,
@@ -705,6 +706,7 @@ func (w *nextWire) ready() next.ReadyDeps {
 		EpicStories:    w.board.EpicStories,
 		RepoDir:        w.repoDir,
 		WorktreeFor:    boardstate.WorktreeFor,
+		EpicHolds:      w.c.nextFrontHeld,
 	}
 }
 
@@ -930,6 +932,7 @@ func (w *nextWire) stepDeps() next.StepDeps {
 		BlockingLeads:     h.BlockingLeads,
 		PlannableEpic:     r.PlannableEpic,
 		UnblockedEpic:     r.UnblockedEpic,
+		HeldEpics:         r.HeldEpics,
 		PlanLead:          w.idle().PlanLead,
 		BuildableStory:    func(f string) bool { yes, err := r.BuildableStory(f); w.warn(err); return yes },
 		OneOffStarted:     func(s string) bool { yes, err := r.OneOffStarted(s); w.warn(err); return yes },

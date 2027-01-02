@@ -1460,6 +1460,7 @@ The hook gives up after 45 seconds and lets the turn end.
 Inside that read, the release step's `gh repo view` of the origin and the patch gate's `gh pr list` share one 30-second wait (`SWARM_NON_FIX_WAIT`), which the first call starts, so the second gets only what is left of it.
 So the hook keeps the step in `.swarm/lead/stop-step`, dated to when its read started, and reuses it for 60 seconds.
 A story or epic changed since the read started makes the next stop read the step again: a file in the board's `stories/` or `epics/`, or either folder, newer than the kept step.
+`swarm.sh hold --lead` and `hold --release` remove the kept step, since a hold changes no file on the board.
 A kept `collect` step is read again too, since collecting it changes no story or epic.
 Callers of `swarm.sh _step` within 3 seconds of each other on an unchanged board share one read of the step, and a caller that finds a read under way waits for its answer ([the step cache](reference-logs.md)).
 The board and the panes the hook checks to tell whether the step has started are read on every stop.
@@ -1673,6 +1674,7 @@ The conductor runs it for each `startable:` story it does not start, other than 
 **`swarm.sh hold --lead <slug> <why>`, `swarm.sh hold --release <slug>`**
 The lead's hold: keep a story back from every build until the lead lifts it.
 `hold --lead` takes any story on the board, ready or not, and a why that is not blank.
+It also takes an active epic that has no story on the board (**A held epic**, below).
 It writes one `hold` line with outcome `lead (<why>)` and prints what it held.
 While the hold stands:
 
@@ -1692,9 +1694,23 @@ The paused close clears the build the way a `paused` close does.
 It keeps a worktree that holds work origin does not have.
 With a PR open, the story goes to review, as with any close.
 `hold --release` writes one `hold` line with outcome `released`, and the next `unblock --startable` prints the story once it is ready.
-It is refused for a story under no lead hold.
+It is refused for a story or an epic under no lead hold.
+Both remove the step the lead's Stop hook keeps (`.swarm/lead/stop-step`), so the next turn's end reads the step again.
 Both refuse, writing nothing, when `events.tsv` cannot be read or written.
 A start, close or step-up that cannot read the holds stops, doing nothing.
+
+**A held epic.** Hold an active epic that has no stories yet while its plan waits on an answer from the user.
+It is the same command, the same `hold` line and the same `hold --release`.
+While the hold stands:
+
+- `next` gives no `plan-epic <epic>` step and no `idle: epic <epic> has no plan running` line for it, and goes on to the next epic that can be planned, or to the next step
+- the lead's Stop hook no longer holds the turn open for that plan
+- `next` and `status` print a `lead-hold: <epic> (<why>): no plan of this epic starts; swarm.sh hold --release <epic> lifts it` line after the step
+- when held epics are all that is left, the step is `gate`, with a `held epic: <epic>, swarm.sh hold --release <epic> lets its plan start` row each, beside any held story's, and never `done`
+
+A plan already running goes on.
+`hold --lead` refuses an epic with a story on the board (hold its stories instead), one that is not `active`, and a slug with no file, and logs nothing.
+A slug that a story and an epic share is the story's.
 
 **`swarm.sh lead`**
 Take the board's lead file for this Claude session, or learn that it leads already or was superseded (the lead file, § The lead).

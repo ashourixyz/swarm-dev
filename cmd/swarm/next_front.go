@@ -149,7 +149,7 @@ func (c *call) nextFrontEvents() [][]string {
 	return next.FrontEventRows(events)
 }
 
-// nextFrontHeld is the stories under the lead's hold in events.tsv (next.FrontLeadHolds). A log that
+// nextFrontHeld is the stories and epics under the lead's hold in events.tsv (next.FrontLeadHolds). A log that
 // cannot be read holds none, as leadHolds reads it, so a read that failed hides no conduct line,
 // no step and no stall.
 func (c *call) nextFrontHeld() map[string]bool {
