@@ -2139,3 +2139,58 @@ Each poll first runs a tick of the drive, unless `SWARM_LEAD_DRIVE` is `off` ([Â
 A tick prints `drive: <form>` for each step it ran, which does not end the wait.
 It prints `need: <line>` for each new thing that needs a person, which ends the wait with exit 0 once that poll's queue read is done.
 Each step is logged in events.tsv as `drive <form> ok|failed` ([reference-logs.md](reference-logs.md)).
+
+**`swarm.sh work`**
+List each story and epic on the board that is not done, `later`, `draft` and `split` ones included, the longest quiet first.
+A row gives the owner, what the item waits on, and when it last moved, as an age, a UTC time and the event:
+
+`story add-cart: owner builder, waits on builder: add-cart; last moved 3 h ago (2027-01-01T10:02:11Z, commit on its branch)`
+
+A story and an epic may share a slug, and each then has its own row.
+One that never moved comes before the rest: `last moved not known: no counted event was found`.
+
+These events count as a movement:
+
+- `commit on its branch`: the newest commit on `story/<slug>`, here or on origin, that is not on the base or on a branch it is stacked on.
+- `PR opened`: when its PR was opened.
+- `PR's new head`: the date of the PR's head commit.
+- `review`: a review on GitHub by anyone but the PR's author, or a review round of the swarm's that finished.
+- `check's result`: when the newest finished check on the PR's head ended.
+- `merge`: when its PR merged.
+- `board commit`: a commit that changed the story's or the epic's file. For an epic, one that added or removed a file of its stories counts too.
+- `builder's tool activity`: its builder's own work in its session, an edit in its worktree, or a test run or background task that is live now.
+
+A tell, a note, a report and a hold do not count: agents write those, and the work can stand still under them.
+Of `.swarm/events.tsv`, only the ok lines of a merge and of a finished review round are read.
+An epic moves with its own file and with each of its stories that is not done.
+
+The first row that fits a story gives its owner:
+
+| Owner | When |
+|---|---|
+| `not known` | A read the owner turns on failed, such as its PR's or herdr's agent list. The row says which, after `not read:`. |
+| `review agent` | Its PR is in the merge queue. |
+| `lead` | Its PR merged, and no reconcile has taken the story off the board yet. |
+| `user` | `swarm.sh waits` lists it, or one of its agents is stopped on a prompt. |
+| `lead` | The lead holds it, it was escalated, no agent builds its kind, or it is blocked on a step no merge clears. |
+| `conductor` | Its build has not started, and something it or its epic depends on is open. |
+| `builder` | A check on its PR's head failed. With no live builder it is the conductor's. |
+| `review agent` | Its review passed on the head, its checks are green and the swarm merges it. |
+| `builder` | Its builder is in a turn, has no PR yet, or has findings to fix. |
+| `review agent` | A review round is under way. |
+| `conductor` | Anything else: it waits on CI, a review agent, a hold, a clash or a build. |
+
+An epic is the `user`'s when `swarm.sh waits` lists it or its conductor is stopped on a prompt.
+It is the `conductor`'s while it is active, depends on nothing open and has a story that is not done.
+Otherwise it is the `lead`'s: to set active, to plan, to finish, or to wait for its child epics or a dependency.
+
+What a review agent that is gone would own is the conductor's, and what a conductor that does not run would own is the lead's.
+
+After `not read:`, a row gives each read that failed and why.
+When that read could have shown a later movement, the age ends in `or less`.
+Its GitHub, git and herdr reads have 30 seconds in all.
+A last `skipped (over 30 s): ...` line names each read that time cut, and the rows it touches say so too.
+Before each repo's GitHub read it checks GitHub's two API budgets, and with both spent it makes none and says so.
+Outside a herdr pane the agents are not checked, so a story that may have one is `not known`.
+It changes no file of the project but the log of its `gh` calls (`.swarm/gh-calls.tsv`), and adds no line to `.swarm/events.tsv`.
+Any argument exits 2 with the usage.
