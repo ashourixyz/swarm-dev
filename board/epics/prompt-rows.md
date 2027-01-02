@@ -23,6 +23,8 @@ The rows for prompts in goal 2 of `sqlite-store`. Its rule comes from `prompt-ho
 
 Out of scope: storing what the user typed.
 
+`swarm.sh handover` copies the store whole, while it takes ids out of the other files. This epic stores each prompt's id, so it says whether those may travel.
+
 **Constraints:** the parent's Constraints and Non-goals hold here.
 
 **Areas:** internal/requests/rows.go, internal/adapter/sqlite/rows.go, cmd/swarm/user_caught.go:the prompt's row, cmd/swarm/lead_stop.go:the unanswered row, cmd/swarm/work_request.go:the close, internal/next/front.go:unanswered rows, internal/work/quiet.go:unanswered rows, bin/sections/flow/prompts, internal/sections/flow_prompts.go, internal/doctor/doctor.go:the stop hook line, cmd/swarm/work.go:the day's lines, bin/settings/270-lead_stop:row, AGENTS.md:lead_stop, README.md:lead_stop, docs/reference-models.md:lead_stop, docs/reference-lead.md:lead_stop = off, docs/reference-lead.md:answering a prompt

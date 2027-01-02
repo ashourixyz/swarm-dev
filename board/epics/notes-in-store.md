@@ -23,6 +23,8 @@ This is about ten stories. When it is planned after the yes, the raise, `swarm.s
 
 Out of scope: findings, nudges and resumes.
 
+A repair of the store leaves the lead a note in `.swarm/inbox` (`store-damaged-aside`). It cannot rest on the store it has just moved, so this epic keeps that one note a file, or says what replaces it.
+
 **Constraints:** the parent's Constraints and Non-goals hold here.
 
 **Areas:** internal/messages/messages.go, internal/adapter/sqlite/messages.go, cmd/swarm/messages.go, internal/notes/notes.go:Note, internal/conduct/start.go:the old inbox, internal/leadagents/tolead.go:the note files, internal/handover/copy.go:the inbox, internal/touchesrows/unread.go:unread notes, internal/stalls/stalls.go:unread-note, internal/brief/conduct.go:conductNotes, internal/notes/wake.go:the inbox lock, cmd/swarm/note_wake.go:the wake, internal/conductornote/note.go:the note, docs/running.md:going back a version, docs/port/locks.tsv:the inbox rows, docs/reference-building.md:a conductor's inbox
