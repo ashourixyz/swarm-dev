@@ -1237,8 +1237,7 @@ A write that finds `.swarm/store.db` damaged renames it to `.swarm/store.db.dama
 It leaves the note `.swarm/inbox/to-lead-store-<UTC time>.md`, with the same time in its name.
 The note's first line gives the new name and what SQLite says is wrong, and never quotes what was stored.
 What was stored is in the renamed file, and not in the store made next.
-The note is written before the file moves: when the file it names is missing within 30 days, the repair was cut short, and a later note holds in its place.
-[`swarm.sh tidy --yes`](#commands), which needs herdr, removes the renamed file, its journal and the note once 30 days have passed since the time in the name.
+The note is written before the file moves: when the file it names is missing, the repair was cut short, and a later note holds in its place.
 No command writes to the store yet, so none leaves this note.
 
 **A failed step-up wakes the lead too, through a marker file.** A marker is
