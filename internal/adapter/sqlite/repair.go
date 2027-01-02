@@ -30,7 +30,7 @@ const (
 const repairNote = ".swarm/inbox/to-lead-store-"
 
 // repairCutShort ends the note, which is written before the store moves.
-const repairCutShort = "If that file is missing, the repair was cut short, and a later note holds in place of this one.\n"
+const repairCutShort = "If that file is missing before then, the repair was cut short, and a later note holds in place of this one.\n"
 
 // Mend moves a damaged store aside with its journal, and says so in a note to the lead and in a line on
 // Notices. It deletes neither file. It holds the store's lock alone, so no write is under way. It leaves
@@ -110,7 +110,7 @@ func (r Record) repairMove(words string) error {
 	if err != nil {
 		return err
 	}
-	said := fmt.Sprintf("%s was damaged (%s). It is now %s, and its journal, if it had one, is beside it. What was stored is in that file, and not in the store made next.", File, words, aside)
+	said := fmt.Sprintf("%s was damaged (%s). It is now %s, and its journal, if it had one, is beside it. What was stored is in that file, and not in the store made next. Take what you need from it: swarm.sh tidy --yes, which needs herdr, removes it after %d days.", File, words, aside, asideDays)
 	note := path(repairNote + stamp + ".md")
 	if err := r.Files.MkdirAll(filepath.Dir(note)); err != nil {
 		return err
