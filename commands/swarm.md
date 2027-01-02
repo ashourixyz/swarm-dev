@@ -1018,6 +1018,24 @@ For an investigation or a light measurement, write the brief to `.swarm/briefs/<
 The brief says what to find out, and tells the agent to change nothing (no edit, commit or push, never real cloud or credentials) and to write its report to `.swarm/<tab>/<name>.md`, the only file it may write.
 Once you have read the report, run `swarm.sh close <name>`: an open idle pane counts toward the `lead-bottleneck:` line's idle agents.
 
+**Recording what the user asks for.**
+When the user asks for something you will not finish in this turn, record it before you start on it, so that a restart, a `/clear` or a new lead does not lose it:
+- Write it as one line to `.swarm/request.txt` with the Write tool, run `swarm.sh request add .swarm/request.txt` from the project's root, and tell the user the id it prints. Delete the file then.
+- Never put the user's words in the command: other users of the machine can read them there.
+- Add `--standing` before the file for work with no end, such as a check that stays on your loop.
+- Record each of several requests on its own.
+
+**Pointing a request.**
+As soon as a story, an epic or a PR exists for a request, point the request at it, and point it again when the work moves to another one:
+
+    swarm.sh request point <id> story <slug>
+    swarm.sh request point <id> epic <slug>
+    swarm.sh request point <id> pr <PR URL>
+
+It refuses a slug that is not on the board or is done, and one that a story and an epic share: then point the request at the PR.
+When the user no longer wants it, run `swarm.sh request drop <id>`.
+When they want its words gone too, run `swarm.sh request forget <id>`, which removes the request from the store.
+
 **Taking the lead back.**
 /swarm-dev:swarm and a `/loop` tick never run `swarm.sh lead --take-back`, so you never run it: only the user types it, as `! swarm.sh lead --take-back`, in the session they want to lead.
 It takes the lead back from the session that superseded this one, whose next `swarm.sh lead` is then superseded in turn.
