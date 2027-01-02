@@ -1,0 +1,4 @@
+safe: it reads herdr, gh, ps and the board, and asks git nothing of origin but its URL; the programs but git are stubs
+# a GitHub origin, or it asks gh nothing
+setup: git remote set-url origin https://github.com/o/proj
+args:
