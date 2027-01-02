@@ -29,11 +29,8 @@ import (
 const (
 	movedWorkClockRows      = "testdata/work_clock"
 	movedWorkClockUnchanged = "unchanged"
-	// movedWorkClockBack starts the moves: of a command that gives s's builder a new session: work reads the
-	// newest session alone, so the old one's activity stops counting and an older event shows.
-	movedWorkClockBack   = "back to "
-	movedWorkClockAtOnce = 4 // how many rows run at once, so the test takes 4 CPUs at most
-	movedWorkClockEnd    = 90 * time.Second
+	movedWorkClockAtOnce    = 4 // how many rows run at once, so the test takes 4 CPUs at most
+	movedWorkClockEnd       = 90 * time.Second
 )
 
 // movedWorkClockNoLog are the two commands bin/swarm.sh runs itself, before events.tsv is known.
@@ -129,7 +126,7 @@ type movedWorkClockRow struct {
 	logs    string   // the events.tsv line it adds: its command, target and outcome's start
 	says    []string // what it prints
 	refused string   // what it prints when an agent may not run it; no logs: is needed then
-	moves   string   // unchanged, the counted event it makes, or back to an older one
+	moves   string   // unchanged, or the counted event it makes
 	item    string   // the story or epic of whose row the movement is read
 }
 
@@ -319,15 +316,10 @@ func movedWorkClockCheck(t *testing.T, bin, name string, row movedWorkClockRow) 
 		t.Errorf("events.tsv has no new line %q, so nothing shows that it ran; new lines:\n%s%s", row.logs, added, out)
 	}
 	isAt, is := f.last(row.item)
-	back, falls := strings.CutPrefix(row.moves, movedWorkClockBack)
 	switch {
 	case row.moves == movedWorkClockUnchanged:
 		if !isAt.Equal(wasAt) || is != was {
 			t.Errorf("it moved the last movement of %s from %s, %s, to %s, %s", row.item, movedWorkClockTime(wasAt), was, movedWorkClockTime(isAt), is)
-		}
-	case falls:
-		if !isAt.Before(wasAt) || is != back {
-			t.Errorf("the last movement of %s went from %s, %s, to %s, %s; want it back to an older %s", row.item, movedWorkClockTime(wasAt), was, movedWorkClockTime(isAt), is, back)
 		}
 	case !slices.Contains(movedWorkClockMoves, row.moves):
 		t.Errorf("moves: %s is no movement a command makes (%s)", row.moves, strings.Join(movedWorkClockMoves, ", "))

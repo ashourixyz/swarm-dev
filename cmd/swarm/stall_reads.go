@@ -10,7 +10,8 @@ package main
 // each herdr, gh and git call under the wait's bound for it.
 //
 // Those reads give nothing for one that failed. stallReadsKeep is the same reads for swarm.sh work, which
-// says why instead.
+// says why instead. Its own work is over every session of the story's builder, where the stall reads take
+// the newest session alone: they ask whether the builder that runs now is stuck.
 
 import (
 	"encoding/json"
@@ -246,15 +247,16 @@ type stallReadsKept struct {
 	stalled  stall.Stalled
 	held     stall.Held
 	sessions sessions.Sessions
-	log      string // agents.tsv
-	// files is why a file of the last session read, or of a task of its, could not be read, and pane why
+	log      string   // agents.tsv
+	roles    []string // the roles a builder's line in it has
+	// files is why a file of the sessions last read, or of a task of theirs, could not be read, and pane why
 	// herdr or ps did not answer about the pane.
 	files, pane *[]error
 }
 
 // stallReadsKeep is stallReadsDeps and stallReadsHeld over c and rw, with the errors kept. Its error is theirs.
 func stallReadsKeep(c *call, rw stallReadsIO) (stallReadsKept, error) {
-	k := stallReadsKept{log: c.frame.agentsLog, files: &[]error{}, pane: &[]error{}}
+	k := stallReadsKept{log: c.frame.agentsLog, roles: strings.Fields(c.frame.builderRoles), files: &[]error{}, pane: &[]error{}}
 	kc := *c
 	kc.store = stallReadsStore{Store: c.store, errs: k.files}
 	rw.herdr = &stallReadsPane{stallReadsHerdr: rw.herdr, errs: k.pane, tasks: k.files}
@@ -278,18 +280,28 @@ func stallReadsKeep(c *call, rw stallReadsIO) (stallReadsKept, error) {
 	return k, nil
 }
 
-// session is the newest own work in name's session, the zero time with no session or no work in it.
+// session is the newest own work over every session agents.tsv records for builder name, the zero time with
+// no session or no work in any. A restart or a step-up gives the builder a new session, and what it did in
+// the older ones still counts. A session with no log counts for nothing, but none with one is an error.
 func (k stallReadsKept) session(name string) (time.Time, error) {
 	*k.files = nil
-	at, found := k.stalled.Newest(name)
-	sid := k.sessions.SessionID(k.log, name)
-	if sid != "" && len(*k.files) == 0 && (report.Logs{Store: k.sessions.Store}).SessionLog(k.sessions.Projects, sid, "") == "" {
-		return time.Time{}, errors.New("no log of its session " + sid + " is under " + k.sessions.Projects)
+	var newest time.Time
+	logs := 0
+	ids := k.sessions.SessionIDs(k.log, name, k.roles)
+	for _, sid := range ids {
+		path := report.Logs{Store: k.sessions.Store}.SessionLog(k.sessions.Projects, sid, "")
+		if path == "" {
+			continue
+		}
+		logs++
+		if at, found := sessionNewestIn(k.sessions.Store, path); found && time.Unix(at, 0).After(newest) {
+			newest = time.Unix(at, 0)
+		}
 	}
-	if !found {
-		return time.Time{}, errors.Join(*k.files...)
+	if len(ids) > 0 && logs == 0 && len(*k.files) == 0 {
+		return time.Time{}, errors.New("no log of its session " + strings.Join(ids, " or ") + " is under " + k.sessions.Projects)
 	}
-	return time.Unix(at, 0), errors.Join(*k.files...)
+	return newest, errors.Join(*k.files...)
 }
 
 // running is whether pane runs a test suite and whether name's session has a live background task (Reads),

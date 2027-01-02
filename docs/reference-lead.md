@@ -2158,7 +2158,9 @@ These events count as a movement:
 - `check's result`: when the newest finished check on the PR's head ended.
 - `merge`: when its PR merged.
 - `board commit`: a commit that changed the story's or the epic's file. For an epic, one that added or removed a file of its stories counts too.
-- `builder's tool activity`: its builder's own work in its session, an edit in its worktree, or a test run or background task that is live now.
+- `builder's tool activity`: its builder's own work in any of its sessions, an edit in its worktree, or a test run or background task that is live now.
+  A restart or a step-up starts a new session for the builder, and what it did in the earlier ones still counts.
+  A session whose log is gone counts for nothing, and the row says so only when no session of the builder has a log.
 
 A tell, a note, a report and a hold do not count: agents write those, and the work can stand still under them.
 Of `.swarm/events.tsv`, only the ok lines of a merge and of a finished review round are read.

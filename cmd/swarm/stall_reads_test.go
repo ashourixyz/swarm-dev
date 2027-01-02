@@ -258,3 +258,77 @@ func TestStallReadsHeld(t *testing.T) {
 		t.Errorf("the incident line %q, stderr %q", ev, errs)
 	}
 }
+
+// stallReadsTestSession adds role's session sid to s's agents.tsv lines, its one piece of own work minutes
+// before stallReadsTestNow.
+func (s *stallReadsTest) stallReadsTestSession(t *testing.T, role, sid string, minutes int) {
+	t.Helper()
+	s.stallReadsTestLine(t, role, sid)
+	stallReadsTestWrite(t, s.proj+"/projects/p/"+sid+".jsonl", stallReadsTestLaunch(minutes)+"\n")
+}
+
+// stallReadsTestLine adds a line for agent s, in role and with session sid, to agents.tsv.
+func (s *stallReadsTest) stallReadsTestLine(t *testing.T, role, sid string) {
+	t.Helper()
+	path := s.proj + "/.swarm/agents.tsv"
+	old, err := os.ReadFile(path)
+	tellMust(t, err)
+	stallReadsTestWrite(t, path, string(old)+"2026-12-23\t"+role+"\ts\tclaude\topus\thigh\t"+sid+"\n")
+}
+
+// The own work swarm.sh work reads is the newest over all of the builder's older sessions too: the first
+// session worked 5 minutes ago and the newest an hour ago. A session whose log is gone and a review agent's
+// of that name change nothing, and one that cannot be read is named beside the time. With no log at all it
+// says so. If the newest session were read alone, or the last one on the list won, this goes red.
+func TestStallReadsOlderSessions(t *testing.T) {
+	s := stallReadsTestProject(t, "[]", stallReadsTestLaunch(5))
+	s.stallReadsTestSession(t, "code", "sess-new", 60)
+	check := func(name, want string, errs ...string) {
+		t.Helper()
+		c, _, _ := s.call()
+		keep, err := stallReadsKeep(c, s.io())
+		tellMust(t, err)
+		at, err := keep.session("s")
+		if got := strconv.FormatInt(at.Unix(), 10); got != want {
+			t.Errorf("%s: the newest own work is at %s, want %s", name, got, want)
+		}
+		if (err != nil) != (len(errs) > 0) {
+			t.Errorf("%s: error %v, want one: %v", name, err, len(errs) > 0)
+		}
+		for _, e := range errs {
+			if err != nil && !strings.Contains(err.Error(), e) {
+				t.Errorf("%s: error %v, want %q in it", name, err, e)
+			}
+		}
+	}
+	check("the older session worked last", stallReadsTestAgo(5))
+	s.stallReadsTestLine(t, "code", "sess-gone")
+	check("a third session's log is gone", stallReadsTestAgo(5))
+	s.stallReadsTestSession(t, "review", "sess-review", 1)
+	check("a review agent once had the name", stallReadsTestAgo(5))
+	s.stallReadsTestLine(t, "code", "sess-bad")
+	stallReadsTestWrite(t, s.proj+"/projects/p/sess-bad.jsonl/x", "")
+	check("a session that cannot be read", stallReadsTestAgo(5), "sess-bad.jsonl")
+	tellMust(t, os.RemoveAll(s.proj+"/projects/p"))
+	check("no session has a log", strconv.FormatInt(time.Time{}.Unix(), 10), "no log of its session sess-s or sess-new or sess-gone or sess-bad is under ")
+}
+
+// wait --stall reads the builder's newest session alone: its older sessions' work, a minute ago, is no sign
+// that the builder that runs now, silent for 46 minutes, still works. If the stall check read them too, this
+// goes red.
+func TestStallReadsOlderSessionsLeaveTheStall(t *testing.T) {
+	s := stallReadsTestProject(t, "[]", stallReadsTestLaunch(1))
+	c, _, _ := s.call()
+	stalled, err := stallReadsDeps(c, s.io())
+	tellMust(t, err)
+	w := &waitWire{c: c, stalled: stalled}
+	w.panes.Fields.Max = 32
+	since := stallReadsTestNow.Add(-46 * time.Minute).Unix()
+	if got, ok := w.agentStalled("s", since, "w:2"); ok {
+		t.Fatalf("with the busy session its newest: %q; want no stall", got)
+	}
+	s.stallReadsTestSession(t, "code", "sess-new", 100)
+	if got, ok := w.agentStalled("s", since, "w:2"); !ok || !strings.HasPrefix(got, "stalled: working 46 min ") {
+		t.Errorf("with a newer session silent past the limit: %q, %v; want it stalled", got, ok)
+	}
+}

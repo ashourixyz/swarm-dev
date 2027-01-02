@@ -2,4 +2,4 @@ before: sed -i.x '/^s w:1/d' "$R/agents"
 args: s
 exit: 0
 logs: restart s ok
-moves: back to check's result
+moves: unchanged

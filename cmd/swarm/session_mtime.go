@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/redscaresu/swarm-dev/internal/iface"
 	"github.com/redscaresu/swarm-dev/internal/report"
 	"github.com/redscaresu/swarm-dev/internal/sessions"
 	"github.com/redscaresu/swarm-dev/internal/sessiontail"
@@ -44,15 +45,18 @@ func sessionMtime(c *call) int {
 // (sessiontail.Newest): <log without .jsonl>/subagents/*.jsonl, that folder taken literally.
 func sessionNewest(c *call, log, name, projects string) (int64, bool) {
 	sid := sessions.Sessions{Store: c.store, Projects: projects}.SessionID(log, name)
-	if sid == "" {
-		return 0, false
-	}
 	path := report.Logs{Store: c.store}.SessionLog(projects, sid, "")
 	if path == "" {
 		return 0, false
 	}
+	return sessionNewestIn(c.store, path)
+}
+
+// sessionNewestIn is the newest own work in the session log at path and its Task subagents' logs, and
+// true; or false with none.
+func sessionNewestIn(s iface.Store, path string) (int64, bool) {
 	paths := []string{path}
 	// A bad pattern cannot come from a literal folder and this pattern; with none, the main log stands alone.
-	side, _ := c.store.Glob(strings.TrimSuffix(path, sessionLogSuffix), subagentsGlob)
-	return sessiontail.Newest(c.store, append(paths, side...))
+	side, _ := s.Glob(strings.TrimSuffix(path, sessionLogSuffix), subagentsGlob)
+	return sessiontail.Newest(s, append(paths, side...))
 }
