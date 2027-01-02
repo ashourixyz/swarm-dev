@@ -1,0 +1,4 @@
+args: other "$S/.." <<< "{}"
+exit: 0
+logs: _guard other ok
+moves: unchanged

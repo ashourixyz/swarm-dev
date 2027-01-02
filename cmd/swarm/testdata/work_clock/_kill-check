@@ -1,0 +1,3 @@
+args: agent kill 123
+exit: 0
+moves: unchanged

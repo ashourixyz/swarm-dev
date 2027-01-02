@@ -1,0 +1,3 @@
+args: o/r "$HEAD" story/s 7
+exit: 1
+moves: unchanged

@@ -1,0 +1,5 @@
+before: mkdir -p "$P/.swarm/board-state/stories"; printf 'status: ready\nkind: lead\nkind@base: code\nescalated_from: code\nescalated_from@base:\n' > "$P/.swarm/board-state/stories/s"
+args: s "not worth it"
+exit: 0
+logs: drop s ok
+moves: unchanged

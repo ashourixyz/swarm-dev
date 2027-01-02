@@ -1,0 +1,4 @@
+args: o/r "$HEAD" main "test (failure)"
+exit: 0
+logs: _fix-main-story o/r ok
+moves: unchanged

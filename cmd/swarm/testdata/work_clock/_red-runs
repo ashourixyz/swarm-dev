@@ -1,0 +1,4 @@
+args: s "$PR"
+exit: 0
+logs: _red-runs s ok
+moves: unchanged

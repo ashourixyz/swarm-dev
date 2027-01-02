@@ -1,0 +1,4 @@
+args: take "$P/.swarm/s.lock" 1 $$ "story s"
+exit: 0
+logs: _board-lock take ok
+moves: unchanged

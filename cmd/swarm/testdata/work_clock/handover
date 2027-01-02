@@ -1,0 +1,4 @@
+args: "$R/hand"
+exit: 0
+logs: handover $R/hand ok
+moves: unchanged

@@ -1,0 +1,4 @@
+args: user-caught other "a line"
+exit: 0
+logs: incident - user-caught: a line
+moves: unchanged

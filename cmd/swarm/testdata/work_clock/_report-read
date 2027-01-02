@@ -1,0 +1,4 @@
+args: "$R/cache" 60 -- gh pr view 7
+exit: 0
+logs: _report-read $R/cache ok
+moves: unchanged

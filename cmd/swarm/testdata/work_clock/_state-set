@@ -1,0 +1,4 @@
+args: "$P/docs/stories/s.md" attempts 2
+exit: 0
+logs: _state-set $P/docs/stories/s.md ok
+moves: unchanged

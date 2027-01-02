@@ -1,0 +1,4 @@
+args: --wait 5 "$PR"
+exit: 0
+logs: _heads-green --wait ok
+moves: unchanged

@@ -1,0 +1,4 @@
+args: claim o/r 7 $$ "merge $PR"
+exit: 0
+logs: _merge-waiter claim ok
+moves: unchanged

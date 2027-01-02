@@ -1,0 +1,4 @@
+args: "$R/cache" 60 < /dev/null
+exit: 0
+logs: _report-reads $R/cache ok
+moves: unchanged

@@ -1,0 +1,6 @@
+before: mkdir "$R/github.com/ashourixyz"; ln -s ../o/r.git "$R/github.com/ashourixyz/swarm-dev.git"
+before: g -C "$P" tag v1.2.0; g -C "$P" push -q origin v1.2.0 main:refs/heads/stable main:refs/heads/prerelease
+args: --after v1.2.0
+exit: 1
+says: ruleset
+moves: unchanged

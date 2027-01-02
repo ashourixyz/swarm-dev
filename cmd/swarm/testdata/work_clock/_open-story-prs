@@ -1,0 +1,4 @@
+args: 5 3 < <(printf '\036\036\036\036%s\n' s)
+exit: 0
+logs: _open-story-prs 5 ok
+moves: unchanged

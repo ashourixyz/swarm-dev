@@ -1,0 +1,4 @@
+args: s s
+exit: 0
+logs: _tab-pane s ok
+moves: unchanged

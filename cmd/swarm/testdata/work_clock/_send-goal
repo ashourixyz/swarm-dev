@@ -1,0 +1,6 @@
+before: echo 'now=$(date -u +%Y-%m-%dT%H:%M:%SZ); c=$(echo "${4#/goal }" | sed "s/[\"\\\\]/\\\\&/g"); echo "{\"type\":\"attachment\",\"timestamp\":\"$now\",\"attachment\":{\"type\":\"goal_status\",\"met\":false,\"sentinel\":true,\"condition\":\"$c\"}}" >> "$H/projects/p/sess-s.jsonl"' > "$R/on-agent-prompt"
+before: echo '[{"sessionId":"sess-s","status":"busy"}]' > "$R/claude.json"
+args: s "$R/note.md" findings "$(date +%s)" w:1
+exit: 0
+logs: _send-goal s ok
+moves: unchanged

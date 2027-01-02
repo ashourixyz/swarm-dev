@@ -1,0 +1,4 @@
+args: o/r "$HEAD" 1.3.0 0 main 1 1 "" 0 "" 0 swarm-dev@swarm-dev swarm-dev 1 "$R/resume" "$PATH" "" ""
+exit: 0
+logs: _release-upgrade o/r ok
+moves: unchanged

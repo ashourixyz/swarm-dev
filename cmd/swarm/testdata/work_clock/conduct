@@ -1,0 +1,6 @@
+before: echo 'echo "{\"result\":{\"workspace\":{\"workspace_id\":\"w9\"},\"tab\":{\"tab_id\":\"w9:t1\"}}}"' > "$R/on-workspace-create"
+before: sed -i.x '/conduct-e/d' "$R/agents"; rm -f "$P/.swarm/state/conduct-e"
+args: e
+exit: 0
+logs: conduct e ok
+moves: unchanged

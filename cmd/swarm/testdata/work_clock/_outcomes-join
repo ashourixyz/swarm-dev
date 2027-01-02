@@ -1,0 +1,3 @@
+args: "$R/none" "$P/docs" "$P/.swarm/events.tsv"
+exit: 0
+moves: unchanged

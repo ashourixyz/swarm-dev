@@ -1,0 +1,3 @@
+args: "$W" "$R/claude"
+exit: 0
+moves: unchanged

@@ -1,0 +1,4 @@
+args: 1 0 w:me "tell" 3 --start-grace 600 --main-red-pick "" --red-mains "" < <(herdr agent list)
+exit: 0
+logs: _lead-queue 1 ok
+moves: unchanged

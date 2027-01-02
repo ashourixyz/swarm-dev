@@ -1,0 +1,4 @@
+args: "o/r main" "$HEAD" green
+exit: 0
+logs: _clear-red-main o/r main ok
+moves: unchanged

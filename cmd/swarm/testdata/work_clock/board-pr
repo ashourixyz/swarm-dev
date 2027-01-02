@@ -1,0 +1,4 @@
+args: start b1
+exit: 0
+logs: board-pr:start b1 ok
+moves: unchanged

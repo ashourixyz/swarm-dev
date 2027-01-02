@@ -1,0 +1,6 @@
+before: story n "kind: code" "epic: e" "status: blocked" "depends_on: [gone]"; sed -i.x 2d "$P/docs/stories/n.md"; rm "$P/docs/stories/n.md.x"
+item: story n
+args:
+exit: 0
+logs: unblock n ok
+moves: unchanged

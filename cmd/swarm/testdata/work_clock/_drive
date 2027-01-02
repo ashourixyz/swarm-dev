@@ -1,0 +1,4 @@
+args: tick
+exit: 0
+logs: _drive tick ok
+moves: unchanged

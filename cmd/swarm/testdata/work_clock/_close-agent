@@ -1,0 +1,4 @@
+args: s
+exit: 0
+logs: _close-agent s ok
+moves: unchanged

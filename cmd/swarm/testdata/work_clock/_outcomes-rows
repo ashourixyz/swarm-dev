@@ -1,0 +1,3 @@
+args: "$P/.swarm/agents.tsv" "$P/.swarm/events.tsv" 2026-01-01 "$R/projects" code "$R/none"
+exit: 0
+moves: unchanged

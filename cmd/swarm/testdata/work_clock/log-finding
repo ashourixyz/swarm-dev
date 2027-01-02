@@ -1,0 +1,4 @@
+args: --reviewer codex a-kind "$PR" "one line"
+exit: 0
+logs: log-finding a-kind $PR ok
+moves: unchanged

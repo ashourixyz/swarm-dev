@@ -1,0 +1,5 @@
+before: echo "s w:1 idle" > "$R/agents"
+args: --foreground
+exit: 0
+logs: upgrade - ok
+moves: unchanged

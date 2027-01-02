@@ -1,0 +1,4 @@
+args: set s story/p
+exit: 0
+logs: _stack-allow set ok
+moves: unchanged

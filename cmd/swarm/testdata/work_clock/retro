@@ -1,0 +1,4 @@
+before: git -C "$P" tag v1.0.0; git -C "$P" push -q origin v1.0.0
+args: --since v1.0.0
+exit: 0
+moves: unchanged

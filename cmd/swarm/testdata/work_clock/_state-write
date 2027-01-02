@@ -1,0 +1,5 @@
+before: mkdir -p "$P/.swarm/board-state/stories"
+args: "$P/docs/stories/s.md" "$P/.swarm/board-state/stories/s" $'attempts\t2' 
+exit: 0
+logs: _state-write $P/docs/stories/s.md ok
+moves: unchanged

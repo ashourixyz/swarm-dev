@@ -1,0 +1,4 @@
+args: o/r main
+exit: 0
+logs: _main-key o/r ok
+moves: unchanged
