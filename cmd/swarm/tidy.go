@@ -37,8 +37,9 @@ const tidyCmdHerdrBound = 10 * time.Second
 // only lists, as bash's [[ $1 != --yes ]] read it. The list form alone ends with tidy.OldLeads, whatever
 // Worktrees' exit, so the drive's --yes reads no ps for it.
 // --yes alone then runs tidyStoreAside (tidy_store.go), which removes the old stores that were moved
-// aside, and ends with goCacheTrim (go_cache.go), which trims Go's build cache in swarm-dev's own
-// project. Both leave the exit as Worktrees gave it. closers reads the open PRs and logs closed panes.
+// aside, and tidyRequests (tidy_requests.go), which removes the user's requests that ended long ago, and
+// ends with goCacheTrim (go_cache.go), which trims Go's build cache in swarm-dev's own project. All three
+// leave the exit as Worktrees gave it. closers reads the open PRs and logs closed panes.
 // tidy_entry.go registers it as the tidy entry, beside its marker, with newTidyClosers.
 func runTidy(c *call, args []string, closers tidy.Closers) int {
 	if tidyStopAsked(args) {
@@ -64,6 +65,7 @@ func runTidy(c *call, args []string, closers tidy.Closers) int {
 	code := tidy.Worktrees(d, yes)
 	if yes {
 		tidyStoreAside(c)
+		tidyRequests(c)
 		goCacheTrim(c)
 	} else {
 		tidy.OldLeads(d)

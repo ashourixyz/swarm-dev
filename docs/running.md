@@ -100,6 +100,8 @@ The board is plain Markdown in your repo, so a run can stop anywhere and the nex
 | `swarm.sh swarms` | Every swarm running on this machine, whichever project you run it from: each `swarm-lead · <project>` workspace with the folder its lead runs in, then that project's other workspaces with their agents. |
 | `swarm.sh flow` | Cost, CI health and the flaky tests, where stories spent their time (including how long a ready story waited for its build, how long a green PR waited for its next review round, and how long ready work sat with no build while its conductor ran), how each model did, how well the planner guessed which stories were easy and how big, what each review round found, and which agents spend GitHub's API budget. Finished GitHub history is cached in `.swarm/gh-cache/`, so a second run asks GitHub only for what is open or new (`--no-cache` reads it all again). |
 
+`swarm.sh work` also lists what you asked for, above those rows ([Where everything stands](#where-everything-stands)).
+
 `swarm.sh status` gives its herdr, gh and claude reads, each agent's pane read included, and its git fetch and ls-remote, 30 seconds in all, and a last `skipped (over 30 s): ...` line names any read it cut.
 The Stacked, Waiting on you and Next sections start only before that deadline.
 One due past it is skipped: its heading says `skipped (over 30 s)`, and the last line names it after the cut reads.
@@ -125,12 +127,26 @@ It names a project whose folder has gone.
 Run it when you want to know who has a piece of work, or which one nothing has happened to for a while:
 
 ```text
+What you asked for, the longest quiet first
+  request 3: owner lead, points to story add-cart; recorded 2 d ago (2026-12-30T09:12:40Z), last moved 3 h ago (2027-01-01T10:02:11Z check's result): Let a shopper add an item to the cart
+  request 1: owner lead, points to nothing; recorded 9 d ago (2026-12-23T16:20:05Z), dropped 4 d ago (2026-12-28T08:01:37Z): Try a darker theme
+Who led over the last 30 days, and so had the requests
+  session 1f0c7a52-6d0e-4a55-9a53-0c1b8e0d7f21: since 2026-12-20T08:55:10Z
+  who led before 2026-12-20T08:55:10Z is not known: the lead file starts then
+
 Open stories and epics, the longest quiet first
   epic checkout: owner user, waits on the user: draft epic; last moved 12 d ago (2026-12-20T09:14:02Z, board commit)
   story add-cart: owner builder, waits on failed check: https://github.com/o/shop/pull/7; last moved 3 h ago (2027-01-01T10:02:11Z, check's result)
 ```
 
-The owner is whoever has to act next.
+The first part is what you asked for, as the lead recorded it.
+A request stays there after it is done or dropped, with the date.
+The lead has every request, so the list under them says which session led, and when.
+With none recorded, the part says `no request is recorded`.
+When the requests cannot be read it says so and why, which does not mean that there are none.
+An agent that runs `swarm.sh work` does not see this part.
+
+In the second part, the owner is whoever has to act next.
 The last movement is something that happened to the work, such as a commit or a finished check.
 A note, a report or a hold is no movement, so a story that agents only talk about still grows old in the list.
 When something could not be read, the row says what and why after `not read:`, and its age becomes `3 h ago or less`.
@@ -606,6 +622,7 @@ Use this when a port released to prerelease stalls the swarm.
 Stable is not touched: it moves only when the lead ends a stage.
 
 1. Revert or fix the port on `main` first. The next release moves prerelease forward past the rollback.
+   Before you go on, run `swarm.sh work` in each project and keep what it prints: an older version may not read the store, and this prints every request in it.
 2. Find the commit of the last good release's tag:
 
 ```bash

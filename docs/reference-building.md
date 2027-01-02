@@ -1362,6 +1362,7 @@ It changes no file: its fetches update only origin's refs.
 
 **`swarm.sh next`**
 Print the next step, and why on the lines after it.
+Before all else it prints a line for each open request of the user's, from the project's store ([§ The lead](reference-lead.md#the-lead)).
 Before the step it prints its front lines from local reads that no time limit cuts ([§ The lead](reference-lead.md#the-lead)).
 While a conductor works, it also starts a conductor for any ready work that has none (§ Building).
 After any step inside herdr, it also starts one for an active epic, or the backlog, whose story in review waits on a review agent and has no conductor ([§ The lead](reference-lead.md#the-lead)).

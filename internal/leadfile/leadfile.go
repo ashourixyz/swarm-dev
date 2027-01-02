@@ -242,6 +242,31 @@ type State struct {
 	from *Row
 	// superseded maps each superseded session to when and by whom.
 	superseded map[string]Superseding
+	// terms is each time a session led, in order, for Led.
+	terms []Term
+}
+
+// Term is one time a session led.
+type Term struct {
+	Session string
+	From    time.Time
+	To      time.Time // when another session took the lead; zero while it leads
+}
+
+// Led is each time a session led after since, in order, by the replay of rows. One that began before since
+// counts from since. A session that took the lead back has one for each time.
+func Led(rows []Row, since time.Time) []Term {
+	var led []Term
+	for _, t := range Replay(rows).terms {
+		if !t.To.IsZero() && !t.To.After(since) {
+			continue
+		}
+		if t.From.Before(since) {
+			t.From = since
+		}
+		led = append(led, t)
+	}
+	return led
 }
 
 // Replay gives the state the rows make, applied in order: a row by the lead that recorded a pid and a
@@ -266,7 +291,9 @@ func Replay(rows []Row) State {
 			s.superseded[s.Lead] = Superseding{At: row.At, By: row.Session}
 			prev := s.LeadRow
 			s.from = &prev
+			s.terms[len(s.terms)-1].To = row.At
 		}
+		s.terms = append(s.terms, Term{Session: row.Session, From: row.At})
 		s.Lead = row.Session
 		s.LeadRow = row
 	}

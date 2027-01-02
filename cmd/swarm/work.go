@@ -1,9 +1,9 @@
 package main
 
-// work.go is swarm.sh work: each story and epic on the board that is not done, with who owns it, what it
-// waits on and when it last moved, the longest quiet first. internal/work holds the rules: the owner
-// (owner.go), the movements that count (moved.go), what GitHub says of a PR (prs.go) and the rows (list.go).
-// This file makes the reads.
+// work.go is swarm.sh work: what the user asked for (work_requests.go), then each story and epic on the board
+// that is not done, with who owns it, what it waits on and when it last moved, the longest quiet first.
+// internal/work holds the rules of those rows: the owner (owner.go), the movements that count (moved.go), what
+// GitHub says of a PR (prs.go) and the rows (list.go). This file makes the reads.
 //
 // It runs on status's wire (status.go), as waits does: the board as the run began, one herdr agent list, a
 // deadline over every read, the signal catch and the cleanup. A read that failed is a reason on each row it
@@ -86,7 +86,8 @@ func workCmd(c *call) int {
 	if err != nil {
 		return c.die(1, workEntry+": "+err.Error())
 	}
-	now, out := clock.Real(), workHeading+"\n"
+	now := clock.Real()
+	out := workRequests(c, rows, now) + workHeading + "\n"
 	for _, r := range rows {
 		out += "  " + r.Line(next.WaitAgeWords(r.Moved.At, now)) + "\n"
 	}
