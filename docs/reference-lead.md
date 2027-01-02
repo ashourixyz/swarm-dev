@@ -1232,6 +1232,14 @@ These write one:
 
 The new conductor is not given the note: the lead decides whether it still applies.
 
+**A store that was moved aside gets a note to the lead too.**
+A write that finds `.swarm/store.db` damaged renames it to `.swarm/store.db.damaged-<UTC time>`, and its journal, if it has one, to the same name with `-journal` after it.
+It leaves the note `.swarm/inbox/to-lead-store-<UTC time>.md`, with the same time in its name.
+The note's first line gives the new name and what SQLite says is wrong, and never quotes what was stored.
+What was stored is in the renamed file, and not in the store made next.
+The note is written before the file moves: when the file it names is missing, the repair was cut short, and a later note holds in its place.
+No command writes to the store yet, so none leaves this note.
+
 **A failed step-up wakes the lead too, through a marker file.** A marker is
 `.swarm/briefs/<stem>.<kind>`, where `<stem>` names the agent's brief (the slug for a builder) and
 `<kind>` says what it marks. Its first line holds the marker's own fields. A `pid <n>` line names the

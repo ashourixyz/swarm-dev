@@ -1,5 +1,5 @@
 # docs/port/locks.tsv: every place swarm-dev takes a lock, in the code the v0.32 port starts from.
-# 57 lock files, taken with 9 protocols. internal/layers/locks_test.go fails on a take site that has no row here, or that a function takes more often than its row's n.
+# 58 lock files, taken with 9 protocols. internal/layers/locks_test.go fails on a take site that has no row here, or that a function takes more often than its row's n.
 # A take site is a lock primitive, or a call to a function that holds one. Each row is keyed by file, function and expr, never by line.
 # lock: the lock file, under the project unless it starts with <TMPDIR>. A call that takes two lock files names both, joined by " + ".
 # A lock that names two paths joined by " or " is one take of either. <root> is the machine-wide poll cache's root: SWARM_SHARED_CACHE, else $HOME/.swarm/poll-cache.
@@ -82,6 +82,8 @@
 .swarm/store.db	o-excl	never: it is no lock but the store's file; a create that another process beat is no error, and the write goes on with that file	internal/adapter/sqlite/file.go	filePrivate	createStoreFile(r.filePath())	1
 .swarm/store.lock	flock	never broken: it has no age, and the kernel frees it when its holder's process ends; a try each 10 ms until the call's limit (5 s by default) has passed, then the take fails	internal/adapter/sqlite/lock.go	lockTake	int(f.Fd())	1
 .swarm/store.lock	flock	never broken: it has no age, and the kernel frees it when its holder's process ends; a write takes it shared, and fails once its limit has passed	internal/adapter/sqlite/sqlite.go	connect	lockTake(syscall.LOCK_SH)	1
+.swarm/store.lock	flock	never broken: it has no age, and the kernel frees it when its holder's process ends; a repair takes it alone, and fails once its limit has passed	internal/adapter/sqlite/repair.go	Mend	lockTake(syscall.LOCK_EX)	1
+.swarm/inbox/to-lead-store-<time>.md	o-excl	never: it is no lock but the new file a repair's note to the lead goes in; a name that is taken fails the repair before anything moves; the lead deletes it once read	internal/adapter/sqlite/repair.go	repairMove	CreateExclusive(note, []byte(said+"\n\n"+repairCutShort))	1
 <caller's path>	perl-mkdir	older than the caller's StaleAfter (a minute, as find -mmin +1, for agents-workspace.lock), when it gives one: removed under <lock>.stale once a second look finds it still that old, then tried again at once; with none, never: the take gives up after its wait, naming the lock	internal/dirlock/dirlock.go	Take	MakeDir(l.Path)	1
 <caller's path>.stale	mkdir	never by a taker: one a killed taker left stops the stale clear, and the take's give-up error names it for removal by hand	internal/dirlock/dirlock.go	clearStale	MakeDir(guard)	1
 <caller's path>	mkdir-pid	a dead pid: removed and taken over, the take refused when another makes it first; a live pid, or no pid yet, fails the take, tried once and never waited on	internal/dirlock/pidlock.go	TakePid	MakeDir(dir)	2
