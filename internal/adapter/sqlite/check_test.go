@@ -147,8 +147,11 @@ func TestCheckFindsDamage(t *testing.T) {
 			if number, there, err := r.Tables(); number != 0 || !there || err != nil {
 				t.Errorf("Tables gives %d, %v, %v; want 0, true and no error, or this page shows nothing", number, there, err)
 			}
-			if err := testAdd(r, "new", nil); err != nil {
-				t.Errorf("a write gives %v, want no error, or this page shows nothing", err)
+			if err := r.connect(func(conn *sql.Conn) error { // a write would check the store
+				_, err := conn.ExecContext(context.Background(), "INSERT INTO rows VALUES ('new')")
+				return err
+			}); err != nil {
+				t.Errorf("an insert gives %v, want no error, or this page shows nothing", err)
 			}
 		},
 	} {
