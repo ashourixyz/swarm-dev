@@ -16,18 +16,23 @@ var releaseForm = regexp.MustCompile(`^(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\
 const releaseBase = 1000
 
 // ReleaseError is the error of a write to a store whose tables are at a higher number than this binary's
-// steps, so a later build wrote it. The write stored nothing.
+// steps, so a later build wrote it. The write stored nothing. Requests gives one too, with Read set.
 type ReleaseError struct {
 	Wrote string // the release that wrote the store; "" when the store names none above This
 	This  string // this binary's release, as its Record gives it; "" when that gives none
+	Read  bool   // the call was a read, so the error does not say that nothing was stored
 }
 
 func (e *ReleaseError) Error() string {
 	this := cmp.Or(e.This, "a build that gives no release")
-	if e.Wrote == "" {
-		return fmt.Sprintf("%s was written by a later build of swarm-dev than this one, and this is %s, which does not write to it. Nothing was stored. Install the latest release: swarm.sh update", File, this)
+	refuses := "does not write to it. Nothing was stored."
+	if e.Read {
+		refuses = "does not read it."
 	}
-	return fmt.Sprintf("%s was written by swarm-dev %s, and this is %s, which does not write to it. Nothing was stored. Install %s or later: swarm.sh update", File, e.Wrote, this, e.Wrote)
+	if e.Wrote == "" {
+		return fmt.Sprintf("%s was written by a later build of swarm-dev than this one, and this is %s, which %s Install the latest release: swarm.sh update", File, this, refuses)
+	}
+	return fmt.Sprintf("%s was written by swarm-dev %s, and this is %s, which %s Install %s or later: swarm.sh update", File, e.Wrote, this, refuses, e.Wrote)
 }
 
 // releaseNumber is release as the store's PRAGMA application_id holds it: 57000 for 0.57.0.

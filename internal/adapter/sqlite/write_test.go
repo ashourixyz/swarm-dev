@@ -28,13 +28,15 @@ const writeChildVar = "STORE_WRITE_CHILD"
 // writeBound is how long a child process may run.
 const writeBound = 2 * time.Minute
 
-// writeChild is what a child process writes: Rows rows, each in a write of its own, named <Name>-<n>.
+// writeChild is what a child process writes: Rows rows, each in a write of its own, named <Name>-<n>. With
+// Requests each is a request, and the steps are the binary's.
 type writeChild struct {
-	Project string
-	Name    string
-	Rows    int
-	Steps   int
-	Wait    time.Duration
+	Project  string
+	Name     string
+	Rows     int
+	Steps    int
+	Wait     time.Duration
+	Requests bool
 }
 
 // writeTestSteps is a list of n steps. The first makes the tables rows and ran, each later one a table
@@ -192,8 +194,13 @@ func TestWriteChild(t *testing.T) {
 	fmt.Println("ready")
 	_, _ = io.Copy(io.Discard, os.Stdin)
 	r := Record{Project: c.Project, Files: store.Files{}, Wait: c.Wait, Notices: os.Stderr, Release: testRelease, steps: writeTestSteps(c.Steps)}
+	add := func(line string) error { return writeTestRow(r, line, nil) }
+	if c.Requests {
+		r.steps = nil
+		add = func(line string) error { _, err := r.RequestAdd(line, false, time.Now()); return err }
+	}
 	for i := range c.Rows {
-		if err := writeTestRow(r, fmt.Sprintf("%s-%02d", c.Name, i), nil); err != nil {
+		if err := add(fmt.Sprintf("%s-%02d", c.Name, i)); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
@@ -350,8 +357,12 @@ func TestStepsFiles(t *testing.T) {
 		t.Errorf("the binary carries the steps %v (%v), want those of the folder, %v", built, err, onDisk)
 	}
 	r := testRecord(t, "p")
+	r.steps = nil // those of the binary
 	if err := r.write(func(*sql.Conn) error { return nil }); err != nil {
 		t.Errorf("a write with the steps of the folder gives %v", err)
+	}
+	if number, _, err := r.Tables(); number != len(onDisk) || number == 0 {
+		t.Errorf("the write left the tables at number %d (%v), want the folder's %d, which is at least 1", number, err, len(onDisk))
 	}
 	for _, c := range []struct {
 		names []string

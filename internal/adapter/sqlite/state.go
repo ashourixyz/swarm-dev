@@ -27,7 +27,7 @@ const (
 )
 
 // State says what the project's store is, and changes nothing. A fine store has its size in bytes, and a
-// damaged one or one that cannot be read has why, in SQLite's words where it gave some. For StateNewer why
+// damaged one or one that cannot be read has why, in the words stateWords gives. For StateNewer why
 // is a *ReleaseError. The number the tables are at is read first, so a later build's store is never called
 // damaged by the rules of this one. A store that could not be checked is one that cannot be read.
 func (r Record) State() (state State, size int64, why error) {
@@ -98,10 +98,13 @@ func stateFailed(err error) (State, error) {
 }
 
 // stateWords is err in SQLite's words alone where it gave some, and else without the words of
-// iface.ErrRecordUnread, which the state says already.
+// iface.ErrRecordUnread, which the state says already. SQLite's error for a damaged store is a fileDamage.
 func stateWords(err error) error {
 	var from *driver.Error
-	if errors.As(err, &from) {
+	switch {
+	case checkMeansDamage(err):
+		return fileDamage{err}
+	case errors.As(err, &from):
 		return from
 	}
 	return errors.New(strings.TrimPrefix(err.Error(), iface.ErrRecordUnread.Error()+": "))

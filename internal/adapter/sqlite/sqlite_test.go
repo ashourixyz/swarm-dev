@@ -19,10 +19,11 @@ const epicWait = 5000
 // testRelease is the release a test's Record writes as.
 const testRelease = "0.57.0"
 
-// testRecord is the Record of a project in the folder name, whose .swarm/ is there and holds no store.
+// testRecord is the Record of a project in the folder name, whose .swarm/ is there and holds no store. It has
+// no step, so a test's tables stay at number 0 and hold what the test makes alone.
 func testRecord(t *testing.T, name string) Record {
 	t.Helper()
-	r := Record{Project: filepath.Join(t.TempDir(), name), Files: store.Files{}, Release: testRelease}
+	r := Record{Project: filepath.Join(t.TempDir(), name), Files: store.Files{}, Release: testRelease, steps: writeTestSteps(0)}
 	if err := os.MkdirAll(filepath.Dir(filepath.Join(r.Project, File)), 0o700); err != nil {
 		t.Fatal(err)
 	}

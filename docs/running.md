@@ -345,7 +345,7 @@ It prints one line per check, in this order:
 - The project's SQLite store, `.swarm/store.db`, with SQLite's own check of it on each run. doctor only reads it, and never makes, moves or repairs it.
   - With no store, or an empty file, the line is `ok: store: not made yet (.swarm/store.db)`.
   - With nothing wrong in it, the line is `ok: store: fine, <size> (.swarm/store.db)`.
-  - A damaged store is `missing: store: .swarm/store.db is damaged (<SQLite's words>)`.
+  - A damaged store is `missing: store: .swarm/store.db is damaged (<what SQLite says is wrong>)`, which never quotes what was stored.
     You repair nothing by hand: the next command that writes to the store moves it aside, starts a new one and tells the lead where the old one is.
   - A store that a newer swarm-dev wrote is `missing:` too, with the release to install through `swarm.sh update`.
     When the store names no newer release, the line says to install the latest one.

@@ -85,7 +85,7 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 				"missing: merge rule: Claude Code's settings have no permissions.allow rule that lets swarm.sh merge run, and under merge = agent each review agent merges with it. " +
 					"Fix: add \"Bash(swarm.sh merge *)\" to permissions.allow in <root>/cc/settings.json",
 				"ok: go cache: 1 MB in <root>/gocache, within go_cache_gb = 30",
-				"missing: store: .swarm/store.db is damaged (file is not a database (26)). Fix: none by hand: the next command that writes to it moves it aside, starts a new one and tells the lead where the old one is",
+				"missing: store: .swarm/store.db is damaged (File opened that is not a database file (SQLITE_NOTADB)). Fix: none by hand: the next command that writes to it moves it aside, starts a new one and tells the lead where the old one is",
 				"ok: notification: not checked (SWARM_NOTIFY is off)",
 				outside,
 				"missing: Claude login: claude is not on PATH, so its login cannot be read. Fix: install claude, then run /login in it",

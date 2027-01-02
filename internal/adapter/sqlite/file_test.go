@@ -106,7 +106,7 @@ func TestStoreIsPrivate(t *testing.T) {
 		return
 	}
 	syscall.Umask(0)
-	r := Record{Project: project, Files: store.Files{}}
+	r := Record{Project: project, Files: store.Files{}, Release: testRelease}
 	fileModesInAWrite(t, r)
 	var mode string
 	if err := r.write(func(conn *sql.Conn) error {
@@ -215,12 +215,17 @@ func TestSQLiteMakesNoFile(t *testing.T) {
 	}
 }
 
-// fileHalfFinished gives three copies of a store that holds one row, each taken with its journal while a
-// write that has spilled to disk is open. The copying drops this process's locks on the store, which no
-// other process uses.
+// fileHalfFinished is fileCutShort of a store that holds the row "one" alone.
 func fileHalfFinished(t *testing.T) (copies [3]Record) {
 	t.Helper()
-	r := testRecord(t, "source")
+	return fileCutShort(t, testRecord(t, "source"))
+}
+
+// fileCutShort writes the row "one" to r's store, and gives three copies of it, each taken with its journal
+// while a write that has spilled to disk is open. The copying drops this process's locks on the store, which
+// no other process uses.
+func fileCutShort(t *testing.T, r Record) (copies [3]Record) {
+	t.Helper()
 	if err := testAdd(r, "one", nil); err != nil {
 		t.Fatal(err)
 	}
@@ -378,7 +383,7 @@ func TestForbiddenProjectHasNoStore(t *testing.T) {
 	fileGit(t, checkout, "init", "-q")
 	fileGit(t, checkout, "commit", "-q", "--allow-empty", "-m", "one")
 	fileGit(t, checkout, "worktree", "add", "-q", "-b", "story", worktree)
-	projects := []Record{{Project: checkout, Files: store.Files{}}, {Project: worktree, Files: store.Files{}}}
+	projects := []Record{{Project: checkout, Files: store.Files{}, Release: testRelease}, {Project: worktree, Files: store.Files{}, Release: testRelease}}
 	t.Setenv("SWARM_FORBID_PROJECT", checkout)
 	for _, r := range projects {
 		_, _, readErr := r.Tables()
