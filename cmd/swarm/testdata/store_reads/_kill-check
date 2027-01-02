@@ -1,0 +1,2 @@
+safe: it judges the words of a kill and sends no signal
+args: agent kill -STOP 1

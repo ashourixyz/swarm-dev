@@ -1,0 +1,4 @@
+safe: the conductor it waits on is a stub herdr's
+args: conduct-e 1000
+setup: printf 'w:2 conductor\n' > .swarm/state/conduct-e
+herdr: "agent list") echo '{"result":{"agents":[{"name":"conduct-e","agent_status":"idle","pane_id":"w:2"}]}}'; exit ;;

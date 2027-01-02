@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"os"
@@ -195,6 +196,17 @@ func reportNorm(s, root string) string {
 	return reportTemp.ReplaceAllString(strings.ReplaceAll(s, root, rootMark), "<tmp>")
 }
 
+// reportStore stands in for the store's adapter: there and err are its answers, and with a store and no
+// error it makes the copy, at 0600.
+func reportStore(there bool, err error) func(string) (bool, error) {
+	return func(path string) (bool, error) {
+		if !there || err != nil {
+			return there, err
+		}
+		return true, os.WriteFile(path, []byte("the store's rows"), 0o600)
+	}
+}
+
 // reportState is the out folder at path as the recording read it.
 func reportState(t *testing.T, path, root string) *reportOutState {
 	t.Helper()
@@ -255,7 +267,8 @@ func TestReport(t *testing.T) {
 			line, err := Report(ReportDeps{Repo: &reportRepo{log: log, fail: c.FailGit}, Store: store.Files{},
 				Host: reportHost{log: log, fail: c.Gh == "fail", out: ghOut}, Agents: reportHerdr{log: log, fail: c.Herdr == "fail", out: r.Agents},
 				Stderr: &stderr, Board: filepath.Join(root, c.Board), Project: filepath.Join(root, "proj"), BoardPaths: c.BoardPaths,
-				HerdrEnv: c.HerdrEnv, Bound: reportTestBound, When: r.When}, args)
+				CopyStore: reportStore(false, nil), HerdrEnv: c.HerdrEnv, Bound: reportTestBound, When: r.When}, args)
+			line, _ = strings.CutSuffix(line, "\n"+reportNoStore) // bash had no store to speak of
 			stdout, exit := line+"\n", 0
 			if err != nil {
 				stdout, exit = "", 1
@@ -284,6 +297,58 @@ func TestReport(t *testing.T) {
 			got, want := reportState(t, filepath.Join(root, c.Out), root), c.Want.Out
 			if got.Kind != want.Kind || got.Mode != want.Mode || !maps.Equal(got.Files, want.Files) || !slices.Equal(got.Dirs, want.Dirs) {
 				t.Errorf("Report left %s\n%+v\nbash left\n%+v", c.Out, *got, *want)
+			}
+		})
+	}
+}
+
+// If Report said there is no store when one could not be copied, dropped the reason or the command that has
+// the fix, or gave the wrong line for a store or for none, this goes red.
+func TestReportOnTheStore(t *testing.T) {
+	r := loadReport(t)
+	for k, v := range r.GitEnv {
+		t.Setenv(k, v)
+	}
+	unread := errors.New("the store cannot be read")
+	for name, c := range map[string]struct {
+		there bool
+		err   error
+		want  string // Report's second line
+	}{
+		"a store":                   {true, nil, "handover: swarm/store.db is a whole copy of the store, with the lead's request lines in it, and only you can read it"},
+		"no store":                  {false, nil, "handover: no store to copy, as .swarm/store.db is not made yet"},
+		"a store it cannot copy":    {true, unread, ""},
+		"a store it cannot look at": {false, unread, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("GIT_CEILING_DIRECTORIES", root)
+			t.Setenv("TMPDIR", root)
+			slugsBuild(t, root, []slugsStep{
+				{Write: "proj/docs/stories/s1.md", Text: "# s1\n"},
+				{In: "proj", Git: []string{"init", "-q", "-b", "main"}},
+				{In: "proj", Git: []string{"add", "-A"}},
+				{In: "proj", Git: []string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-qm", "one"}},
+			})
+			out := filepath.Join(root, "h")
+			lines, err := Report(ReportDeps{Repo: git.Repo{}, Store: store.Files{}, Host: reportHost{log: &reportLog{t: t}, out: "[]"},
+				CopyStore: reportStore(c.there, c.err), Stderr: io.Discard, Board: filepath.Join(root, "proj/docs"), Project: filepath.Join(root, "proj"),
+				BoardPaths: []string{"docs/stories/"}, Bound: reportTestBound, When: r.When}, []string{out})
+			if c.err != nil {
+				copyErr, ok := errors.AsType[*ReportCopyError](err)
+				if !ok || lines != "" || copyErr.Out != out || !errors.Is(copyErr.Err, c.err) || !strings.HasSuffix(copyErr.Err.Error(), "swarm.sh doctor") {
+					t.Errorf("Report gives %q and %v, want a ReportCopyError with the store's own error that ends by naming swarm.sh doctor", lines, err)
+				}
+				return
+			}
+			if _, second, _ := strings.Cut(lines, "\n"); err != nil || second != c.want {
+				t.Errorf("Report gives %q (%v) after its first line, want %q", second, err, c.want)
+			}
+			if _, err := os.Stat(filepath.Join(out, "swarm/store.db")); (err == nil) != c.there {
+				t.Errorf("swarm/store.db's stat is %v, want the copy there: %v", err, c.there)
 			}
 		})
 	}

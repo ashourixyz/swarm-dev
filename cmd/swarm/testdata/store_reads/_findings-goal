@@ -1,0 +1,5 @@
+safe: the agent it sends a goal is a stub herdr's
+args: s 0 ${R}/tmp/goal review-s
+claude: "agents --json") echo '[{"sessionId":"sess-s","status":"busy"}]'; exit ;;
+makes: tmp/goal
+env: SWARM_PROMPT_TIMEOUT_MS=1000
