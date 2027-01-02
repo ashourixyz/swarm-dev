@@ -1,0 +1,17 @@
+-- What the user asked for, one row per request. internal/requests' Request says what each column means.
+-- Times are Unix milliseconds. AUTOINCREMENT never gives an id a second time, also once its row is gone.
+-- A CHECK that gives NULL passes, so the pairs are compared with IS NULL on both sides.
+CREATE TABLE requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  line TEXT NOT NULL,
+  owner TEXT NOT NULL,
+  standing INTEGER NOT NULL CHECK (standing IN (0, 1)),
+  opened INTEGER NOT NULL,
+  points TEXT CHECK (points IN ('story', 'epic', 'pr')),
+  points_to TEXT,
+  pointed INTEGER,
+  ended INTEGER,
+  end TEXT CHECK (end IN ('done', 'dropped')),
+  CHECK ((points IS NULL) = (points_to IS NULL) AND (points IS NULL) = (pointed IS NULL)),
+  CHECK ((ended IS NULL) = (end IS NULL))
+) STRICT;

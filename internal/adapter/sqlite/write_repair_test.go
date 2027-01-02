@@ -180,11 +180,12 @@ func TestWriteRepairThatFails(t *testing.T) {
 		"a row among the tables' names": {func(t *testing.T) Record {
 			r := testRecord(t, "p")
 			checkTestExec(t, r, "CREATE TABLE rows (v TEXT); PRAGMA writable_schema = ON; UPDATE sqlite_schema SET name = '"+secret+"', sql = 'none'")
+			var said error // SQLite's own, as read's error quotes no row
 			if _, err := r.read(func(conn *sql.Conn) error {
-				_, err := conn.ExecContext(context.Background(), "SELECT v FROM rows")
-				return err
-			}); err == nil || !strings.Contains(err.Error(), secret) {
-				t.Fatalf("SQLite says %v, which quotes no row, so this case shows nothing", err)
+				_, said = conn.ExecContext(context.Background(), "SELECT v FROM rows")
+				return nil
+			}); err != nil || said == nil || !strings.Contains(said.Error(), secret) {
+				t.Fatalf("SQLite says %v (%v), which quotes no row, so this case shows nothing", said, err)
 			}
 			return r
 		}, "SQLITE_CORRUPT"},

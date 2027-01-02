@@ -99,12 +99,22 @@ func createStoreFile(path string) error {
 	return f.Close()
 }
 
+// fileDamage is err, the error of a damaged store, in the words of connectDamage, which quote no row.
+type fileDamage struct{ err error }
+
+func (e fileDamage) Error() string { return connectDamage(e.err) }
+func (e fileDamage) Unwrap() error { return e.err }
+
 // fileUnread is the error of a read that failed for err. For a write that was cut short SQLite says
-// "attempt to write a readonly database", so fileUnread says what happened in its place.
+// "attempt to write a readonly database", so fileUnread says what happened in its place. For a damaged store
+// it gives a fileDamage.
 func fileUnread(err error) error {
 	var from *driver.Error
 	if errors.As(err, &from) && from.Code() == sqlite3.SQLITE_READONLY_ROLLBACK {
 		return fmt.Errorf("%w: a write to it was cut short, and the next write repairs it", iface.ErrRecordUnread)
+	}
+	if checkMeansDamage(err) {
+		err = fileDamage{err}
 	}
 	return fmt.Errorf("%w: %w", iface.ErrRecordUnread, err)
 }

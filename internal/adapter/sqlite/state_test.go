@@ -67,13 +67,13 @@ func TestStateOfADamagedStore(t *testing.T) {
 		name, said string
 		damage     func(*testing.T, Record)
 	}{
-		{"garbage bytes", "file is not a database (26)", func(t *testing.T, r Record) {
+		{"garbage bytes", "File opened that is not a database file (SQLITE_NOTADB)", func(t *testing.T, r Record) {
 			if err := os.WriteFile(r.filePath(), []byte(strings.Repeat("no SQLite file ", 1000)), 0o600); err != nil {
 				t.Fatal(err)
 			}
 		}},
-		{"a zeroed header", "file is not a database (26)", func(t *testing.T, r Record) { checkTestOverwrite(t, r, 0, make([]byte, 100)) }},
-		{"a file cut in half", "database disk image is malformed (11)", func(t *testing.T, r Record) {
+		{"a zeroed header", "File opened that is not a database file (SQLITE_NOTADB)", func(t *testing.T, r Record) { checkTestOverwrite(t, r, 0, make([]byte, 100)) }},
+		{"a file cut in half", "The database disk image is malformed (SQLITE_CORRUPT)", func(t *testing.T, r Record) {
 			if err := os.Truncate(r.filePath(), int64(len(writeTestBytes(t, r))/2)); err != nil {
 				t.Fatal(err)
 			}
