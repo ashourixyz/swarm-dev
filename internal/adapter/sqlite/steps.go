@@ -59,22 +59,31 @@ func stepsRead(files fs.FS) ([]step, error) {
 }
 
 // stepsRun brings the store's tables up to the last of steps, in the transaction conn has open, and gives
-// the number they were at. It changes nothing in a store whose number is none of this binary's.
-func stepsRun(conn *sql.Conn, steps []step) (from int, err error) {
+// the number they were at. When it raises that number it records release beside it, and fails before the
+// first step when release is not x.y.z. It changes nothing in a store whose number is none of this binary's,
+// and gives a *ReleaseError for one that a later build wrote.
+func stepsRun(conn *sql.Conn, steps []step, release string) (from int, err error) {
 	if err := conn.QueryRowContext(context.Background(), "PRAGMA user_version").Scan(&from); err != nil {
 		return 0, err
 	}
-	if from < 0 || from > len(steps) {
+	if from > len(steps) {
+		return from, releaseNewer(conn, release)
+	}
+	if from < 0 {
 		return from, fmt.Errorf("the tables of %s are at number %d, and this version knows 0 to %d", File, from, len(steps))
 	}
 	if from == len(steps) {
 		return from, nil
+	}
+	wrote, err := releaseNumber(release)
+	if err != nil {
+		return from, fmt.Errorf("update the tables of %s: %w", File, err)
 	}
 	for _, s := range steps[from:] {
 		if _, err := conn.ExecContext(context.Background(), s.sql); err != nil {
 			return from, fmt.Errorf("update the tables of %s with %s: %w", File, s.name, err)
 		}
 	}
-	_, err = conn.ExecContext(context.Background(), fmt.Sprintf("PRAGMA user_version = %d", len(steps)))
+	_, err = conn.ExecContext(context.Background(), fmt.Sprintf("PRAGMA user_version = %d; PRAGMA application_id = %d", len(steps), wrote))
 	return from, err
 }

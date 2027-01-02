@@ -1,0 +1,2 @@
+safe: it writes the throwaway project's board and .swarm/ alone
+args: s cause

@@ -16,10 +16,13 @@ import (
 // epicWait is the lock wait the epic states, in ms, as PRAGMA busy_timeout gives it.
 const epicWait = 5000
 
+// testRelease is the release a test's Record writes as.
+const testRelease = "0.57.0"
+
 // testRecord is the Record of a project in the folder name, whose .swarm/ is there and holds no store.
 func testRecord(t *testing.T, name string) Record {
 	t.Helper()
-	r := Record{Project: filepath.Join(t.TempDir(), name), Files: store.Files{}}
+	r := Record{Project: filepath.Join(t.TempDir(), name), Files: store.Files{}, Release: testRelease}
 	if err := os.MkdirAll(filepath.Dir(filepath.Join(r.Project, File)), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +63,10 @@ func testRows(t *testing.T, r Record) []string {
 	return all
 }
 
-// testWaits checks that a connection of a write and one of a read each wait want ms for a lock.
+// testSpent is the most of a write's wait, in ms, that may be gone once it has its transaction open.
+const testSpent = 2000
+
+// testWaits checks that a connection of a read waits want ms for a lock, and a write's what is left of want.
 func testWaits(t *testing.T, r Record, want int) {
 	t.Helper()
 	for name, run := range map[string]func(func(*sql.Conn) error) error{
@@ -71,8 +77,12 @@ func testWaits(t *testing.T, r Record, want int) {
 		err := run(func(conn *sql.Conn) error {
 			return conn.QueryRowContext(context.Background(), "PRAGMA busy_timeout").Scan(&got)
 		})
-		if err != nil || got != want {
-			t.Errorf("a %s's connection answers %d to PRAGMA busy_timeout (%v), want %d", name, got, err, want)
+		least := want
+		if name == "write" {
+			least = max(0, want-testSpent)
+		}
+		if err != nil || got < least || got > want {
+			t.Errorf("a %s's connection answers %d to PRAGMA busy_timeout (%v), want %d to %d", name, got, err, least, want)
 		}
 	}
 }

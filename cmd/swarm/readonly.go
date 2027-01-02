@@ -10,7 +10,9 @@ import (
 
 // readOnly is the commands that change nothing, so a run of one logs no event: the readers, the waits
 // conductors run all the time (wait, wait-pr, watch) and the test hooks. A new read-only command gets a file
-// in bin/readonly/, whose one line says what it writes, and no name here. Every other command is logged (fail
+// in bin/readonly/, whose one line says what it writes, and no name here. It also gets a file in
+// testdata/store_reads/, with which TestMovedStoreReadsChangeNothing runs it beside a store and checks that the
+// store is unchanged. Every other command is logged (fail
 // closed: a new one is, until it is named), and so is tidy --yes (internal/cmdevent's Logged).
 //
 // Some write lines or files of their own. wait writes `nudge <name>` and `resume <name>`, one per nudge or

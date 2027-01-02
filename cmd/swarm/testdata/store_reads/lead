@@ -1,0 +1,4 @@
+safe: the lead file it writes is the throwaway project's
+args:
+env: CLAUDE_CODE_SESSION_ID=sess-lead
+env: CLAUDE_PID=${PPID}

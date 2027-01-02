@@ -1,0 +1,2 @@
+safe: the story it may write is in the throwaway project, and it reads a stub gh
+args: . main ${SHA}

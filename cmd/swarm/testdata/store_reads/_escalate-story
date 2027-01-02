@@ -1,0 +1,3 @@
+safe: it writes the throwaway project's board and .swarm/ alone
+args: s 3
+setup: printf '2026-12-02T01:00:00\tescalate\ts\tclaude\topus\thigh\tsess-s\n' >> .swarm/agents.tsv
