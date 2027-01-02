@@ -113,7 +113,7 @@ func (r Record) RequestEnd(q requests.Request, end requests.End, at time.Time) e
 }
 
 // requestsChange runs statement, an UPDATE or a DELETE with no WHERE, on the row of q, a request as it was
-// read. Every change to a request goes through it. It matches what q was and not its id alone: another
+// read. Every change to one request goes through it. It matches what q was and not its id alone: another
 // process may have changed the request since, or a repair may have given its id to another, which can even be
 // of the same millisecond. With open it matches an open request only. When it did not change one row it stores nothing and gives requestsChanged.
 func (r Record) requestsChange(q requests.Request, open bool, statement string, args ...any) error {
