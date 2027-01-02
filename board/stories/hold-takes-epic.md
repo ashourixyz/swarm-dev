@@ -3,7 +3,7 @@ kind: code
 status: ready
 fix: true
 loop: true
-touches: ["cmd/swarm/hold.go:holdLeadForm", "cmd/swarm/hold_test.go", "internal/next/ready.go:PlannableEpics", "internal/next/ready_test.go", "internal/next/gate.go:held story", "docs/reference-lead.md:swarm.sh hold --lead", "docs/reference-logs.md:hold", "commands/swarm.md:a lead-hold line", "cmd/swarm/usage.txt:swarm.sh hold --lead", "AGENTS.md:swarm.sh hold --lead"]
+touches: ["cmd/swarm/hold.go:holdLeadForm", "cmd/swarm/hold_test.go", "internal/next/ready.go:PlannableEpics", "internal/next/ready_test.go", "internal/next/step.go:held story", "docs/reference-lead.md:swarm.sh hold --lead", "docs/reference-logs.md:hold", "commands/swarm.md:a lead-hold line", "cmd/swarm/usage.txt:swarm.sh hold --lead", "AGENTS.md:swarm.sh hold --lead"]
 estimate_lines: 140
 ---
 
