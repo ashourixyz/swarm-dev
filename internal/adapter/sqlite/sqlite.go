@@ -125,6 +125,7 @@ func (r Record) read(do func(*sql.Conn) error) (there bool, err error) {
 // An error from do stores nothing, and is returned as it is, but for a full disk's, which sqliteFull puts
 // in plain words: SQLite rolls back a transaction that is still open when its connection closes. A lock
 // that is not free in time gives iface.ErrRecordBusy.
+// The waits for the store's lock, for BEGIN and for COMMIT share the one limit, Wait.
 func (r Record) write(do func(*sql.Conn) error) error {
 	r = r.lockLimited()
 	files := r.steps
