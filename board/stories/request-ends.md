@@ -11,7 +11,8 @@ estimate_lines: 290
 # A request is done once its story, epic or PR has merged or finished, and the lead's reconcile writes the date
 
 Needs from request-record: the lead check in cmd/swarm/request.go. Requests and RequestEnd come from request-table.
-A new internal/requests/ends.go says whether what a request points to has ended. Only evidence later than the request's `pointed` time counts, so an old finish of a reused slug ends nothing.
+A new internal/requests/ends.go says whether what a request points to has ended. Only evidence from the second of the request's `pointed` time or later counts, so an old finish of a reused slug ends nothing. events.tsv keeps whole seconds and `pointed` is in milliseconds, so `pointed` is cut to its second first. point takes only a story or epic that is still open, so a finish in that same second came after it.
+An event gives a slug and not whether it is a story or an epic, so request-point refuses a slug that both have.
 - A PR has ended when its state is MERGED, whenever that was. A closed one has not.
 - A story has when its file is off the board or done, and events.tsv has an ok finish line for its slug, or a reconcile line for it whose outcome starts `ok (finished`. A merge line names the PR and no slug.
 - An epic has when its file is off the board or done, and no ok drop line names it. Most epics leave with their last story's PR, and no event of their own is written for that (internal/reconcile/board.go:151, gone.go:106).
@@ -24,8 +25,8 @@ reconcile never ends a standing request.
 
 **Done when:**
 
-1. A request points to a story that merged, one to an epic that went with its last story's PR, one to an epic that swarm.sh finish closed and one to a merged PR. The lead's reconcile dates all four and prints their ids. The test makes the events by running the real commands, not by writing them. A second run changes no byte of the store.
-2. A dropped story, a closed PR, a PR gh cannot read, an open story, a standing request on a merged PR and a request that points to nothing all stay open. So does a request on a new story that reuses the slug of one that merged before it was pointed, once the new one is dropped. A story and an epic of one slug do not end each other. Take a missing file alone as the end and the first goes red.
+1. A request points to a story that merged, one to an epic that went with its last story's PR, one to an epic that swarm.sh finish closed and one to a merged PR. The lead's reconcile dates all four and prints their ids. The test makes the events by running the real commands, not by writing them. A second run changes no byte of the store. A finish logged in the same second as the pointing counts too: compare it with the milliseconds and it goes red.
+2. A dropped story, a closed PR, a PR gh cannot read, an open story, a standing request on a merged PR and a request that points to nothing all stay open. So does a request on a new story that reuses the slug of one that merged before it was pointed, once the new one is dropped. Take a missing file alone as the end and the first goes red.
 3. With --pid, with SWARM_AGENT set, and from a session that does not lead, reconcile changes no byte of the store. Take out the look at --pid and it goes red.
 4. With the store's lock held, with the disk full and with a damaged store, reconcile exits as it does with no store and prints one warning. Return the error and it goes red. For the full disk the page is filled first, as request-record's test does, so that the update needs a new one, and the test asserts the full-disk words.
 5. The store refuses `done` for a request that points to nothing and for a standing one.
