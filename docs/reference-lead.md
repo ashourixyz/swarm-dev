@@ -1822,6 +1822,27 @@ It leaves the file as it was when there is no such worktree, when git cannot lis
 None of these stops the rest of reconcile.
 The read is part of the call that reads the project's stories, and costs one call of its own when there are none to read.
 
+Last, reconcile marks each open request of the user's as done once the story, epic or PR it points to has ended.
+It stores the time it saw this and prints a line such as `request 3: done (story add-cart)`.
+It does this only in the lead's session, the drive's run included, and only once all its other work went well.
+The reconcile that a merge runs (`reconcile --pid`) leaves the requests alone.
+What counts as ended:
+
+- A PR: it has merged, at any time. A closed one has not ended.
+- A story: its file is off the board or done, and `events.tsv` has an ok `finish` line or a `reconcile` line that starts `ok (finished` for it.
+  The line must be from the second the request was pointed at the story, or later.
+  An ok `drop` line after it cancels it: that is a slug that finished, came back and was dropped.
+  A story that `swarm.sh drop` or a hand edit took off the board leaves its request open, as what the user asked for is not finished.
+- An epic: its file is off the board or done, and no ok `drop` line from that second or later names it.
+  Most epics leave with their last story's PR, which writes no line for the epic.
+  An epic file that someone deleted by hand ends its request too, so read the line reconcile prints.
+
+A standing request and one that points to nothing stay open.
+reconcile reads each PR that an open request points to from GitHub once, unless its read of the board's PRs already had it.
+A PR it cannot read gets a warning on stderr, and its request stays open until a later run.
+A store that is locked, full, damaged or from a newer version gets a warning too.
+None of this changes reconcile's exit code.
+
 **`swarm.sh request add [--standing] <file>`**
 Store one line that says what the user asked for in the project's store, `.swarm/store.db`, and print its id: `request 3: recorded`.
 The first request makes the store.
