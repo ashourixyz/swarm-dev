@@ -106,10 +106,11 @@ func (p *lockProcess) end() {
 
 // TestLockChild is the process lockStart starts, and nothing in any other run.
 func TestLockChild(t *testing.T) {
-	what, project, ok := strings.Cut(os.Getenv(lockChildVar), " ")
-	if !ok {
+	text := os.Getenv(lockChildVar)
+	if text == "" {
 		return
 	}
+	what, project, _ := strings.Cut(text, " ")
 	turns := bufio.NewScanner(os.Stdin)
 	say := func(word string) {
 		fmt.Println(word)
@@ -137,10 +138,14 @@ func TestLockChild(t *testing.T) {
 			return r.writeLocked(conn, "COMMIT")
 		})
 	default:
+		statement, ok := lockStatements[what]
+		if !ok {
+			t.Fatalf("%s is %q, which names nothing to do", lockChildVar, text)
+		}
 		var db *sql.DB
 		if db, err = r.open(openWrite); err == nil {
 			err = sqliteRun(db, func(conn *sql.Conn) error {
-				_, err := conn.ExecContext(context.Background(), lockStatements[what])
+				_, err := conn.ExecContext(context.Background(), statement)
 				say(lockHeld)
 				return err
 			})
