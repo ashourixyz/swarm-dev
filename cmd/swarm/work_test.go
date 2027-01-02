@@ -165,15 +165,18 @@ func (f *workTestFx) run(env []string, args ...string) (string, int) {
 	return string(out), cmd.ProcessState.ExitCode()
 }
 
+// workTestNoRequest is what work prints above the board's rows in a project with no store.
+const workTestNoRequest = workRequestsHeading + "\n  " + workRequestsNone + "\n\n"
+
 // work is the rows swarm.sh work prints, and its last line when it names a cut read. Another exit than 0, or a
-// line that is no row, such as one on stderr, fails the test.
+// line that is no row, such as one on stderr, fails the test. So does a request, as no store is there.
 func (f *workTestFx) work(env ...string) (rows []string, skipped string) {
 	f.t.Helper()
 	out, code := f.run(env, "work")
 	for strings.HasPrefix(out, "swarm: read "+f.proj+"/") { // the reads of what waits on the user say it on stderr too
 		_, out, _ = strings.Cut(out, "\n")
 	}
-	body, ok := strings.CutPrefix(out, workHeading+"\n")
+	body, ok := strings.CutPrefix(out, workTestNoRequest+workHeading+"\n")
 	if body, skipped, _ = strings.Cut(body, "\n\n"); code != 0 || !ok {
 		f.t.Fatalf("work exited %d and printed\n%s\nwant 0 and its list", code, out)
 	}
@@ -267,7 +270,7 @@ func TestWorkCommand(t *testing.T) {
 		}
 		f.remove("proj/docs/" + name)
 	}
-	if out, code := f.run(nil, "work"); code != 0 || out != workHeading+"\n  "+workNone+"\n" {
+	if out, code := f.run(nil, "work"); code != 0 || out != workTestNoRequest+workHeading+"\n  "+workNone+"\n" {
 		t.Errorf("with an empty board work exited %d and printed %q; want it to say none is open", code, out)
 	}
 }
