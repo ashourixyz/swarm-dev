@@ -17,8 +17,9 @@ The raise in goal 2 of `sqlite-store`, for work on the board. It uses the owner 
 4. The lead gets a `wait --lead` line. The user gets it on the list and as a notification, through the watcher and the outside check, so it arrives when the lead is the one that is stuck. The outside check still starts nothing.
 5. Each quiet spell is raised once. The line names the work by its id and age, says what it waits on and holds no request's words.
 6. Two tests replay the log's cases in general words: a ready story that waits on nothing but a builder is raised to the user by minute 30, and work that has not moved for hours is raised though its owner's messages say it is moving.
+7. An open request that points to a story, an epic or a PR, and is not a standing one, is raised by this rule, by its id and age only. Its story waits for `work-requests`, and no other does.
 
-Out of scope: requests and prompts with no answer, which `work-requests` and `prompt-rows` raise by this rule.
+Out of scope: prompts with no answer, which `prompt-rows` raises by this rule.
 
 **Constraints:** the parent's Constraints and Non-goals hold here.
 

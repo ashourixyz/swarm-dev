@@ -178,7 +178,7 @@ Then the user decides whether messages move.
    - A request that is done or dropped, and a message that is done, are kept for 30 days. `swarm.sh tidy --yes` then removes them and says how many it removed. An open request and an open message are never removed for their age.
    - `swarm.sh work` prints who had a request and when, over those 30 days, and `swarm.sh messages` prints what was sent to an agent between two dates, with the text.
    - No column holds a credential and no command stores its environment. A test records a request and sends each kind of message with every credential variable an agent may get set to a marker, and finds no marker in the file.
-   - What is removed is gone from the file. Every connection has SQLite overwrite what it deletes, and `swarm.sh work --forget <id>` removes a request's line and says so.
+   - What is removed is gone from the file. Every connection has SQLite overwrite what it deletes, and `swarm.sh request forget <id>` removes a request's line and says so.
      A test stores a line that holds a marker, removes it each way while a second process has the store open, and finds the marker in no file of the store.
    - `tidy` removes a damaged store that was moved aside once it is 30 days old, and says so.
    - An agent's `swarm.sh work` prints no request line, and the rule against reading a session log (`rules.md:33`) gains the store's file.
