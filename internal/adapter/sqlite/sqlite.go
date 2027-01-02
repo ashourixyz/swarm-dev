@@ -42,14 +42,9 @@ type Record struct {
 	Release string        // this binary's release, x.y.z; a write that changes the tables fails without it
 	steps   fs.FS         // holds stepsDir; nil is stepsBuiltIn, and a test gives its own
 	until   time.Time     // when the waits of the write under way end; lockLimited sets it
-	// check is a write's check of the store; nil is checkStore, and a test gives its own.
-	check func(*sql.Conn, checkStatement) (checkAnswer, error)
 }
 
 var _ iface.Record = Record{}
-
-// errWriteDamaged is the error of a write whose check found the store damaged.
-var errWriteDamaged = errors.New("the store is damaged")
 
 // Tables reads the number the store's tables are at. It makes no store.
 func (r Record) Tables() (number int, there bool, err error) {
@@ -130,12 +125,7 @@ func (r Record) read(do func(*sql.Conn) error) (there bool, err error) {
 // An error from do stores nothing, and is returned as it is, but for a full disk's, which sqliteFull puts
 // in plain words: SQLite rolls back a transaction that is still open when its connection closes. A lock
 // that is not free in time gives iface.ErrRecordBusy.
-// It checks the whole store before it runs do. When that finds damage, or a statement's error means it, the
-// store is moved aside (Mend) and the whole transaction runs once more, on a fresh store. So do can run
-// twice, and must keep nothing from its first run, of which nothing is stored. When the store cannot be moved
-// the error gives both reasons. A store that could not be checked fails the write, which then never runs do.
-// The waits for the store's lock, for BEGIN and for COMMIT share the one limit, Wait, and so do a repair's
-// and the second run's.
+// The waits for the store's lock, for BEGIN and for COMMIT share the one limit, Wait.
 func (r Record) write(do func(*sql.Conn) error) error {
 	r = r.lockLimited()
 	files := r.steps
@@ -155,10 +145,6 @@ func (r Record) write(do func(*sql.Conn) error) error {
 		if err != nil {
 			return err
 		}
-		// After stepsRun, which refuses a later build's store before anything judges it.
-		if err := r.writeCheck(conn); err != nil {
-			return err
-		}
 		if err := do(conn); err != nil {
 			return err
 		}
@@ -171,23 +157,6 @@ func (r Record) write(do func(*sql.Conn) error) error {
 		}
 		return nil
 	}))
-}
-
-// writeCheck fails unless the whole store is fine, also where this write would never look. Its error is
-// errWriteDamaged for a damaged store alone, not for one that could not be checked.
-func (r Record) writeCheck(conn *sql.Conn) error {
-	check := r.check
-	if check == nil {
-		check = checkStore
-	}
-	switch answer, err := check(conn, checkQuick); answer {
-	case checkFine:
-		return nil
-	case checkDamaged:
-		return fmt.Errorf("%w: %w", errWriteDamaged, err)
-	default:
-		return fmt.Errorf("check %s: %w", File, err)
-	}
 }
 
 // sqliteFull is err, the error of a whole write, and says in plain words when SQLite found the disk full.
@@ -216,40 +185,17 @@ func (r Record) writeLocked(conn *sql.Conn, statement string) error {
 // connect runs do on one connection to the store, then closes it. It holds the store's lock shared from
 // before the open until after the close, so no process moves the file under an open connection.
 // The connection can write, so it makes the store's file when there is none.
-// When that fails on a damaged store, it has Mend move the store aside and runs do once more, on a new
-// connection. It does so when Mend finds nothing wrong too, since another process may have repaired the
-// store in between. A second failure is returned.
 func (r Record) connect(do func(*sql.Conn) error) error {
-	once := func() error {
-		free, err := r.lockTake(syscall.LOCK_SH)
-		if err != nil {
-			return err
-		}
-		defer free() // before Mend, which takes the lock alone
-		db, err := r.open(openWrite)
-		if err != nil {
-			return err
-		}
-		return sqliteRun(db, do)
-	}
-	err := once()
-	if !errors.Is(err, errWriteDamaged) && !checkMeansDamage(err) {
+	free, err := r.lockTake(syscall.LOCK_SH)
+	if err != nil {
 		return err
 	}
-	if mendErr := r.Mend(); mendErr != nil {
-		return fmt.Errorf("%s: %s, and the file was not moved aside: %w", File, connectDamage(err), mendErr)
+	defer free()
+	db, err := r.open(openWrite)
+	if err != nil {
+		return err
 	}
-	return once()
-}
-
-// connectDamage is what err, the error of a damaged store, says. The text of an error of SQLite's can quote
-// a row, so only its code is told.
-func connectDamage(err error) string {
-	var failed *sqlite.Error
-	if errors.As(err, &failed) {
-		return sqlite.ErrorCodeString[failed.Code()&primaryCode]
-	}
-	return err.Error()
+	return sqliteRun(db, do)
 }
 
 // sqliteRun runs do on one connection to db, then closes both.
