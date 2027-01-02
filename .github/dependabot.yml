@@ -1,7 +1,7 @@
 version: 2
 updates:
-  # The only dependencies here are the pinned GitHub Actions. Grouped into one
-  # PR; auto-merge is off, so every bump gets a review.
+  # The pinned GitHub Actions, grouped into one PR; auto-merge is off, so every
+  # bump gets a review. The Go driver is the gomod entry below.
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -12,3 +12,15 @@ updates:
       actions:
         patterns:
           - "*"
+  # The SQLite driver and the modules it links, monthly: each merged bump names a
+  # patch release, which restarts every agent. One group, so the driver and its
+  # libc move in one PR.
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+    groups:
+      driver:
+        patterns:
+          - "modernc.org/*"
