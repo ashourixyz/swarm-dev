@@ -27,6 +27,6 @@ Out of scope: storing what the user typed.
 
 **Constraints:** the parent's Constraints and Non-goals hold here.
 
-**Areas:** internal/requests/rows.go, internal/adapter/sqlite/rows.go, cmd/swarm/user_caught.go:the prompt's row, cmd/swarm/lead_stop.go:the unanswered row, cmd/swarm/work_request.go:the close, internal/next/front.go:unanswered rows, internal/work/quiet.go:unanswered rows, bin/sections/flow/prompts, internal/sections/flow_prompts.go, internal/doctor/doctor.go:the stop hook line, cmd/swarm/work.go:the day's lines, bin/settings/270-lead_stop:row, AGENTS.md:lead_stop, README.md:lead_stop, docs/reference-models.md:lead_stop, docs/reference-lead.md:lead_stop = off, docs/reference-lead.md:answering a prompt
+**Areas:** internal/requests/rows.go, internal/adapter/sqlite/rows.go, cmd/swarm/user_caught.go:the prompt's row, cmd/swarm/lead_stop.go:the unanswered row, cmd/swarm/request.go:the close, internal/next/front.go:unanswered rows, internal/work/quiet.go:unanswered rows, bin/sections/flow/prompts, internal/sections/flow_prompts.go, internal/doctor/doctor.go:the stop hook line, cmd/swarm/work.go:the day's lines, bin/settings/270-lead_stop:row, AGENTS.md:lead_stop, README.md:lead_stop, docs/reference-models.md:lead_stop, docs/reference-lead.md:lead_stop = off, docs/reference-lead.md:answering a prompt
 
 **Your part:** none.
