@@ -81,6 +81,8 @@ type StepHLD struct{ Due, File string }
 //     BetweenTurns is between_turns; BlockingLeads is blocking_leads' also: lines;
 //   - PlannableEpic and UnblockedEpic are plannable_epic and unblocked_epic, with an error when they
 //     failed;
+//   - HeldEpics is ReadyDeps.HeldEpics, each epic PlannableEpic passes over for the lead's hold; nil
+//     reads none;
 //   - PlanLead is IdleDeps.PlanLead, the plan-epic step's why for an active epic whose plan stopped once
 //     its lead was done, "" for any other; nil reads none;
 //   - BuildableStory is buildable_story <file>; OneOffStarted is one_off_started <slug>; Held is each
@@ -117,6 +119,7 @@ type StepDeps struct {
 	BlockingLeads     func() ([]string, error)
 	PlannableEpic     func() (string, error)
 	UnblockedEpic     func() (string, error)
+	HeldEpics         func() ([]string, error)
 	PlanLead          func(epic string) string
 
 	BuildableStory func(file string) bool
@@ -559,15 +562,25 @@ func (s *stepRun) review() (bool, error) {
 	return false, nil
 }
 
-// heldLeft: the buildable stories under the lead's hold, once no other arm has a step. They are open, so
-// the step is the gate, with a row each, and never done.
+// heldLeft: the buildable stories and the epics to plan under the lead's hold, once no other arm has a
+// step. They are open, so the step is the gate, with a row each, and never done. A failed read stops next.
 func (s *stepRun) heldLeft() (bool, error) {
-	if len(s.held) == 0 {
+	var epics []string
+	if s.d.HeldEpics != nil {
+		var err error
+		if epics, err = s.d.HeldEpics(); err != nil {
+			return false, err
+		}
+	}
+	if len(s.held)+len(epics) == 0 {
 		return false, nil
 	}
 	s.say(stepGate, stepGateWhy)
 	for _, slug := range s.held {
 		s.say("  held story: " + slug + ", swarm.sh hold --release " + slug + " lets it build")
+	}
+	for _, slug := range epics {
+		s.say("  held epic: " + slug + ", swarm.sh hold --release " + slug + " lets its plan start")
 	}
 	return true, nil
 }

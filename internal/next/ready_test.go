@@ -335,3 +335,39 @@ func TestReadyStartedFailsClosed(t *testing.T) {
 		}
 	}
 }
+
+// If PlannableEpics stopped leaving out an epic under the lead's hold, hid the next one with it, or took a
+// hold on a story for the epic that shares its slug, or if HeldEpics named one that could not be planned
+// anyway, this goes red.
+func TestReadyHeldEpics(t *testing.T) {
+	d := readyTestProject(t, readyTestRow{project: readyTestOut})
+	all, err := d.PlannableEpics()
+	if err != nil || len(all) < 3 {
+		t.Fatalf("plannable %q, error %v; want three epics or more", all, err)
+	}
+	shared := all[2]
+	story := d.Graph.Reader.Board + "/stories/" + shared + ".md"
+	if err := os.WriteFile(story, []byte("---\nstatus: later\nkind: code\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name       string
+		holds      map[string]bool
+		free, held []string
+	}{
+		{"no hold", nil, all, nil},
+		{"the first held", map[string]bool{all[0]: true}, all[1:], all[:1]},
+		{"a story's slug", map[string]bool{shared: true}, all, nil},
+		{"an epic that waits on another", map[string]bool{"plan-dep": true}, all, nil},
+	} {
+		d.EpicHolds = func() map[string]bool { return tc.holds }
+		free, ferr := d.PlannableEpics()
+		held, herr := d.HeldEpics()
+		if err := errors.Join(ferr, herr); err != nil || !slices.Equal(free, tc.free) || !slices.Equal(held, tc.held) {
+			t.Errorf("%s: plannable %q, held %q, error %v; want %q and %q", tc.name, free, held, err, tc.free, tc.held)
+		}
+		if first, err := d.PlannableEpic(); err != nil || first != tc.free[0] {
+			t.Errorf("%s: the step's epic %q, error %v; want %q", tc.name, first, err, tc.free[0])
+		}
+	}
+}

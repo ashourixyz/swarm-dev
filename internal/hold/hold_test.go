@@ -167,3 +167,11 @@ func TestConductorHoldUnreadableLog(t *testing.T) {
 		t.Errorf("Hold over an unreadable log = %q, %v, logged %q; want a refusal", got, err, *lines)
 	}
 }
+
+// next's line for an epic says that no plan starts, and never that no conductor does.
+func TestEpicLine(t *testing.T) {
+	want := "lead-hold: a (waits): no plan of this epic starts; swarm.sh hold --release a lifts it"
+	if got := hold.EpicLine(hold.Hold{Slug: "a", Why: "waits"}); got != want {
+		t.Errorf("EpicLine = %q, want %q", got, want)
+	}
+}

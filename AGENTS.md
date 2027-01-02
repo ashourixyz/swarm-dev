@@ -230,6 +230,7 @@ Moving work:
 - `swarm.sh step-up <slug> <trigger>`: hand a struggling build to the next model in `escalate_ladder` (off by default).
 - `swarm.sh close <agent>`: close an agent and keep its open PR (`--drop` closes the PR).
 - `swarm.sh hold --lead <slug> <why>`: keep a story out of every conductor's start and every step-up until `swarm.sh hold --release <slug>`; a close of its builder then counts no attempt.
+- `swarm.sh hold --lead <epic-slug> <why>`: keep `swarm.sh next` from offering the plan of an active epic with no story, such as one that waits on the user's answer, until `swarm.sh hold --release <epic-slug>`.
 - `swarm.sh policy <role>`: model and effort for a role, its model raised to `min_model`.
 - `swarm.sh stable [--after] <tag>`: check a release tag and print the three commands that move `stable` to it, running none; `--after` checks the move ([reference-merging.md](docs/reference-merging.md#commands)).
 

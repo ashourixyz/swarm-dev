@@ -23,6 +23,7 @@ import (
 
 	"github.com/redscaresu/swarm-dev/internal/graph"
 	"github.com/redscaresu/swarm-dev/internal/hld"
+	"github.com/redscaresu/swarm-dev/internal/hold"
 )
 
 // The board's folders and the front matter the ready rules read, and the values they compare against.
@@ -75,11 +76,15 @@ const (
 //
 // Held is each story slug under the lead's hold (FrontLeadHolds), which BoardReady leaves out: no
 // conductor starts one. Nil, as board_ready's bash form leaves it, holds none.
+//
+// EpicHolds reads each slug under the lead's hold, which PlannableEpics leaves out when it is an epic's
+// (hold.NamesEpic). It is read only once an epic could be planned. Nil holds none.
 type ReadyDeps struct {
 	Graph      graph.Graph
 	InRepo     bool
 	AgentKinds string
 	Held       map[string]bool
+	EpicHolds  func() map[string]bool
 
 	EpicBuilt      func(epic string) (bool, error)
 	EpicHasStories func(epic string) (bool, error)
@@ -133,17 +138,26 @@ func (d ReadyDeps) BoardReady(mode ReadyMode) ([]string, error) {
 // PlannableEpics is `plannable_epics`: every epic on the board, in board order, whose
 // EpicHoldingDeps line is + alone (an active epic with no stories that nothing holds up), less two:
 // one an interrupted /plan-hld's rerun will overwrite (hld.PlanBoard's Resuming, on a board outside
-// the repo), and one EpicBuilt holds for, which next's conduct step has until it reports. A split
-// epic is never planned: its status is not active, so its child epics are planned instead.
+// the repo), and one EpicBuilt holds for, which next's conduct step has until it reports. One under
+// the lead's hold is left out too (HeldEpics). A split epic is never planned: its status is not active,
+// so its child epics are planned instead.
 func (d ReadyDeps) PlannableEpics() ([]string, error) {
 	r := d.readyRun()
-	return r.plannable(), r.joined()
+	all, _ := r.plannable()
+	return all, r.joined()
+}
+
+// HeldEpics is every epic PlannableEpics leaves out only for the lead's hold (EpicHolds), in board order.
+func (d ReadyDeps) HeldEpics() ([]string, error) {
+	r := d.readyRun()
+	_, held := r.plannable()
+	return held, r.joined()
 }
 
 // PlannableEpic is `plannable_epic`: the first of PlannableEpics, or "": next's plan-epic step.
 func (d ReadyDeps) PlannableEpic() (string, error) {
 	r := d.readyRun()
-	all := r.plannable()
+	all, _ := r.plannable()
 	if len(all) == 0 {
 		return "", r.joined()
 	}
@@ -313,10 +327,11 @@ func (r *readyRun) epicLists(file string) (parent, deps string, ok bool) {
 	return parent, deps, derr == nil
 }
 
-func (r *readyRun) plannable() []string {
+// plannable is PlannableEpics' epics, and HeldEpics'.
+func (r *readyRun) plannable() (free, held []string) {
 	files := r.board(readyEpics)
 	if len(files) == 0 {
-		return nil
+		return nil, nil
 	}
 	resuming := make([]bool, len(files))
 	if !r.d.InRepo {
@@ -328,7 +343,7 @@ func (r *readyRun) plannable() []string {
 		}
 	}
 	helds := r.holding(files)
-	var out []string
+	var leads map[string]bool
 	for i, f := range files {
 		if helds[i] != readyPlannable || resuming[i] {
 			continue
@@ -336,11 +351,19 @@ func (r *readyRun) plannable() []string {
 		slug := readySlug(f)
 		built, err := r.d.EpicBuilt(slug)
 		r.note(err)
-		if !built {
-			out = append(out, slug)
+		if built {
+			continue
 		}
+		if leads == nil && r.d.EpicHolds != nil {
+			leads = r.d.EpicHolds()
+		}
+		if leads[slug] && hold.NamesEpic(r.d.Graph.Reader, slug) {
+			held = append(held, slug)
+			continue
+		}
+		free = append(free, slug)
 	}
-	return out
+	return free, held
 }
 
 func (r *readyRun) holding(files []string) []string {

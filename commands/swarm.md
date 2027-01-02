@@ -144,6 +144,7 @@ Repeat until a step below says stop:
    It is not a PR: send it to no conductor, and run `swarm.sh next` again, which takes the reads that finished from its 90-second cache.
    A `no-review: <slug> <PR URL> green with no review on <sha7>, exit: ...` line names a green PR that waited `queue_minutes` with no review and no review agent: run its exit.
    A `lead-hold: <slug> (<why>): ...` line names a story you held with `swarm.sh hold --lead <slug> <why>`: no conductor starts it and no step-up runs until you run `swarm.sh hold --release <slug>`.
+   When `<slug>` is an epic, the line says that no plan of it starts: hold an active epic with no stories that way while its plan waits on the user's answer, and `next` passes it over.
    To keep a story back, hold it that way, never with a bare `swarm.sh hold`, which only logs a conductor's wave.
    To stop its running build, run `swarm.sh close <slug>` after the hold: under the hold that counts no attempt and starts no step-up.
    A `prompt: <agent> (<kind>), exit: <exit>` line after the step's why is a stop `wait --lead` found and queued, and the agent is still stopped there, so you see it even when no `wait --lead` runs.
@@ -212,6 +213,7 @@ Repeat until a step below says stop:
      step has it), nothing in its `depends_on` holds up its planning, no plan of it runs (no
      `scope-<epic>` record in `.swarm/state` and no open plan board PR), and the step above is not
      `plan-epic` for it. Plan it with the exit, beside the step.
+     When its plan waits on the user's answer, run `swarm.sh hold --lead <epic> <why>` in its place, and `swarm.sh hold --release <epic>` once they answer.
    - `idle: epic <epic> has a plan whose lead is done with <n> stories, and its reviewers come next, exit: /swarm-dev:plan-epic <epic>`: as the line above, but its plan stopped before its reviewers started.
      The lead agent's `.swarm/<epic>/lead.json` is newer than the epic's file, and no `codex.json`, `critic.json` or `skeptic-*.json` beside it is also newer than the epic's file.
      Run the exit now: it reuses the lead's answer and starts the reviewers.
@@ -994,6 +996,7 @@ Repeat until a step below says stop:
      `stage v<T>` once the base has a tag at or above v<P>, and you set it active then. A `stage PR awaiting
      merge: v<T>` line is the stage arm's PR: handle it as that arm says, which may go back to 1.
      A `held story: <slug>, ...` row is a story you held, and nothing else is left: tell the user the why on its `lead-hold:` line, and once that why is settled, run `swarm.sh hold --release <slug>` and go back to 1.
+     A `held epic: <epic>, ...` row is an epic whose plan you held: do the same with it.
      Otherwise stop.
    - `done`: say so and stop. If this finds no file (`find <board>/epics <board>/stories
      -maxdepth 1 -name '*.md' ! -name README.md`), the board is empty, not finished: explain the flow in
