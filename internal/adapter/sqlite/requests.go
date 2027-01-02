@@ -72,9 +72,6 @@ func (r Record) Requests() (all []requests.Request, err error) {
 	return all, nil
 }
 
-// errRequestsRow is the error of a row whose columns hold what no request does, as in a damaged store.
-var errRequestsRow = errors.New("a row of its requests cannot be read")
-
 // requestsRows is every row of the table requests.
 func requestsRows(conn *sql.Conn) (all []requests.Request, err error) {
 	rows, err := conn.QueryContext(context.Background(), "SELECT id, line, owner, standing, opened, points, points_to, pointed, ended, end FROM requests ORDER BY id")
@@ -87,7 +84,7 @@ func requestsRows(conn *sql.Conn) (all []requests.Request, err error) {
 		var opened, pointed, ended sql.NullInt64
 		var points, pointsTo, end sql.NullString
 		if err := rows.Scan(&q.ID, &q.Line, &q.Owner, &q.Standing, &opened, &points, &pointsTo, &pointed, &ended, &end); err != nil {
-			return nil, errRequestsRow // never err, which quotes the value, and that can be the words of a request
+			return nil, err
 		}
 		q.Opened, q.Pointed, q.Ended = requestsTime(opened), requestsTime(pointed), requestsTime(ended)
 		q.Points, q.PointsTo, q.End = requests.Kind(points.String), pointsTo.String, requests.End(end.String)
