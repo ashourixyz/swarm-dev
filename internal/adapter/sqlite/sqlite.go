@@ -120,8 +120,9 @@ func (r Record) read(do func(*sql.Conn) error) (there bool, err error) {
 // write runs do in one transaction on a connection to the store, which it makes when there is none.
 // The transaction first brings the store's tables up to this binary's steps, so the tables and do's rows
 // land together or not at all, and a store it moved on from an older number gets a line in Notices.
-// An error from do stores nothing, and is returned as it is: SQLite rolls back a transaction that is
-// still open when its connection closes. A lock that is not free in time gives iface.ErrRecordBusy.
+// An error from do stores nothing, and is returned as it is, but for a full disk's, which sqliteFull puts
+// in plain words: SQLite rolls back a transaction that is still open when its connection closes. A lock
+// that is not free in time gives iface.ErrRecordBusy.
 func (r Record) write(do func(*sql.Conn) error) error {
 	files := r.steps
 	if files == nil {
@@ -131,7 +132,7 @@ func (r Record) write(do func(*sql.Conn) error) error {
 	if err != nil {
 		return err
 	}
-	return r.connect(func(conn *sql.Conn) error {
+	return sqliteFull(r.connect(func(conn *sql.Conn) error {
 		// IMMEDIATE takes the write lock before the number is read, so no other write can run the same steps.
 		if err := r.writeLocked(conn, "BEGIN IMMEDIATE"); err != nil {
 			return err
@@ -151,7 +152,16 @@ func (r Record) write(do func(*sql.Conn) error) error {
 			_, _ = fmt.Fprintf(r.Notices, "store: updated the tables of %s from %d to %d\n", File, from, len(steps))
 		}
 		return nil
-	})
+	}))
+}
+
+// sqliteFull is err, the error of a whole write, and says in plain words when SQLite found the disk full.
+func sqliteFull(err error) error {
+	var failed *sqlite.Error
+	if errors.As(err, &failed) && failed.Code()&primaryCode == sqlite3.SQLITE_FULL {
+		return fmt.Errorf("the disk is full, and nothing was stored: %w", err)
+	}
+	return err
 }
 
 // writeLocked runs statement, which waits for a lock: BEGIN IMMEDIATE for another write to end, and COMMIT
