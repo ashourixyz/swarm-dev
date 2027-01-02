@@ -344,7 +344,7 @@ func (p MovedPR) Movement(now time.Time) Movement {
 // why that read failed.
 type MovedBuilder struct {
 	Edits      func() (time.Time, error) // its worktree's newest edit (stall.Held's Edits), zero with none
-	Session    func() (time.Time, error) // its session's newest own work, zero with none
+	Session    func() (time.Time, error) // its sessions' newest own work, zero with none
 	Tests      func() (bool, error)      // its pane runs a test suite
 	Background func() (bool, error)      // its session has a live background task
 }

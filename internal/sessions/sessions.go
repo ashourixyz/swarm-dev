@@ -36,6 +36,7 @@ const ellipsis = "…"
 // agents.tsv's line: date, role, name, kind, model, effort, session.
 const (
 	agentFields  = 7
+	roleField    = 1
 	nameField    = 2
 	kindField    = 3
 	sessionField = 6
@@ -75,20 +76,47 @@ type Sessions struct {
 // line names name, or log cannot be read. log is read as Python's text mode reads it: bad bytes as
 // U+FFFD, and "\r\n" and a lone "\r" end a line as "\n" does.
 func (s Sessions) SessionID(log, name string) string {
-	data, err := s.Store.ReadFile(log)
-	if err != nil {
+	lines := s.agentLines(log, name)
+	if len(lines) == 0 {
 		return ""
 	}
-	var last []string
-	for _, l := range textLines(data) {
-		if f := strings.Split(strings.TrimRight(l, "\n"), "\t"); len(f) == agentFields && f[nameField] == name {
-			last = f
+	return lineSession(lines[len(lines)-1])
+}
+
+// SessionIDs is each session, once and the oldest first, that a line of the agents.tsv at log records
+// for name in one of roles. It reads log as SessionID does, and a line that gives SessionID none gives
+// none here.
+func (s Sessions) SessionIDs(log, name string, roles []string) []string {
+	var ids []string
+	for _, f := range s.agentLines(log, name) {
+		if id := lineSession(f); id != "" && slices.Contains(roles, f[roleField]) && !slices.Contains(ids, id) {
+			ids = append(ids, id)
 		}
 	}
-	if last == nil || last[kindField] != claudeKind || last[sessionField] == "" || last[sessionField] == noSession {
+	return ids
+}
+
+// agentLines is the fields of each 7-field line of the agents.tsv at log whose name field is name.
+func (s Sessions) agentLines(log, name string) [][]string {
+	data, err := s.Store.ReadFile(log)
+	if err != nil {
+		return nil
+	}
+	var lines [][]string
+	for _, l := range textLines(data) {
+		if f := strings.Split(strings.TrimRight(l, "\n"), "\t"); len(f) == agentFields && f[nameField] == name {
+			lines = append(lines, f)
+		}
+	}
+	return lines
+}
+
+// lineSession is the session in an agents.tsv line's fields, "" for a kind but claude or a session of "-".
+func lineSession(f []string) string {
+	if f[kindField] != claudeKind || f[sessionField] == noSession {
 		return ""
 	}
-	return last[sessionField]
+	return f[sessionField]
 }
 
 // textLines is data's lines as Python's text mode yields them with errors="replace": each with its

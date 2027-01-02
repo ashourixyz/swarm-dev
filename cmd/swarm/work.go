@@ -479,8 +479,8 @@ func (w *workWire) origin(src string) (repo, why string) {
 	return "", "the origin of " + src + " is not on GitHub"
 }
 
-// builder is when the story's builder was last active, by the stall rule's reads, and nothing for a story
-// whose build never started. Its pane and its background tasks are read only while herdr lists it, or may.
+// builder is when the story's builder was last active, by the stall rule's reads over all its sessions, and
+// nothing for a story whose build never started. Its pane and its background tasks are read only while herdr lists it, or may.
 func (w *workWire) builder(slug string, keep stallReadsKept, keepErr error) work.Movement {
 	name := report.AgentName(slug)
 	pane, live := w.panes[name]
