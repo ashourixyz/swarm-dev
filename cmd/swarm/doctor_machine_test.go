@@ -9,14 +9,16 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/sqlite"
 )
 
 // doctorMachineRoot is how the wanted lines name a case's root.
 const doctorMachineRoot = "<root>"
 
 // If doctor stops reading one piece of the machine (HERDR_ENV, herdr's version, gh's and Claude's logins,
-// Claude Code's trust and settings, the origin, brew or apt-get, sha256sum or shasum, GOCACHE), or reads one in another's
-// place, its line says what is not so; if it writes a file, a check changed what it checked. This goes red
+// Claude Code's trust and settings, the origin, brew or apt-get, sha256sum or shasum, GOCACHE, the store), or reads one in
+// another's place, its line says what is not so; if it writes a file, a check changed what it checked. This goes red
 // on each. PATH holds the case's stubs and, unless noGit is set, a link to the real git. internal/doctor's
 // tests hold each line's rule.
 func TestDoctorReadsTheMachine(t *testing.T) {
@@ -32,6 +34,7 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 		claude, settings string // .claude.json and settings.json
 		cached           int    // the bytes of the one build in go's cache
 		noGit            bool
+		store            string // the bytes of the project's store, none when empty
 		code             int
 		want             []string
 	}{
@@ -56,6 +59,7 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 				"ok: swarm binary: fetched or built; doctor runs in it",
 				"ok: merge rule: permissions.allow lets swarm.sh merge run",
 				"ok: go cache: no build cached yet in <root>/gocache",
+				"ok: store: not made yet (.swarm/store.db)",
 				"ok: notification: not checked (SWARM_NOTIFY is off)",
 				outside,
 				"ok: Claude login: logged in, checked before each build; a login the server has ended shows only when an agent stops on it",
@@ -64,7 +68,7 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 			programs: map[string]string{"apt-get": idle, "bash": idle, "go": idle, "shasum": idle,
 				"herdr": "#!/bin/sh\necho 'herdr 0.9.1'\n", "gh": doctorLoginsStub("gh", storyLoginsGhBad)},
 			origin: "https://gitlab.com/o/r.git",
-			claude: `{"projects": {"<root>/proj": {"hasTrustDialogAccepted": false}}}`, settings: `{}`, cached: 1 << 20, code: 1,
+			claude: `{"projects": {"<root>/proj": {"hasTrustDialogAccepted": false}}}`, settings: `{}`, cached: 1 << 20, store: movedStoreReadsGarbage, code: 1,
 			want: []string{
 				"missing: claude: Claude Code is not on PATH; it runs every agent. Fix: curl -fsSL https://claude.ai/install.sh | bash",
 				"missing: trust: Claude Code does not trust <root>/proj yet, so each agent would stall on its trust prompt. Fix: run claude in <root>/proj once and accept the prompt",
@@ -81,6 +85,7 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 				"missing: merge rule: Claude Code's settings have no permissions.allow rule that lets swarm.sh merge run, and under merge = agent each review agent merges with it. " +
 					"Fix: add \"Bash(swarm.sh merge *)\" to permissions.allow in <root>/cc/settings.json",
 				"ok: go cache: 1 MB in <root>/gocache, within go_cache_gb = 30",
+				"missing: store: .swarm/store.db is damaged (file is not a database (26)). Fix: none by hand: the next command that writes to it moves it aside, starts a new one and tells the lead where the old one is",
 				"ok: notification: not checked (SWARM_NOTIFY is off)",
 				outside,
 				"missing: Claude login: claude is not on PATH, so its login cannot be read. Fix: install claude, then run /login in it",
@@ -102,6 +107,7 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 				"ok: swarm binary: fetched or built; doctor runs in it",
 				"ok: merge rule: permissions.allow lets swarm.sh merge run",
 				"ok: go cache: not needed (go is not on PATH)",
+				"ok: store: not made yet (.swarm/store.db)",
 				"ok: notification: not checked (SWARM_NOTIFY is off)",
 				outside,
 				"missing: Claude login: claude is not on PATH, so its login cannot be read. Fix: install claude, then run /login in it",
@@ -124,6 +130,10 @@ func TestDoctorReadsTheMachine(t *testing.T) {
 			}
 			if c.cached > 0 {
 				initMust(t, os.WriteFile(root+"/gocache/0a/x-d", make([]byte, c.cached), 0o644))
+			}
+			if c.store != "" {
+				initMust(t, os.Mkdir(root+"/proj/.swarm", 0o755))
+				initMust(t, os.WriteFile(filepath.Join(root, "proj", sqlite.File), []byte(c.store), 0o600))
 			}
 			for k, v := range map[string]string{envPath: root + "/bin", envHerdr: c.inHerdr, envClaudeConfig: root + "/cc", envUserHome: root + "/home",
 				envCodexHome: root + "/codex", "USER": doctorOutsideUser, "GOCACHE": root + "/gocache", "GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_NOSYSTEM": "1",

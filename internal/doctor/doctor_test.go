@@ -166,7 +166,7 @@ func checksReady() Found {
 	return Found{Platform: Brew, Claude: true, Trusted: true, Root: "/p", Herdr: true, HerdrVersion: "herdr 0.9.5\n", InHerdr: true,
 		Gh: true, Logins: []logins.Checked{{Login: logins.Gh, State: logins.Fine}, {Login: logins.Claude, State: logins.Fine}}, Git: true, Origin: "https://github.com/o/r.git", Sha: true, Bash: true,
 		Codex: true, CodexSetting: "on", CodexWeb: "live", MergeSetting: "agent", MergeAllowed: true, UserSettings: "/cc/settings.json",
-		Go: true, GoCacheDir: "/cache", GoCacheLimit: "30", Notification: Notification{Yes: "2027-01-01"}}
+		Go: true, GoCacheDir: "/cache", GoCacheLimit: "30", Store: Store{Bytes: 40 << 10}, Notification: Notification{Yes: "2027-01-01"}}
 }
 
 // If doctor drops a check, prints them in another order, or says one is missing on a machine that has
@@ -187,6 +187,7 @@ func TestChecksWithEveryPiece(t *testing.T) {
 		"ok: swarm binary: fetched or built; doctor runs in it",
 		"ok: merge rule: permissions.allow lets swarm.sh merge run",
 		"ok: go cache: no build cached yet in /cache",
+		"ok: store: fine, 40 KB (.swarm/store.db)",
 		"ok: notification: you said on 2027-01-01 that you saw the test",
 		"ok: outside check: not installed, so nothing tells you when the lead stops. To install it, run " + OutsideInstall,
 		"ok: Claude login: logged in, checked before each build; a login the server has ended shows only when an agent stops on it",

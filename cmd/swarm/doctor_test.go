@@ -1,12 +1,16 @@
 package main
 
 import (
+	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/redscaresu/swarm-dev/internal/adapter/sqlite"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
+	"github.com/redscaresu/swarm-dev/internal/doctor"
 )
 
 // If the PATH lookup starts counting swarm-dev's gh shim as gh, a folder or a file with no execute bit
@@ -105,6 +109,53 @@ func TestDoctorCodexProvider(t *testing.T) {
 			want := c.want + " (a pane codex's search; codex exec review never searches)"
 			if line != want {
 				t.Errorf("codex line %q, want %q; stdout:\n%s", line, want, got.stdout)
+			}
+		})
+	}
+}
+
+// If doctor took one state of the store for another, or stopped giving the store this copy's release, its line
+// would name the wrong fix and this goes red. TestDoctorReadsTheMachine holds a project with no store.
+func TestDoctorStore(t *testing.T) {
+	const newer = "missing: store: .swarm/store.db was written by "
+	for _, c := range []struct {
+		name, statements string // what is run on a new store; with none, a folder is in the store's place
+		journal          string // what its journal holds, none when empty
+		want             string // how the line starts
+	}{
+		{"fine", "CREATE TABLE rows (v TEXT)", "", "ok: store: fine, 8 KB (.swarm/store.db)"},
+		{"newer", "PRAGMA user_version = 999; PRAGMA application_id = 60000", "", newer + "swarm-dev 0.60.0, and this is 0.58.1, which does not write to it. Fix: install 0.60.0"},
+		{"newer, with this copy's release", "PRAGMA user_version = 999; PRAGMA application_id = 58001", "", newer + "a later build of swarm-dev than this one, and this is 0.58.1,"},
+		{"cut short", "CREATE TABLE rows (v TEXT)", "a write left this", "missing: store: .swarm/store.db cannot be read: a write to it was cut short. Fix: none by hand"},
+		{"a folder", "", "", "missing: store: .swarm/store.db cannot be read: .swarm/store.db is not a regular file. Fix: see that you may read it"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			home, project := t.TempDir(), t.TempDir()
+			path := filepath.Join(project, sqlite.File)
+			tellWrite(t, filepath.Join(home, readerPluginJSON), `{"name": "swarm-dev", "version": "0.58.1"}`)
+			tellMust(t, os.Mkdir(filepath.Dir(path), 0o755))
+			if c.statements == "" {
+				tellMust(t, os.Mkdir(path, 0o755))
+			} else {
+				db, err := sql.Open("sqlite", path)
+				tellMust(t, err)
+				_, err = db.Exec(c.statements)
+				tellMust(t, errors.Join(err, db.Close()))
+			}
+			if c.journal != "" {
+				tellWrite(t, path+"-journal", c.journal)
+			}
+			var line string
+			runFunc(t, append(handoff(), envHome+"="+home, envProject+"="+project), "", func(call *call) int {
+				for _, r := range doctor.Checks(doctor.Found{Store: doctorStore(call)}) {
+					if r.Name == "store" {
+						line = r.Line()
+					}
+				}
+				return 0
+			})
+			if !strings.HasPrefix(line, c.want) {
+				t.Errorf("the line is\n%s\nwant one that starts\n%s", line, c.want)
 			}
 		})
 	}

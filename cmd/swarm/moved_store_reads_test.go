@@ -1,7 +1,7 @@
 package main
 
 // The check that a command which only reads leaves the store alone: each name readOnlyNames gives runs as a
-// process beside a store and with none, in a .swarm/ it can write and in one it cannot.
+// process beside a store and with none, in a .swarm/ it can write and in one it cannot, and beside a damaged store.
 
 import (
 	"bytes"
@@ -42,6 +42,9 @@ const (
 	// Each may name ${P}, the project, ${W}, story s's worktree, ${R}, the folder that holds both, ${SHA}, origin's
 	// main, and ${HEAD}, story s's commit; args, stdin and env also ${PPID}, this test's pid.
 	movedStoreReadsRows = "testdata/store_reads"
+
+	// movedStoreReadsGarbage is what a damaged store holds: nothing SQLite knows.
+	movedStoreReadsGarbage = "this is no SQLite file, and a command that needs nothing from the store never looks"
 
 	movedStoreReadsAtOnce = 4               // how many commands run at once
 	movedStoreReadsBound  = 2 * time.Minute // how long one may run before it is killed and named
@@ -200,10 +203,11 @@ func movedStoreReadsNew(t *testing.T) movedStoreReadsFix {
 	f.sha = movedReportsGit(t, f.template+"/proj", "rev-parse", "origin/main")
 	f.head = movedReportsGit(t, f.template+"/proj", "rev-parse", "story/s")
 
+	// Its tables are at number 0, which every binary knows: a higher one could be a newer version's.
 	made := filepath.Join(t.TempDir(), filepath.Base(sqlite.File))
 	db, err := sql.Open("sqlite", made) // the driver cmd/swarm links, as a writer uses it
 	tellMust(t, err)
-	_, err = db.Exec("CREATE TABLE rows (v TEXT); INSERT INTO rows VALUES ('one'); PRAGMA user_version = 1")
+	_, err = db.Exec("CREATE TABLE rows (v TEXT); INSERT INTO rows VALUES ('one')")
 	tellMust(t, errors.Join(err, db.Close()))
 	f.store, err = os.ReadFile(made)
 	tellMust(t, err)
@@ -259,11 +263,23 @@ func (f movedStoreReadsFix) copy(t *testing.T, row movedStoreReadsRow) string {
 	return root
 }
 
-// movedStoreReadsRun is one of a command's four runs.
-type movedStoreReadsRun struct{ readOnly, store bool }
+// movedStoreReadsBeside is the store a command runs beside.
+type movedStoreReadsBeside string
+
+const (
+	movedStoreReadsNone    movedStoreReadsBeside = "no store"
+	movedStoreReadsHealthy movedStoreReadsBeside = "a store"
+	movedStoreReadsDamaged movedStoreReadsBeside = "a garbage store"
+)
+
+// movedStoreReadsRun is one of a command's runs.
+type movedStoreReadsRun struct {
+	readOnly bool
+	beside   movedStoreReadsBeside
+}
 
 func (r movedStoreReadsRun) String() string {
-	return map[bool]string{false: "writable", true: "read-only"}[r.readOnly] + map[bool]string{false: ", no store", true: ", with a store"}[r.store]
+	return map[bool]string{false: "writable", true: "read-only"}[r.readOnly] + ", beside " + string(r.beside)
 }
 
 // movedStoreReadsGot is how a run ended, and each way it broke the rule.
@@ -280,9 +296,13 @@ func (f movedStoreReadsFix) run(t *testing.T, name string, row movedStoreReadsRo
 	defer func() { <-f.slots }()
 	root := f.copy(t, row)
 	swarm := root + "/proj/.swarm"
-	if r.store {
+	if r.beside != movedStoreReadsNone {
+		data := f.store
+		if r.beside == movedStoreReadsDamaged {
+			data = []byte(movedStoreReadsGarbage)
+		}
 		path := filepath.Join(root, "proj", sqlite.File)
-		tellMust(t, os.WriteFile(path, f.store, 0o600))
+		tellMust(t, os.WriteFile(path, data, 0o600))
 		old := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC) // so a write of the same bytes shows
 		tellMust(t, os.Chtimes(path, old, old))
 	}
@@ -427,10 +447,11 @@ func movedStoreReadsFiles(t *testing.T, root string) map[string]string {
 // movedStoreReadsUsage matches the line a command says when its arguments stop it before its work.
 var movedStoreReadsUsage = regexp.MustCompile(`(?m)^swarm: (\S+: )?(usage: |.*\btakes\b.*|.*was given .*|\d+: \w+$)|^usage: `)
 
-// TestMovedStoreReadsChangeNothing runs every command readOnlyNames gives four times: with .swarm/ writable and with
-// no write bit in it, each beside no store and beside one. If a run made, changed or removed a store file, if one in
-// the read-only folder made any file, if a store beside it changed its exit code, or if its arguments stopped it at
-// its usage line, this goes red and names the command. So does a command with no row, and a row with no command.
+// TestMovedStoreReadsChangeNothing runs every command readOnlyNames gives five times: with .swarm/ writable and with
+// no write bit in it, each beside no store and beside one, and beside a garbage store in the writable one. If a run
+// made, changed or removed a store file, if one in the read-only folder made any file, if a store beside it changed its
+// exit code (but doctor's beside the garbage), or if its arguments stopped it at its usage line, this goes red and names
+// the command. So does a command with no row, and a row with no command.
 func TestMovedStoreReadsChangeNothing(t *testing.T) {
 	t.Parallel()
 	if os.Geteuid() == 0 {
@@ -457,22 +478,22 @@ func TestMovedStoreReadsChangeNothing(t *testing.T) {
 					t.Fatalf("%s has no row this test can run: %v. Give it a file in cmd/swarm/%s", name, err, movedStoreReadsRows)
 				}
 				stopped, exitTwo := false, false
-				for _, readOnly := range []bool{false, true} {
-					codes := map[bool]movedStoreReadsGot{}
-					for _, beside := range []bool{false, true} {
-						r := movedStoreReadsRun{readOnly: readOnly, store: beside}
-						got := f.run(t, name, row, r)
-						codes[beside] = got
-						t.Logf("%s: exit %d: %.300q", r, got.code, got.said)
-						for _, w := range got.wrong {
-							t.Errorf("%s, %s: %s", name, r, w)
-						}
-						stopped = stopped || got.code != 0 && movedStoreReadsUsage.MatchString(got.said)
-						exitTwo = exitTwo || got.code == exitUsage
+				none := map[bool]int{} // the exit code beside no store, by readOnly
+				for _, r := range []movedStoreReadsRun{{false, movedStoreReadsNone}, {false, movedStoreReadsHealthy}, {false, movedStoreReadsDamaged},
+					{true, movedStoreReadsNone}, {true, movedStoreReadsHealthy}} {
+					got := f.run(t, name, row, r)
+					t.Logf("%s: exit %d: %.300q", r, got.code, got.said)
+					for _, w := range got.wrong {
+						t.Errorf("%s, %s: %s", name, r, w)
 					}
-					if codes[false].code != codes[true].code {
-						t.Errorf("%s, %s: exit %d with a store, want the %d it gives with none:\n%s", name,
-							movedStoreReadsRun{readOnly: readOnly, store: true}, codes[true].code, codes[false].code, codes[true].said)
+					stopped = stopped || got.code != 0 && movedStoreReadsUsage.MatchString(got.said)
+					exitTwo = exitTwo || got.code == exitUsage
+					if r.beside == movedStoreReadsNone {
+						none[r.readOnly] = got.code
+					}
+					// doctor alone says what the store is, and fails on a damaged one.
+					if want := none[r.readOnly]; got.code != want && (name != "doctor" || r.beside != movedStoreReadsDamaged) {
+						t.Errorf("%s, %s: exit %d, want the %d it gives with no store:\n%s", name, r, got.code, want, got.said)
 					}
 				}
 				mu.Lock()

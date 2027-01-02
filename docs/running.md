@@ -322,6 +322,16 @@ It prints one line per check, in this order:
 - The merge rule: with `merge = agent`, Claude Code's settings allow `swarm.sh merge`, as `swarm.sh init` checks it.
 - Go's build cache, with `go` on PATH: its size and folder, and whether it is over `go_cache_gb`. A large cache can fill the disk, but it is never `missing:`, and doctor trims nothing.
   Only `swarm.sh tidy --yes` in swarm-dev's own repo trims it ([reference-models.md § Settings](reference-models.md#settings)). In another project, `go clean -cache` empties it; run that with no build going, as it can fail one.
+- The project's SQLite store, `.swarm/store.db`, with SQLite's own check of it on each run. doctor only reads it, and never makes, moves or repairs it.
+  - With no store, or an empty file, the line is `ok: store: not made yet (.swarm/store.db)`.
+  - With nothing wrong in it, the line is `ok: store: fine, <size> (.swarm/store.db)`.
+  - A damaged store is `missing: store: .swarm/store.db is damaged (<SQLite's words>)`.
+    You repair nothing by hand: the next command that writes to the store moves it aside, starts a new one and tells the lead where the old one is.
+  - A store that a newer swarm-dev wrote is `missing:` too, with the release to install through `swarm.sh update`.
+    When the store names no newer release, the line says to install the latest one.
+  - A store that could not be read or checked is `missing: store: .swarm/store.db cannot be read: <why>`.
+    See that you may read the file and that nothing holds it, then run doctor again.
+  - When a write to the store was cut short, the line says so, and the next command that writes to the store puts it right without you.
 - The notification: doctor sends one test desktop notification on each run until you say you saw one.
   Its line is never `missing:`.
   - After a test, the line is `not confirmed: notification: ...`, since a Mac can report success with its notifications off.

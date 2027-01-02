@@ -120,7 +120,9 @@ func copyChildStores(t *testing.T, r Record) {
 // at, or made that process's write fail or lose a row, this goes red.
 func TestCopyToWhileAnotherProcessWrites(t *testing.T) {
 	if project := os.Getenv(fileChildVar); project != "" {
-		copyChildStores(t, Record{Project: project, Files: store.Files{}, Wait: fileBound, steps: writeTestSteps(1, copyIndex)})
+		r := testRecord(t, "p")
+		r.Project, r.Wait, r.steps = project, fileBound, writeTestSteps(1, copyIndex)
+		copyChildStores(t, r)
 		return
 	}
 	r := testRecord(t, "p")
