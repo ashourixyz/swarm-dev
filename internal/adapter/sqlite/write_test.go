@@ -191,7 +191,7 @@ func TestWriteChild(t *testing.T) {
 	}
 	fmt.Println("ready")
 	_, _ = io.Copy(io.Discard, os.Stdin)
-	r := Record{Project: c.Project, Files: store.Files{}, Wait: c.Wait, Notices: os.Stderr, steps: writeTestSteps(c.Steps)}
+	r := Record{Project: c.Project, Files: store.Files{}, Wait: c.Wait, Notices: os.Stderr, Release: testRelease, steps: writeTestSteps(c.Steps)}
 	for i := range c.Rows {
 		if err := writeTestRow(r, fmt.Sprintf("%s-%02d", c.Name, i), nil); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -238,9 +238,13 @@ func TestWriteWithAStepThatFails(t *testing.T) {
 	}
 }
 
-// If a write went on with a store whose number is above its steps, or below 0, this goes red.
+// If a write went on with a store whose number is above its steps, or below 0, or called the second one
+// newer, this goes red.
 func TestWriteToANumberItDoesNotKnow(t *testing.T) {
-	for _, number := range []int{2, -1} {
+	for number, want := range map[int]string{
+		2:  ".swarm/store.db was written by a later build of swarm-dev than this one, and this is 0.57.0, which does not write to it. Nothing was stored. Install the latest release: swarm.sh update",
+		-1: "the tables of .swarm/store.db are at number -1, and this version knows 0 to 1",
+	} {
 		r, notices := writeTestStore(t)
 		if err := r.write(func(conn *sql.Conn) error {
 			_, err := conn.ExecContext(context.Background(), fmt.Sprintf("PRAGMA user_version = %d", number))
@@ -249,7 +253,6 @@ func TestWriteToANumberItDoesNotKnow(t *testing.T) {
 			t.Fatal(err)
 		}
 		before := writeTestBytes(t, r)
-		want := fmt.Sprintf("the tables of .swarm/store.db are at number %d, and this version knows 0 to 1", number)
 		if err := writeTestRow(r, "new", nil); err == nil || err.Error() != want {
 			t.Errorf("a write to a store at number %d gives %v, want %s", number, err, want)
 		}
