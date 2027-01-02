@@ -1,7 +1,7 @@
 ---
 status: active
 parent: sqlite-store
-depends_on: [store-driver]
+depends_on: []
 ---
 
 # The store survives damage, a full disk and a version change
