@@ -49,9 +49,9 @@ func init() {
 }
 
 // handoverCmd is `swarm.sh handover <dir> [--memory <dir>]`: handover.Report over d's git, gh and herdr,
-// with the store, the frame's board, project and board paths, HERDR_ENV, the bound and the clock filled
-// in, then Report's line on stdout. Each failure is one die line and handoverFailed; a copy that failed
-// prints its own error first, which is not kept.
+// with the files, the copy of the project's store, the frame's board, project and board paths, HERDR_ENV, the
+// bound and the clock filled in, then Report's two lines on stdout. Each failure is one die line and
+// handoverFailed; a copy that failed prints its own error first, which is not kept.
 func handoverCmd(c *call, d handover.ReportDeps, getenv func(string) string) int {
 	paths, err := c.frame.boardPaths()
 	if err != nil {
@@ -63,11 +63,12 @@ func handoverCmd(c *call, d handover.ReportDeps, getenv func(string) string) int
 	}
 	d.Store, d.Stderr, d.Board, d.Project, d.BoardPaths = c.store, c.stderr, c.frame.board, c.frame.project, paths
 	d.HerdrEnv, d.Bound, d.When = getenv(handoverHerdrEnv), handoverBound(getenv), now.Format(handoverWhen)
-	line, err := handover.Report(d, c.args)
+	d.CopyStore = recordStore(c).CopyTo
+	lines, err := handover.Report(d, c.args)
 	if err != nil {
 		return handoverFail(c, err)
 	}
-	if _, err := fmt.Fprintln(c.stdout, line); err != nil {
+	if _, err := fmt.Fprintln(c.stdout, lines); err != nil {
 		return handoverFail(c, err)
 	}
 	return 0

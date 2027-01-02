@@ -476,6 +476,41 @@ func TestCopyTree(t *testing.T) {
 	}
 }
 
+// If CopyTree copied the store, its journal or its lock as a plain file, or told the user to copy one by hand,
+// this goes red. So it does if a store moved aside as damaged, a file of the same name further down or one in
+// the memory folder left the skipped list, where that advice is right.
+func TestCopyTreeLeavesTheStoreOut(t *testing.T) {
+	src := t.TempDir()
+	if err := os.Mkdir(filepath.Join(src, "lead"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"events.tsv", "store.db", "store.db-journal", "store.lock", "store.db.damaged-20270102T030405Z", "lead/store.db"} {
+		if err := os.WriteFile(filepath.Join(src, name), []byte("x\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for machine, want := range map[bool][]string{
+		true:  {"store.db.damaged-20270102T030405Z", "lead/store.db"},
+		false: {"store.db", "store.db-journal", "store.db.damaged-20270102T030405Z", "store.lock", "lead/store.db"},
+	} {
+		out := filepath.Join(t.TempDir(), "out")
+		_, skipped, err := CopyTree(store.Files{}, Copy{Src: src, Dest: out, Label: SwarmLabel, Keep: Allowlist{Entries: Keep}, Machine: machine})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, s := range skipped {
+			got = append(got, strings.TrimPrefix(s.Path, SwarmLabel+"/"))
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("machine %v: CopyTree skipped %q, want %q", machine, got, want)
+		}
+		if left := listCopy(t, out); len(left) != 1 || left[0].Path != "events.tsv" {
+			t.Errorf("machine %v: CopyTree copied %+v, want events.tsv alone", machine, left)
+		}
+	}
+}
+
 // If a KEEP entry took notified.tsv, a new machine would count as shown what only the old one's desktop
 // showed, and its user would not hear of it: this goes red.
 func TestCopyTreeLeavesNotifiedBehind(t *testing.T) {

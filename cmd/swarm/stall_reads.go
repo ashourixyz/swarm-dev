@@ -8,10 +8,16 @@ package main
 //   - _wait-activity <name> <target> <since> is its Activity, for a caller outside the wait.
 // stallReadsDeps fills stall.Stalled, and stallReadsHeld stall.Held, from the frame and the adapters,
 // each herdr, gh and git call under the wait's bound for it.
+//
+// Those reads give nothing for one that failed. stallReadsKeep is the same reads for swarm.sh work, which
+// says why instead.
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -21,11 +27,13 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
 	"github.com/redscaresu/swarm-dev/internal/agentnames"
 	"github.com/redscaresu/swarm-dev/internal/base"
+	"github.com/redscaresu/swarm-dev/internal/bgtasks"
 	"github.com/redscaresu/swarm-dev/internal/boardstate"
 	"github.com/redscaresu/swarm-dev/internal/clock"
 	"github.com/redscaresu/swarm-dev/internal/events"
 	"github.com/redscaresu/swarm-dev/internal/frontmatter"
 	"github.com/redscaresu/swarm-dev/internal/iface"
+	"github.com/redscaresu/swarm-dev/internal/report"
 	"github.com/redscaresu/swarm-dev/internal/sessions"
 	"github.com/redscaresu/swarm-dev/internal/stall"
 )
@@ -231,4 +239,156 @@ func stallReadsPrint(c *call, line string) int {
 		return c.die(1, "cannot write the stall reads: "+err.Error())
 	}
 	return 0
+}
+
+// stallReadsKept is stallReadsDeps' reads of a builder with each error they drop kept. It logs no incident.
+type stallReadsKept struct {
+	stalled  stall.Stalled
+	held     stall.Held
+	sessions sessions.Sessions
+	log      string // agents.tsv
+	// files is why a file of the last session read, or of a task of its, could not be read, and pane why
+	// herdr or ps did not answer about the pane.
+	files, pane *[]error
+}
+
+// stallReadsKeep is stallReadsDeps and stallReadsHeld over c and rw, with the errors kept. Its error is theirs.
+func stallReadsKeep(c *call, rw stallReadsIO) (stallReadsKept, error) {
+	k := stallReadsKept{log: c.frame.agentsLog, files: &[]error{}, pane: &[]error{}}
+	kc := *c
+	kc.store = stallReadsStore{Store: c.store, errs: k.files}
+	rw.herdr = &stallReadsPane{stallReadsHerdr: rw.herdr, errs: k.pane, tasks: k.files}
+	var err error
+	if k.held, _, err = stallReadsHeld(&kc, rw); err != nil {
+		return k, err
+	}
+	if k.stalled, err = stallReadsDeps(&kc, rw); err != nil {
+		return k, err
+	}
+	k.sessions = sessions.Sessions{Store: kc.store, Projects: c.frame.claudeProjects}
+	k.stalled.SignHeld = func(string, string, string) bool { return false } // the real one can log an incident
+	lines := k.stalled.Session
+	k.stalled.Session = func(name string) []string {
+		got := lines(name)
+		if _, err := bgtasks.Scan(got); err != nil { // Reads takes such a log as one with no task
+			*k.files = append(*k.files, err)
+		}
+		return got
+	}
+	return k, nil
+}
+
+// session is the newest own work in name's session, the zero time with no session or no work in it.
+func (k stallReadsKept) session(name string) (time.Time, error) {
+	*k.files = nil
+	at, found := k.stalled.Newest(name)
+	sid := k.sessions.SessionID(k.log, name)
+	if sid != "" && len(*k.files) == 0 && (report.Logs{Store: k.sessions.Store}).SessionLog(k.sessions.Projects, sid, "") == "" {
+		return time.Time{}, errors.New("no log of its session " + sid + " is under " + k.sessions.Projects)
+	}
+	if !found {
+		return time.Time{}, errors.Join(*k.files...)
+	}
+	return time.Unix(at, 0), errors.Join(*k.files...)
+}
+
+// running is whether pane runs a test suite and whether name's session has a live background task (Reads),
+// each with why it is not known. With no pane, herdr is not asked.
+func (k stallReadsKept) running(name, pane string) (test, bg bool, testErr, bgErr error) {
+	*k.files, *k.pane = nil, nil
+	got := " " + k.stalled.Reads(name, pane) + " "
+	return strings.Contains(got, " test=1 "), strings.Contains(got, " bg=1 "), errors.Join(*k.pane...), errors.Join(*k.files...)
+}
+
+// stallReadsStore keeps in errs each error of a session's reads but a file that is not there.
+type stallReadsStore struct {
+	iface.Store
+	errs *[]error
+}
+
+func (s stallReadsStore) keep(err error) {
+	again := func(e error) bool { return e.Error() == err.Error() } // a log is read for its work and for its tasks
+	if err != nil && !errors.Is(err, fs.ErrNotExist) && !slices.ContainsFunc(*s.errs, again) {
+		*s.errs = append(*s.errs, err)
+	}
+}
+
+// ReadFile is the store's, its error kept.
+func (s stallReadsStore) ReadFile(path string) ([]byte, error) {
+	b, err := s.Store.ReadFile(path)
+	s.keep(err)
+	return b, err
+}
+
+// Glob is the store's, which takes a folder it cannot list as an empty one: that error is kept.
+func (s stallReadsStore) Glob(dir, pattern string) ([]string, error) {
+	listed := dir // the folder pattern's first wildcard is in
+	for level, rest, more := strings.Cut(pattern, "/"); more && !strings.ContainsAny(level, `*?[\`); level, rest, more = strings.Cut(rest, "/") {
+		listed += "/" + level
+	}
+	_, err := s.Store.ReadDir(listed)
+	s.keep(err)
+	return s.Store.Glob(dir, pattern)
+}
+
+// ReadTail is the store's, its error kept.
+func (s stallReadsStore) ReadTail(path string, n int64) ([]byte, int64, error) {
+	b, size, err := s.Store.ReadTail(path, n)
+	s.keep(err)
+	return b, size, err
+}
+
+// stallReadsPane keeps in errs why a pane's reads failed and in tasks why a background task's did, and runs
+// ps once for every pane it is asked about.
+type stallReadsPane struct {
+	stallReadsHerdr
+	errs  *[]error
+	tasks *[]error
+	ps    string
+	psErr error
+	psRan bool
+}
+
+// ProcessInfo is herdr's. An answer that names no shell is an error too, as no test run can be seen in it.
+func (p *stallReadsPane) ProcessInfo(pane string, bound time.Duration) iface.HerdrCall {
+	if pane == "" {
+		return iface.HerdrCall{}
+	}
+	got := p.stallReadsHerdr.ProcessInfo(pane, bound)
+	var info struct {
+		Result struct {
+			Info struct {
+				Shell any `json:"shell_pid"`
+			} `json:"process_info"`
+		} `json:"result"`
+	}
+	switch {
+	case got.Err != nil:
+		*p.errs = append(*p.errs, errors.New("herdr pane process-info: "+got.Err.Error()))
+	case json.Unmarshal([]byte(got.Stdout), &info) != nil || info.Result.Info.Shell == nil:
+		*p.errs = append(*p.errs, errors.New("herdr pane process-info named no shell"))
+	}
+	return got
+}
+
+// FileHeld is herdr's, but a file it cannot tell about is not held: Reads would count that task as running
+// now, and here its error says so instead.
+func (p *stallReadsPane) FileHeld(path string, bound time.Duration) (bool, error) {
+	held, err := p.stallReadsHerdr.FileHeld(path, bound)
+	if err != nil {
+		*p.tasks = append(*p.tasks, errors.New("whether a task still runs: "+err.Error()))
+	}
+	return held && err == nil, nil
+}
+
+// Processes is ps's list, which the first call reads.
+func (p *stallReadsPane) Processes(columns string, bound time.Duration) (string, error) {
+	if !p.psRan {
+		p.psRan = true
+		p.ps, p.psErr = p.stallReadsHerdr.Processes(columns, bound)
+	}
+	if p.psErr != nil {
+		*p.errs = append(*p.errs, errors.New("ps: "+p.psErr.Error()))
+	}
+	return p.ps, p.psErr
 }
