@@ -200,6 +200,7 @@ Watching:
 - `swarm.sh where <agent>`, `swarm.sh swarms`: where an agent is, and every swarm on this machine.
 - `swarm.sh tidy [--yes]`: close empty panes, retired agents' panes and done agents' panes whose story or epic left the board, and remove the worktrees whose story left the board and that hold nothing uncommitted or unpushed ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy [--yes]` also removes a board or release worktree, and its local branch, once its PR ended at the worktree's HEAD; a plan, scope or stage PR must have merged ([reference-lead.md](docs/reference-lead.md#commands)).
+- `swarm.sh tidy --yes` also removes a store that was moved aside as damaged, with its journal and its note, once 30 days have passed since the time in its name ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy --board`: list stale stories and epics for the lead to go through with the user, changing nothing ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy --delete-origin`: the user or the lead types it, never the drive, to delete each `board/*` and `release/v*` branch on origin whose PR merged or closed at its tip and that no open PR is stacked on ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy --stop-old-lead`: the user or the lead types it, never the drive, to send TERM to each `wait --lead` and `watch` still running under a superseded lead; a running merge is left alone ([reference-lead.md](docs/reference-lead.md#commands)).
