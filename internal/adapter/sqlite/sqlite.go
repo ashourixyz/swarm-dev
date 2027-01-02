@@ -39,6 +39,7 @@ type Record struct {
 	Files   iface.Store   // reads files, such as whether the store is there
 	Wait    time.Duration // how long a connection waits for a lock; 0 is lockWait
 	Notices io.Writer     // gets a line for the user when a call changes more than it was asked to
+	Release string        // this binary's release, x.y.z; a write that changes the tables fails without it
 	steps   fs.FS         // holds stepsDir; nil is stepsBuiltIn, and a test gives its own
 }
 
@@ -137,7 +138,7 @@ func (r Record) write(do func(*sql.Conn) error) error {
 		if err := r.writeLocked(conn, "BEGIN IMMEDIATE"); err != nil {
 			return err
 		}
-		from, err := stepsRun(conn, steps)
+		from, err := stepsRun(conn, steps, r.Release)
 		if err != nil {
 			return err
 		}
