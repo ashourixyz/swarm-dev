@@ -2151,7 +2151,28 @@ It prints `need: <line>` for each new thing that needs a person, which ends the 
 Each step is logged in events.tsv as `drive <form> ok|failed` ([reference-logs.md](reference-logs.md)).
 
 **`swarm.sh work`**
-List each story and epic on the board that is not done, `later`, `draft` and `split` ones included, the longest quiet first.
+First list what the user asked for, from the project's store (`.swarm/store.db`), then the board's work.
+Every request in the store has a row, with the line the lead recorded at its end:
+
+`request 3: owner lead, points to story add-cart; recorded 2 d ago (2026-12-30T09:12:40Z), last moved 3 h ago (2027-01-01T10:02:11Z commit on its branch): Let a shopper add an item to the cart`
+
+- The open ones come first, the longest quiet first. A request for work with no end says `standing` after its owner.
+- One that points to a story or an epic that is open on the board takes that item's last movement, from the item's row below.
+- Any other was `last touched then`, when it was recorded. One whose story or epic is no longer open on the board says that too.
+- The ended ones follow, the longest ago first, each `done` or `dropped` with the date.
+
+The owner of a request is always the lead, so a list under the requests gives each session that led over the last 30 days, and from when to when, from the lead file (`.swarm/lead/leads.tsv`).
+A session that led before then counts from 30 days ago, and one that took the lead back has a row for each time.
+The last row gives the time of the file's first row, and says that who led before it is not known.
+A machine that took a handover starts a new lead file, so there the list starts after the handover.
+A lead file that cannot be read gives `not known: <why>`, and with no lead recorded the list says so.
+
+With no store or no request, the part is `no request is recorded`, with no list under it.
+A store that is damaged, locked or written by a newer version gives `the requests cannot be read: <why>`.
+Neither changes the exit.
+With `SWARM_AGENT` or `SWARM_GH_CALLER` set, as in every agent's pane, `work` reads neither file and prints none of this, not even that the store cannot be read.
+
+Then list each story and epic on the board that is not done, `later`, `draft` and `split` ones included, the longest quiet first.
 A row gives the owner, what the item waits on, and when it last moved, as an age, a UTC time and the event:
 
 `story add-cart: owner builder, waits on builder: add-cart; last moved 3 h ago (2027-01-01T10:02:11Z, commit on its branch)`

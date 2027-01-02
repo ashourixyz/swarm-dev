@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -301,6 +302,29 @@ func TestMatchesWholeIDsAndPids(t *testing.T) {
 	}
 	if got, ok := StartOf("    4\n", 4); ok {
 		t.Errorf("StartOf a row with no start = %q, want none", got)
+	}
+}
+
+// If Led gave the last lead alone, moved a lead's start on a row that only resumes it, gave a term to a claim
+// that Replay ignores, kept one that ended by since, or gave a time before since, this goes red.
+func TestLed(t *testing.T) {
+	row := func(kind, session string, at int) Row {
+		return Row{Kind: kind, Session: session, Pid: 1, Start: leadfileTestStart, At: leadfileTestAt(at)}
+	}
+	rows := []Row{row(KindClaim, "a", 1), row(KindClaim, "a", 2), row(KindClaim, "b", 5), row(KindClaim, "a", 6),
+		row(KindTakeBack, "a", 8), row(KindClaim, "c", 9)}
+	for since, want := range map[int][]Term{
+		0:  {{"a", leadfileTestAt(1), leadfileTestAt(5)}, {"b", leadfileTestAt(5), leadfileTestAt(8)}, {"a", leadfileTestAt(8), leadfileTestAt(9)}, {"c", leadfileTestAt(9), time.Time{}}},
+		5:  {{"b", leadfileTestAt(5), leadfileTestAt(8)}, {"a", leadfileTestAt(8), leadfileTestAt(9)}, {"c", leadfileTestAt(9), time.Time{}}},
+		7:  {{"b", leadfileTestAt(7), leadfileTestAt(8)}, {"a", leadfileTestAt(8), leadfileTestAt(9)}, {"c", leadfileTestAt(9), time.Time{}}},
+		30: {{"c", leadfileTestAt(30), time.Time{}}},
+	} {
+		if got := Led(rows, leadfileTestAt(since)); !slices.Equal(got, want) {
+			t.Errorf("Led since minute %d = %v\nwant %v", since, got, want)
+		}
+	}
+	if got := Led(nil, leadfileTestAt(0)); got != nil {
+		t.Errorf("Led of no rows = %v, want none", got)
 	}
 }
 
