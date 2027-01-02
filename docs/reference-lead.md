@@ -130,6 +130,22 @@ A background session still claims when no lead is recorded, stays the lead when 
 With no `CLAUDE_PID` it cannot be told from any other session, so it claims as one; a `ps` read that fails does the same, with one line on stderr.
 A file with a row it cannot read records no lead: `swarm.sh lead` warns on stderr naming the line, prints `lead: the lead file cannot be read, so no lead is recorded, exit: move .swarm/lead/leads.tsv aside, and the next swarm.sh lead starts it again` and exits 0, so it never blocks a restart.
 
+**`next` names each open request of the user's above every other line.**
+The project's store (`.swarm/store.db`) holds what the user asked for, and the lead owns each request, whichever session leads.
+In any session but a superseded one, `swarm.sh next` reads the store before its front lines and prints one line for each open request, by id:
+
+- `request <id> is open (<age>), exit: carry on with it, or tell the user where it stands; swarm.sh work prints its words`
+- `request <id> is open (standing, <age>), exit: ...`: the same for work with no end, such as what stays on the lead's loop.
+- `requests could not be read (<why>), exit: swarm.sh doctor`: the store is damaged, locked or a newer version's, so a request may be open that `next` cannot name.
+
+`<age>` is how long ago the request was recorded, such as `12 min`, `3 h` or `2 d`.
+It is `age not known` for a time that is still to come.
+No line ever holds a request's words.
+With no store, or no open request, `next` prints none of these.
+A request that is done or dropped is not named.
+Only `next` prints them, on stdout; `_step`, the lead's Stop hook and the drive never do.
+They change neither `next`'s other lines nor its exit, and the read writes nothing and asks GitHub nothing.
+
 **`next` prints its front lines first.**
 Before its step, and before any read of herdr or gh, `swarm.sh next` reads the board, its board state and the tab records in `.swarm/state`, and prints these lines, so no time limit on a later read can cut them:
 
@@ -194,7 +210,7 @@ The front lines are worked out before `next` starts conductors for ready work, s
 
 In a session that the lead file (`.swarm/lead/leads.tsv`) marks superseded, `next` prints only `superseded: another lead took over at <time>, exit: end this session` and exits 0.
 `<time>` is when the row that superseded it was written, in UTC.
-It prints no front lines, no step and no `no-wait:` line, starts no conductor and reads nothing else.
+It prints no request line, no front lines, no step and no `no-wait:` line, starts no conductor and reads nothing else.
 A session is its `CLAUDE_CODE_SESSION_ID` and its `CLAUDE_PID` with that process's start: an id the file marks superseded is still the lead when its `CLAUDE_PID` and start are the current lead row's, as after a `/clear`.
 `next` reads ps for that only when the id is marked, so with no id, no lead file or an id not marked it starts no process and prints what it printed before.
 When that `ps` read fails or takes over 5 seconds, a session whose `CLAUDE_PID` is the lead row's pid is still the lead; `board-pr`, `finish`, `drop` and `merge` read it the same way.
@@ -2035,6 +2051,14 @@ A removal that fails is a warning on stderr, and the exit code stays the same.
 Like the rest of `tidy --yes` it needs herdr, so outside herdr these files stay.
 Plain `tidy` leaves them and does not list them.
 
+Next, `tidy --yes` removes each of the user's requests in the store that was done or dropped 30 days or longer ago.
+It counts from when the request ended, so an open one stays, however old it is.
+It prints `requests: removed <n> that ended 30 days ago or more`, and nothing when none was due.
+The store overwrites what it deletes, so a removed request's words cannot be read from its file.
+A failure, such as a store that is locked or damaged, is a warning on stderr, and the exit code stays the same.
+It leaves a damaged store where it is, and removes nothing from it.
+It makes no store, and plain `tidy` removes no request.
+
 In swarm-dev's own repo, `tidy --yes` ends by trimming Go's build cache once it is over `go_cache_gb`, or while under 10 GB of disk is free ([reference-models.md § Settings](reference-models.md#settings)).
 It prints `go cache: ` with what it freed and logs a `go-cache-trim` line, or prints nothing when there was no cause to trim.
 Plain `tidy`, and `tidy --yes` in any other project, leave the cache alone.
@@ -2210,7 +2234,28 @@ It prints `need: <line>` for each new thing that needs a person, which ends the 
 Each step is logged in events.tsv as `drive <form> ok|failed` ([reference-logs.md](reference-logs.md)).
 
 **`swarm.sh work`**
-List each story and epic on the board that is not done, `later`, `draft` and `split` ones included, the longest quiet first.
+First list what the user asked for, from the project's store (`.swarm/store.db`), then the board's work.
+Every request in the store has a row, with the line the lead recorded at its end:
+
+`request 3: owner lead, points to story add-cart; recorded 2 d ago (2026-12-30T09:12:40Z), last moved 3 h ago (2027-01-01T10:02:11Z commit on its branch): Let a shopper add an item to the cart`
+
+- The open ones come first, the longest quiet first. A request for work with no end says `standing` after its owner.
+- One that points to a story or an epic that is open on the board takes that item's last movement, from the item's row below.
+- Any other was `last touched then`, when it was recorded. One whose story or epic is no longer open on the board says that too.
+- The ended ones follow, the longest ago first, each `done` or `dropped` with the date.
+
+The owner of a request is always the lead, so a list under the requests gives each session that led over the last 30 days, and from when to when, from the lead file (`.swarm/lead/leads.tsv`).
+A session that led before then counts from 30 days ago, and one that took the lead back has a row for each time.
+The last row gives the time of the file's first row, and says that who led before it is not known.
+A machine that took a handover starts a new lead file, so there the list starts after the handover.
+A lead file that cannot be read gives `not known: <why>`, and with no lead recorded the list says so.
+
+With no store or no request, the part is `no request is recorded`, with no list under it.
+A store that is damaged, locked or written by a newer version gives `the requests cannot be read: <why>`.
+Neither changes the exit.
+With `SWARM_AGENT` or `SWARM_GH_CALLER` set, as in every agent's pane, `work` reads neither file and prints none of this, not even that the store cannot be read.
+
+Then list each story and epic on the board that is not done, `later`, `draft` and `split` ones included, the longest quiet first.
 A row gives the owner, what the item waits on, and when it last moved, as an age, a UTC time and the event:
 
 `story add-cart: owner builder, waits on builder: add-cart; last moved 3 h ago (2027-01-01T10:02:11Z, commit on its branch)`

@@ -72,6 +72,9 @@ func (r Record) Requests() (all []requests.Request, err error) {
 	return all, nil
 }
 
+// errRequestsRow is the error of a row whose columns hold what no request does, as in a damaged store.
+var errRequestsRow = errors.New("a row of its requests cannot be read")
+
 // requestsRows is every row of the table requests.
 func requestsRows(conn *sql.Conn) (all []requests.Request, err error) {
 	rows, err := conn.QueryContext(context.Background(), "SELECT id, line, owner, standing, opened, points, points_to, pointed, ended, end FROM requests ORDER BY id")
@@ -84,7 +87,7 @@ func requestsRows(conn *sql.Conn) (all []requests.Request, err error) {
 		var opened, pointed, ended sql.NullInt64
 		var points, pointsTo, end sql.NullString
 		if err := rows.Scan(&q.ID, &q.Line, &q.Owner, &q.Standing, &opened, &points, &pointsTo, &pointed, &ended, &end); err != nil {
-			return nil, err
+			return nil, errRequestsRow // never err, which quotes the value, and that can be the words of a request
 		}
 		q.Opened, q.Pointed, q.Ended = requestsTime(opened), requestsTime(pointed), requestsTime(ended)
 		q.Points, q.PointsTo, q.End = requests.Kind(points.String), pointsTo.String, requests.End(end.String)
@@ -113,7 +116,7 @@ func (r Record) RequestEnd(q requests.Request, end requests.End, at time.Time) e
 }
 
 // requestsChange runs statement, an UPDATE or a DELETE with no WHERE, on the row of q, a request as it was
-// read. Every change to a request goes through it. It matches what q was and not its id alone: another
+// read. Every change to one request goes through it. It matches what q was and not its id alone: another
 // process may have changed the request since, or a repair may have given its id to another, which can even be
 // of the same millisecond. With open it matches an open request only. When it did not change one row it stores nothing and gives requestsChanged.
 func (r Record) requestsChange(q requests.Request, open bool, statement string, args ...any) error {
