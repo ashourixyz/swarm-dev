@@ -39,6 +39,7 @@ type Record struct {
 	Files   iface.Store   // reads files, such as whether the store is there
 	Wait    time.Duration // how long a connection waits for a lock; 0 is lockWait
 	Notices io.Writer     // gets a line for the user when a call changes more than it was asked to
+	Release string        // this binary's release, x.y.z; a write that changes the tables fails without it
 	steps   fs.FS         // holds stepsDir; nil is stepsBuiltIn, and a test gives its own
 }
 
@@ -120,6 +121,7 @@ func (r Record) read(do func(*sql.Conn) error) (there bool, err error) {
 // write runs do in one transaction on a connection to the store, which it makes when there is none.
 // The transaction first brings the store's tables up to this binary's steps, so the tables and do's rows
 // land together or not at all, and a store it moved on from an older number gets a line in Notices.
+// A store that a later build wrote gives a *ReleaseError.
 // An error from do stores nothing, and is returned as it is: SQLite rolls back a transaction that is
 // still open when its connection closes. A lock that is not free in time gives iface.ErrRecordBusy.
 func (r Record) write(do func(*sql.Conn) error) error {
@@ -136,7 +138,7 @@ func (r Record) write(do func(*sql.Conn) error) error {
 		if err := r.writeLocked(conn, "BEGIN IMMEDIATE"); err != nil {
 			return err
 		}
-		from, err := stepsRun(conn, steps)
+		from, err := stepsRun(conn, steps, r.Release)
 		if err != nil {
 			return err
 		}
