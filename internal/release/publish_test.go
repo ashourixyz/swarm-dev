@@ -138,7 +138,7 @@ func publishLists(out string, ok bool) func() (string, bool) {
 	return func() (string, bool) { return out, ok }
 }
 
-// publishContract is what the real scripts/build.sh --list prints, and the nine files it names.
+// publishContract is what the real scripts/build.sh --list prints, and the ten files it names.
 func publishContract(t *testing.T) (list string, files []string) {
 	t.Helper()
 	b, err := store.Files{}.ReleaseContract(publishRoot, publishListMax)
@@ -149,12 +149,12 @@ func publishContract(t *testing.T) (list string, files []string) {
 		switch f := strings.Split(line, "\t"); f[0] {
 		case "asset":
 			files = append(files, f[2])
-		case "checksums":
+		case "checksums", "licences":
 			files = append(files, f[1])
 		}
 	}
-	if len(files) != 9 || files[8] != "SHA256SUMS" {
-		t.Fatalf("build.sh --list names %q; want nine files, SHA256SUMS last", files)
+	if len(files) != 10 || files[8] != "SHA256SUMS" || files[9] != "THIRD-PARTY-LICENSES" {
+		t.Fatalf("build.sh --list names %q; want ten files, SHA256SUMS and THIRD-PARTY-LICENSES last", files)
 	}
 	return string(b), files
 }
@@ -258,7 +258,7 @@ func publishReadCases() []publishCase {
 	}
 }
 
-// publishStateCases are the tag's and the releases' states. files are the contract's nine.
+// publishStateCases are the tag's and the releases' states. files are the contract's ten.
 func publishStateCases(files []string) []publishCase {
 	const twoMore = ", and plan cannot tell which to finish"
 	tagged := func(name, steps, line string, releases ...string) publishCase {
@@ -270,6 +270,11 @@ func publishStateCases(files []string) []publishCase {
 	}
 	at := func(c publishCase, status string) publishCase { c.gh[publishCmpPath] = publishStatus(status); return c }
 	lists := func(c publishCase, out string, ok bool) publishCase { c.list = publishLists(out, ok); return c }
+	// but is the published release without the file named, and with more in its place.
+	but := func(name string, more ...string) string {
+		kept := slices.DeleteFunc(slices.Clone(files), func(f string) bool { return f == name })
+		return publishRel("v1.1.0", false, publishBump, append(kept, more...)...)
+	}
 	all := publishRel("v1.1.0", false, publishBump, files...)
 	two := publishRel("v1.1.0", true, publishBump, files[:2]...)
 	const (
@@ -287,12 +292,14 @@ func publishStateCases(files []string) []publishCase {
 			line: "the tag v1.1.0 is on ba5e000, not b00b000: that version was released from another commit"},
 		tagged("the tag with no release", "", "the tag v1.1.0 is at b00b000 with no published release (no release"+publishNoSuch),
 		tagged("the tag with only a draft", "", "the tag v1.1.0 is at b00b000 with no published release (a draft"+publishNoSuch, two),
-		tagged("published with all nine files, the branch behind", "move", whole+publishBehind, all),
-		at(tagged("published with all nine files, the branch at the commit", "none", whole+publishAtIt, all), "identical"),
-		at(tagged("published with all nine files, the branch past it", "none", whole+publishPast, all), "behind"),
-		tagged("published with a file missing", "", publishLacks+"SHA256SUMS"+publishNoWrite, publishRel("v1.1.0", false, publishBump, files[:8]...)),
-		tagged("published with a file not uploaded", "", publishLacks+"SHA256SUMS"+publishNoWrite,
-			publishRel("v1.1.0", false, publishBump, append(slices.Clone(files[:8]), "SHA256SUMS:open")...)),
+		tagged("published with all ten files, the branch behind", "move", whole+publishBehind, all),
+		at(tagged("published with all ten files, the branch at the commit", "none", whole+publishAtIt, all), "identical"),
+		at(tagged("published with all ten files, the branch past it", "none", whole+publishPast, all), "behind"),
+		tagged("published with no checksum file", "", publishLacks+"SHA256SUMS"+publishNoWrite, but("SHA256SUMS")),
+		tagged("published with the checksum file not uploaded", "", publishLacks+"SHA256SUMS"+publishNoWrite, but("SHA256SUMS", "SHA256SUMS:open")),
+		tagged("published with no licences file", "", publishLacks+"THIRD-PARTY-LICENSES"+publishNoWrite, but("THIRD-PARTY-LICENSES")),
+		tagged("published with the licences file not uploaded", "", publishLacks+"THIRD-PARTY-LICENSES"+publishNoWrite,
+			but("THIRD-PARTY-LICENSES", "THIRD-PARTY-LICENSES:open")),
 		tagged("published with assets it cannot read", "", "cannot read the files of v1.1.0's release", `{"tag_name": "v1.1.0", "draft": false, "assets": "x"}`),
 		lists(tagged("build.sh --list failing", "", publishBuild+" --list failed", all), "", false),
 		lists(tagged("build.sh --list naming no asset", "", publishBuild+" --list has no asset line", all), "checksums\tSHA256SUMS\tsha256\n", true),

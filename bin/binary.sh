@@ -16,8 +16,8 @@
 # A stop is one `binary: ` line on stderr that says what to do, then Go's error when a build failed.
 
 BINARY_REPO=ashourixyz/swarm-dev
-# The release's files, <program>-<os>-<arch> and the checksum file, and their signer. scripts/build.sh --list names
-# them too, and internal/starter's tests hold the two equal.
+# The release's files that a copy takes, <program>-<os>-<arch> and the checksum file, and their signer.
+# scripts/build.sh --list names them too, and internal/starter's tests hold the two equal.
 BINARY_BUILD_PATH=swarm
 BINARY_SHIM_NAME=ghshim
 BINARY_SUMS=SHA256SUMS

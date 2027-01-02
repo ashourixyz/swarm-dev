@@ -1,0 +1,2 @@
+safe: it kills the process group it leads, and the test starts it leading none. Its worker is no process, so it ends at once
+args: 999999

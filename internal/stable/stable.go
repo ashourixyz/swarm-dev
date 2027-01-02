@@ -110,6 +110,7 @@ const (
 	MissDraft          MissKind = "draft"             // the release is a draft
 	MissAsset          MissKind = "asset-missing"     // the release has no asset of a name the contract gives a binary
 	MissChecksums      MissKind = "checksums-missing" // the release has no checksum file
+	MissLicences       MissKind = "licences-missing"  // the release has no licences file
 	MissNotUploaded    MissKind = "not-uploaded"      // an asset's state is not uploaded
 	MissNoDigest       MissKind = "no-digest"         // the release gives no digest for an asset
 	MissUnread         MissKind = "unread"            // no download of a binary was given
@@ -176,6 +177,7 @@ func Before(f Facts) ([]Miss, []string, error) {
 		j.miss(MissDraft, "the release of "+f.Tag+" is a draft")
 	}
 	j.checksums()
+	j.uploaded(f.Contract.Licences, MissLicences, "the licences file the contract names")
 	for _, a := range f.Contract.Assets {
 		j.binary(a)
 	}
@@ -329,8 +331,8 @@ func stableCheckFacts(f Facts) error {
 	return nil
 }
 
-// stableCheckContract refuses a contract with no asset, a name that is empty, or no checksum file or
-// signer: with nothing to check, every asset rule would pass.
+// stableCheckContract refuses a contract with no asset, a name that is empty, or no checksum file,
+// licences file or signer: with nothing to check, every asset rule would pass.
 func stableCheckContract(c Contract) error {
 	if len(c.Assets) == 0 {
 		return stableRefuse("the contract", "names no asset")
@@ -342,6 +344,9 @@ func stableCheckContract(c Contract) error {
 	}
 	if c.Checksums == "" {
 		return stableRefuse("the contract", "names no checksum file")
+	}
+	if c.Licences == "" {
+		return stableRefuse("the contract", "names no licences file")
 	}
 	if c.Signer == "" {
 		return stableRefuse("the contract", "names no signer")

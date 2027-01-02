@@ -40,7 +40,7 @@ jobs:
       checks: read     # the gate reads main's check runs for a release PR
       statuses: read   # and its commit statuses
     env:
-      # Bumped by hand: dependabot watches only github-actions (.github/dependabot.yml). The sha256 is
+      # Bumped by hand: dependabot watches the actions and the Go driver, not this (.github/dependabot.yml). The sha256 is
       # the release's staticcheck_linux_amd64.tar.gz.sha256 asset, checked against the tarball itself.
       STATICCHECK_VERSION: 2026.2.2
       STATICCHECK_SHA256: 14c081e0f0d05b5a4d4c53fd3d357d4a5af9d20501465fefc9024ee828d3aa5c
@@ -134,11 +134,12 @@ jobs:
           fi
       - name: The build contract (scripts/build.sh and its --list)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.gate.outputs.board_only != 'true' }}
-        # dist/ holds each asset --list names and its checksums file, nothing else, and the sums hold.
+        # dist/ holds each asset --list names, its checksums file and its licences file, none of them empty, and
+        # nothing else, and the sums hold.
         run: |
           scripts/build.sh
-          want="$(scripts/build.sh --list | awk -F '\t' '$1 == "asset" { print $3 } $1 == "checksums" { print $2 }' | sort)"
-          got="$(ls -A dist | sort)"
+          want="$(scripts/build.sh --list | awk -F '\t' '$1 == "asset" { print $3 } $1 == "checksums" || $1 == "licences" { print $2 }' | sort)"
+          got="$(find dist -mindepth 1 -maxdepth 1 \( -empty -printf '%f (empty)\n' -o -printf '%f\n' \) | sort)"
           if [ "${got}" != "${want}" ]; then
             echo "::error::dist/ does not hold exactly what scripts/build.sh --list names"
             diff <(echo "${want}") <(echo "${got}") || true

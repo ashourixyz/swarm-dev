@@ -16,10 +16,13 @@ import (
 // epicWait is the lock wait the epic states, in ms, as PRAGMA busy_timeout gives it.
 const epicWait = 5000
 
+// testRelease is the release a test's Record writes as.
+const testRelease = "0.57.0"
+
 // testRecord is the Record of a project in the folder name, whose .swarm/ is there and holds no store.
 func testRecord(t *testing.T, name string) Record {
 	t.Helper()
-	r := Record{Project: filepath.Join(t.TempDir(), name), Files: store.Files{}}
+	r := Record{Project: filepath.Join(t.TempDir(), name), Files: store.Files{}, Release: testRelease}
 	if err := os.MkdirAll(filepath.Dir(filepath.Join(r.Project, File)), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -91,6 +94,8 @@ func TestRecordKeepsARow(t *testing.T) {
 	if number, there, err := r.Tables(); number != 0 || !there || err != nil {
 		t.Errorf("Tables gives %d, %v, %v; want 0, true and no error", number, there, err)
 	}
+	r.Wait = 20 * time.Millisecond
+	testWaits(t, r, 20)
 	if err := r.write(func(conn *sql.Conn) error {
 		_, err := conn.ExecContext(context.Background(), "PRAGMA user_version = 3")
 		return err
@@ -100,8 +105,6 @@ func TestRecordKeepsARow(t *testing.T) {
 	if number, there, err := r.Tables(); number != 3 || !there || err != nil {
 		t.Errorf("Tables gives %d, %v, %v; want 3, true and no error", number, there, err)
 	}
-	r.Wait = 20 * time.Millisecond
-	testWaits(t, r, 20)
 }
 
 // If Tables said a project with no store has one, or made the store, this goes red.
