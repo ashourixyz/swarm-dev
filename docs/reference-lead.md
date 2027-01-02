@@ -1237,7 +1237,8 @@ A write that finds `.swarm/store.db` damaged renames it to `.swarm/store.db.dama
 It leaves the note `.swarm/inbox/to-lead-store-<UTC time>.md`, with the same time in its name.
 The note's first line gives the new name and what SQLite says is wrong, and never quotes what was stored.
 What was stored is in the renamed file, and not in the store made next.
-The note is written before the file moves: when the file it names is missing, the repair was cut short, and a later note holds in its place.
+The note is written before the file moves: when the file it names is missing within 30 days, the repair was cut short, and a later note holds in its place.
+[`swarm.sh tidy --yes`](#commands), which needs herdr, removes the renamed file, its journal and the note once 30 days have passed since the time in the name.
 No command writes to the store yet, so none leaves this note.
 
 **A failed step-up wakes the lead too, through a marker file.** A marker is
@@ -1965,6 +1966,15 @@ It leaves a branch that moved since the check, and prints `could not delete bran
 After that, `swarm.sh board-pr done <name>` still deletes `board/<name>` on origin, and refuses, changing nothing, when origin has none either.
 Every other local branch stays, and so do the branches on origin and the worktrees of a story's other repo (`repo:`).
 Run it when nothing is starting: a pane whose agent is still starting looks empty.
+
+After the worktrees, `tidy --yes` removes each store that was moved aside as damaged (`.swarm/store.db.damaged-<UTC time>`) 30 days or longer ago, with its journal and the lead's note of it.
+The lead's drive runs `tidy --yes` every `tidy_minutes`, so this happens unasked: take what you need from the file before then.
+The age comes from the time in the name, never from the file's own time.
+Only a name that a repair makes counts, so a file you renamed by hand stays.
+It prints `store: removed <name>, moved aside <n> days ago` for the journal and for the store.
+A removal that fails is a warning on stderr, and the exit code stays the same.
+Like the rest of `tidy --yes` it needs herdr, so outside herdr these files stay.
+Plain `tidy` leaves them and does not list them.
 
 In swarm-dev's own repo, `tidy --yes` ends by trimming Go's build cache once it is over `go_cache_gb`, or while under 10 GB of disk is free ([reference-models.md § Settings](reference-models.md#settings)).
 It prints `go cache: ` with what it freed and logs a `go-cache-trim` line, or prints nothing when there was no cause to trim.
