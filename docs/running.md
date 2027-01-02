@@ -163,6 +163,11 @@ It writes your request as one line to a file and runs `swarm.sh request add <fil
 Only the lead's own session may do this; an agent is refused.
 The requests are in `.swarm/store.db`, a SQLite file on this machine that only you can read and that git ignores.
 
+The lead also notes which story, epic or PR your request became, once there is one (`swarm.sh request point`).
+Tell it when you no longer want something, and it drops the request (`swarm.sh request drop <id>`).
+To have your words removed from the store as well, ask it to forget the request (`swarm.sh request forget <id>`).
+A store that was moved aside as damaged, as below, keeps them until that file is removed.
+
 On a full disk, or when another process has the store locked, the command says that nothing was stored, and the lead still has the text in its file.
 
 When the store is damaged, the next command that writes to it moves it aside as `.swarm/store.db.damaged-<UTC time>` and starts a new one.

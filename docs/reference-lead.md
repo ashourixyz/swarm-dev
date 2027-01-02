@@ -1850,6 +1850,37 @@ Once the file has been read, the reason ends `The file still holds the text.`, s
 - A store that a newer swarm-dev wrote is left as it is, and the line names the release to install.
 - A damaged store is no failure: it is moved aside, a note tells the lead where it is, and the request goes in a new store ([§ The lead](#the-lead)).
 
+**`swarm.sh request point <id> story|epic <slug>`** or **`swarm.sh request point <id> pr <URL>`**
+Say which story, epic or PR an open request is about, and print `request 3: points to story add-cart`.
+The store keeps the kind, the slug or URL, and the time, and never how the item stands.
+Run it again to point the request at another item.
+
+It refuses these, says why and stores nothing:
+
+- A slug with no story or epic of the kind you name on the board, or one that is the other kind's.
+- A slug that a story and an epic on the board share, since `events.tsv` gives a finished item's slug and not its kind.
+- A story or epic whose status is `done`.
+- A PR URL that is not `https://github.com/<owner>/<repo>/pull/<number>`.
+
+It asks GitHub nothing, so it takes a PR that has merged, and does not notice one that does not exist.
+
+**`swarm.sh request drop <id>`**
+End an open request that the user no longer wants, a standing one too, with the time, and print `request 3: dropped`.
+
+**`swarm.sh request forget <id>`**
+Remove a request from the store, open or ended, and print `request 3: removed from the store`.
+SQLite overwrites the words, so they are in no part of `.swarm/store.db` after that.
+A store that was moved aside as damaged (`.swarm/store.db.damaged-<time>`) keeps them until `swarm.sh tidy --yes` removes that file, 30 days after the move.
+So does a copy of the store that `swarm.sh handover` made, until you delete it.
+
+`point`, `drop` and `forget` are the lead's alone, by the same check as `add`.
+Each says what it did by the id, never by the words.
+The id is the whole number that `add` printed.
+Each exits 1 and changes nothing when no request has that id, and when another process changed the request after the command read it.
+`point` and `drop` do the same for a request that has ended.
+A full disk, a locked store and a newer version's store end them as they end `add`.
+They move a damaged store aside too, and then find no request in the new one, so they exit 1.
+
 **`swarm.sh restart <slug>`**
 Start a builder again when its pane is gone.
 It runs on a ready story that has a worktree and whose builder herdr no longer lists, and it uses the same worktree, branch and tab.

@@ -34,7 +34,8 @@ const (
 	requestTestKept  = ". The file still holds the text."
 	requestTestOther = "swarm: request: another session leads this project, and only that one records and changes a request\n"
 	requestTestAgent = "swarm: request: an agent's session records and changes no request (SWARM_AGENT or SWARM_GH_CALLER is set)\n"
-	requestTestUsage = "swarm: usage: swarm.sh request add [--standing] <file>"
+	requestTestUsage = "swarm: usage: swarm.sh request add [--standing] <file> | swarm.sh request drop <id> | swarm.sh request forget <id> | " +
+		"swarm.sh request point <id> story|epic|pr <slug or PR URL>"
 
 	// requestTestBound is how long a run that must not wait may take.
 	requestTestBound = 30 * time.Second
