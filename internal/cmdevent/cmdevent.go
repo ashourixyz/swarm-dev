@@ -99,7 +99,7 @@ func Start(d Deps, name string, args []string) (Event, error) {
 		e.target = cmdeventPerItem
 	case "merge", "intervene", "hold":
 		e.target = cmdeventOwn
-	case "tidy":
+	case "tidy", "request": // the user's words can stand where request's verb or file goes
 		e.target = cmdeventNone
 	case "upgrade":
 		e.target = cmdeventLastWord(args)

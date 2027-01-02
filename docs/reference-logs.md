@@ -175,6 +175,8 @@ The stall rule skips those lines, because none is a sign of life.
   They get `slug=` only when the line names one story file.
   For a story whose PR closed unmerged, it writes `ok (combined into #<n>)` when the closer marked the PR combined ([reference-lead.md § Commands](reference-lead.md#commands)).
   It writes `skipped (combined read failed)` when it could not read whether the closer did, and that line moves nothing.
+- `request`: `swarm.sh request` writes one line for each run, target `-`, outcome `ok` or why it stopped.
+  The line names no verb and no file, since the user's words may have been typed in the place of either.
 - `review`: Review lines carry the round in their tail (below).
   A `review` has `verdict=pass` when it succeeds and `verdict=held` when it is refused `held:`; a story's also has `round=`.
   A `review --head` that succeeds can write a line before its own: `decline-only <slug> ok (round N)`.

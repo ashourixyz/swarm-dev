@@ -30,5 +30,5 @@ Builders follow these rules before they write, and reviewers hold each PR to the
   Why: that cost recurs on every run, whether or not the work still pays for itself.
 - Never generate load (stress loops, parallel test repeats, load containers) on the machine the swarm runs on; a check that needs load runs on another machine. If load does run here, the cap in a builder's brief holds it: at most 4 CPUs in all, torn down as soon as the check ends.
   Why: all the swarm's agents share that machine, and load there slows or stalls every build.
-- Never read `~/.claude/projects` or any session log, yours or another agent's, unless your brief orders that read; then read only the log it names.
-  Why: a session log holds a whole conversation and anything printed in it, and the swarm's own tools already read what they need from it.
+- Never read `~/.claude/projects` or any session log, yours or another agent's, nor the project's store (`.swarm/store.db`, its journal `.swarm/store.db-journal`, a copy that was moved aside as `.swarm/store.db.damaged-<time>`) or `.swarm/request.txt`, unless your brief orders that read; then read only the file it names.
+  Why: a session log holds a whole conversation and anything printed in it, the store and that text file hold what the user asked for, and the swarm's own tools already read what they need from them.

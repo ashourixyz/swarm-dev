@@ -1,0 +1,4 @@
+args: add "$R/note.md"
+exit: 1
+refused: an agent's session records and changes no request
+moves: unchanged
