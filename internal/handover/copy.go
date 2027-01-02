@@ -12,6 +12,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/redscaresu/swarm-dev/internal/iface"
@@ -27,6 +28,14 @@ const (
 // SwarmLabel is the label main gives the copy of .swarm/, the one copy whose agents.tsv is scrubbed
 // as the agents log.
 const SwarmLabel = "swarm"
+
+// StoreDB is the project's store, at the top of .swarm/ and of its copy.
+const StoreDB = "store.db"
+
+// storeFiles are the files CopyTree leaves out at the top of .swarm/ and does not list as skipped, since a
+// copy of one by hand would be torn: the store, the journal SQLite keeps beside it, and its lock.
+// ReportDeps' CopyStore copies the store. A store moved aside as damaged is none of them.
+var storeFiles = []string{StoreDB, StoreDB + "-journal", "store.lock"}
 
 // NotKept is NOT_KEPT: why a file no KEEP entry names was skipped.
 const NotKept = "not a record handover copies, so it was not read; copy it by hand if the new machine needs it"
@@ -262,7 +271,8 @@ type copier struct {
 // returns how many session logs it left out and each path it skipped, in os.walk's top-down order. A
 // folder's subfolders and files are each taken in name order, its folder skips before its file
 // skips, then each kept subfolder in turn. A symlink is never walked into. A sessions folder's files,
-// at any depth, are counted and never read. A folder it cannot list is one skipped path. c.Dest is
+// at any depth, are counted and never read. The storeFiles of .swarm/ are neither read nor in what it
+// returns. A folder it cannot list is one skipped path. c.Dest is
 // made first, and a folder under it only when a file is copied into it. A file that cannot be read,
 // or a write that fails, ends the copy with the os error, as handover.py's traceback does; what was
 // copied by then stays.
@@ -372,11 +382,15 @@ func (w *copier) count(dir string) int {
 	return n
 }
 
-// file copies the file name in folder rel, or counts it as a session log, or skips it. Its name is
-// judged before the store is asked anything about it, and it is read only once every check passes.
+// file copies the file name in folder rel, or counts it as a session log, or skips it, or leaves out one
+// of the storeFiles. Its name is judged before the store is asked anything about it, and it is read only
+// once every check passes.
 func (w *copier) file(rel string, parts []string, name string) error {
 	if SessionLog.MatchString(name) {
 		w.logs++
+		return nil
+	}
+	if w.c.Machine && rel == "." && slices.Contains(storeFiles, name) {
 		return nil
 	}
 	src := filepath.Join(w.c.Src, rel, name)

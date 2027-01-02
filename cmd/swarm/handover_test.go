@@ -1,12 +1,17 @@
 package main
 
 import (
+	"database/sql"
+	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/redscaresu/swarm-dev/internal/adapter/sqlite"
 )
 
 // handoverTestGh is the gh stub: it logs the folder it runs in to $HO/gh-dir and prints one open PR.
@@ -85,15 +90,20 @@ func handoverProject(t *testing.T) (root, proj string, environ []string) {
 
 // If the entry stops handing Report the frame's board paths, board.patch takes docs/notes.md, which no
 // board path names; if gh runs anywhere but the frame's project (gh.Host's Dir unset), gh-dir names the
-// cwd; if HERDR_ENV or the clock go unread, snapshot.md loses the agent or the time. Each goes red.
+// cwd; if HERDR_ENV or the clock go unread, snapshot.md loses the agent or the time; if a project with no store
+// gets a store.db or another line for it, a user looks for what is not there. Each goes red.
 func TestHandoverEntry(t *testing.T) {
 	root, proj, environ := handoverProject(t)
 	t.Setenv("HERDR_ENV", "1")
 	out := filepath.Join(root, "h")
 	got := runFixture(t, environ, "", "handover", out)
-	line := "handover: wrote " + out + " (swarm/, board.patch, snapshot.md, RESTORE.md); 0 session logs left out, 1 paths skipped\n"
+	line := "handover: wrote " + out + " (swarm/, board.patch, snapshot.md, RESTORE.md); 0 session logs left out, 1 paths skipped\n" +
+		"handover: no store to copy, as .swarm/store.db is not made yet\n"
 	if got.code != 0 || got.stdout != line || got.stderr != "" {
 		t.Fatalf("handover: code %d, stdout %q, stderr %q; want 0, %q, nothing", got.code, got.stdout, got.stderr, line)
+	}
+	if _, err := os.Stat(filepath.Join(out, "swarm/store.db")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("with no store, swarm/store.db's stat gives %v, want none there", err)
 	}
 	if patch := handoverRead(t, filepath.Join(out, "board.patch")); !strings.Contains(patch, "+++ b/docs/stories/s2.md") || strings.Contains(patch, "notes.md") {
 		t.Errorf("board.patch takes the board paths' new story and nothing else of docs/; it is:\n%s", patch)
@@ -106,6 +116,67 @@ func TestHandoverEntry(t *testing.T) {
 		if !strings.Contains(snapshot, want) {
 			t.Errorf("snapshot.md lacks %q:\n%s", want, snapshot)
 		}
+	}
+}
+
+// If handover leaves the store out, copies another project's, or has RESTORE.md tell the user to copy the
+// store, its journal or its lock by hand, this goes red.
+func TestHandoverStore(t *testing.T) {
+	root, proj, environ := handoverProject(t)
+	path := filepath.Join(proj, sqlite.File)
+	handoverStoreSQL(t, path, "CREATE TABLE rows (v TEXT); INSERT INTO rows VALUES ('one'), ('two')")
+	handoverMust(t, os.WriteFile(path+"-journal", []byte("\x00"), 0o600)) // SQLite takes one that starts so for a finished write's
+	handoverMust(t, os.WriteFile(filepath.Join(filepath.Dir(path), "store.lock"), nil, 0o600))
+	out := filepath.Join(root, "h")
+	got := runFixture(t, environ, "", "handover", out)
+	line := "\nhandover: swarm/store.db is a whole copy of the store, with the lead's request lines in it, and only you can read it\n"
+	if got.code != 0 || !strings.HasSuffix(got.stdout, line) || got.stderr != "" {
+		t.Fatalf("handover: code %d, stdout %q, stderr %q; want 0, a last line %q, nothing", got.code, got.stdout, got.stderr, line)
+	}
+	if rows := handoverStoreSQL(t, filepath.Join(out, "swarm/store.db"), "SELECT group_concat(v) FROM rows"); rows != "one,two" {
+		t.Errorf("the copy holds the rows %q, want one,two", rows)
+	}
+	restore := handoverRead(t, filepath.Join(out, "RESTORE.md"))
+	if !strings.Contains(restore, "swarm/state/") {
+		t.Errorf("RESTORE.md lists no skipped path, so this test shows nothing:\n%s", restore)
+	}
+	for _, name := range []string{"store.db", "store.lock"} {
+		if strings.Contains(restore, name) {
+			t.Errorf("RESTORE.md names %s:\n%s", name, restore)
+		}
+	}
+}
+
+// handoverStoreSQL runs text on the SQLite file at path, and gives the first value of its first row, "" for none.
+func handoverStoreSQL(t *testing.T, path, text string) (value string) {
+	t.Helper()
+	db, err := sql.Open("sqlite", path) // the driver cmd/swarm links
+	handoverMust(t, err)
+	err = db.QueryRow(text).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = nil
+	}
+	handoverMust(t, errors.Join(err, db.Close()))
+	return value
+}
+
+// If handover said a store it cannot read is not made yet, or went on without it, a user would leave the
+// requests behind: this goes red.
+func TestHandoverStoreItCannotCopy(t *testing.T) {
+	root, proj, environ := handoverProject(t)
+	handoverMust(t, os.WriteFile(filepath.Join(proj, sqlite.File), []byte(strings.Repeat("garbage ", 1000)), 0o600))
+	out := filepath.Join(root, "h")
+	got := runFixture(t, environ, "", "handover", out)
+	line := "handover: copying into " + out + " failed; delete it before you try again"
+	first, rest, _ := strings.Cut(got.stderr, "\n")
+	if got.code != 1 || got.stdout != "" || got.die != line || rest != "swarm: "+line+"\n" {
+		t.Errorf("handover: code %d, stdout %q, stderr %q; want 1, nothing and a last line %q", got.code, got.stdout, got.stderr, line)
+	}
+	if !strings.Contains(first, "the store cannot be read") || !strings.HasSuffix(first, "swarm.sh doctor") {
+		t.Errorf("the reason is %q, want that the store cannot be read, and swarm.sh doctor at its end", first)
+	}
+	if _, err := os.Stat(filepath.Join(out, "swarm/store.db")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("swarm/store.db's stat gives %v, want none there", err)
 	}
 }
 
