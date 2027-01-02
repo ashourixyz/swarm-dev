@@ -392,7 +392,7 @@ The sites below come from this grep, run from the repo root:
 grep -rnE '"api", "graphql"|"pr", "(view|list|status|checks)"|"repo", "view"|"issue"|graphql\(' internal cmd --include='*.go' | grep -v -e '_test\.go' -e '/testdata/'
 ```
 
-It prints 97 lines. The lists name files without line numbers, which move with each PR.
+It prints 98 lines. The lists name files without line numbers, which move with each PR.
 Five of the lines are no read of GitHub: one in `internal/ghshim/log.go` and two in `cmd/swarm/scar_review.go` only match a word, and two in `internal/merge/gh.go` are the helper the merge package's GraphQL reads go through.
 
 #### Reads that follow `gh_api`
@@ -432,6 +432,8 @@ Each waits for GraphQL's reset or is not made, and an unread one never counts as
   `_review-threads`, `_pr-ready`, `review` and `merge` end with the `rate limited:` line ([reference-merging.md § Merging](reference-merging.md#merging)), and `wait --lead` says `not checked:` ([reference-lead.md § The lead](reference-lead.md#the-lead)).
 - The merge queue: `internal/merge/queue.go`, `internal/merge/queued.go`, `internal/merge/stop.go` (a read, and the call that takes a PR out of the queue), `internal/release/mergereads.go` and `internal/leadqueue/queuedrop.go`.
 - `reviewDecision`, GitHub's own verdict on a PR's reviews: `internal/merge/direct.go`.
+- Each story PR's place in the merge queue, beside its checks and the times it moved: `internal/work/prs.go`.
+  A failed read is an error that names the repo, never an empty list.
 
 `gh pr merge` and `gh pr ready` are GraphQL calls inside gh too, so `merge` and `_pr-ready` end with the same `rate limited:` line.
 
