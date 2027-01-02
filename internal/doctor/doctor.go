@@ -94,6 +94,7 @@ type Found struct {
 	GoCacheErr   string // why the cache could not be read, empty when it could
 	GoCacheLimit string // the project's go_cache_gb setting
 
+	Store        Store
 	Notification Notification
 	Outside      Outside
 }
@@ -154,6 +155,7 @@ func Checks(f Found) []Result {
 		checkCodex(f),
 		checkBinary(), checkMergeRule(f),
 		checkGoCache(f),
+		checkStore(f.Store),
 		checkNotification(f.Notification),
 		checkOutside(f.Outside),
 		checkProviderLogin(f),

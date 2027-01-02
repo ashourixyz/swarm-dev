@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"github.com/redscaresu/swarm-dev/internal/adapter/desktop"
 	"github.com/redscaresu/swarm-dev/internal/adapter/git"
 	"github.com/redscaresu/swarm-dev/internal/adapter/herdr"
+	"github.com/redscaresu/swarm-dev/internal/adapter/sqlite"
 	"github.com/redscaresu/swarm-dev/internal/adapter/store"
 	"github.com/redscaresu/swarm-dev/internal/agentenv"
 	"github.com/redscaresu/swarm-dev/internal/clock"
@@ -122,6 +124,7 @@ func doctorCmd(c *call, d doctorDeps) int {
 	if f.Go {
 		f.GoCacheDir, f.GoCacheBytes, f.GoCacheErr = goCacheSize(c.store)
 	}
+	f.Store = doctorStore(c)
 	f.Notification = doctorNotify(c, d)
 	f.Outside = doctorOutside(store.Files{}, d)
 	results := doctor.Checks(f)
@@ -129,6 +132,25 @@ func doctorCmd(c *call, d doctorDeps) int {
 		_, _ = fmt.Fprintln(c.stdout, r.Line())
 	}
 	return doctor.Exit(results)
+}
+
+// doctorStore is what the project's SQLite store is, as its State says it. It changes nothing.
+func doctorStore(c *call) doctor.Store {
+	state, size, why := recordStore(c).State()
+	switch state {
+	case sqlite.StateNone:
+		return doctor.Store{}
+	case sqlite.StateFine:
+		return doctor.Store{Bytes: size}
+	case sqlite.StateDamaged:
+		return doctor.Store{Damaged: why.Error()}
+	case sqlite.StateCutShort:
+		return doctor.Store{CutShort: true}
+	}
+	if newer := (*sqlite.ReleaseError)(nil); errors.As(why, &newer) {
+		return doctor.Store{Newer: &doctor.StoreRelease{Wrote: newer.Wrote, This: newer.This}}
+	}
+	return doctor.Store{Unread: why.Error()}
 }
 
 // onPath reports whether name is a file with an execute bit in a folder of path, a PATH value, as
