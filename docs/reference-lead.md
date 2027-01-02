@@ -130,6 +130,22 @@ A background session still claims when no lead is recorded, stays the lead when 
 With no `CLAUDE_PID` it cannot be told from any other session, so it claims as one; a `ps` read that fails does the same, with one line on stderr.
 A file with a row it cannot read records no lead: `swarm.sh lead` warns on stderr naming the line, prints `lead: the lead file cannot be read, so no lead is recorded, exit: move .swarm/lead/leads.tsv aside, and the next swarm.sh lead starts it again` and exits 0, so it never blocks a restart.
 
+**`next` names each open request of the user's above every other line.**
+The project's store (`.swarm/store.db`) holds what the user asked for, and the lead owns each request, whichever session leads.
+In any session but a superseded one, `swarm.sh next` reads the store before its front lines and prints one line for each open request, by id:
+
+- `request <id> is open (<age>), exit: carry on with it, or tell the user where it stands; swarm.sh work prints its words`
+- `request <id> is open (standing, <age>), exit: ...`: the same for work with no end, such as what stays on the lead's loop.
+- `requests could not be read (<why>), exit: swarm.sh doctor`: the store is damaged, locked or a newer version's, so a request may be open that `next` cannot name.
+
+`<age>` is how long ago the request was recorded, such as `12 min`, `3 h` or `2 d`.
+It is `age not known` for a time that is still to come.
+No line ever holds a request's words.
+With no store, or no open request, `next` prints none of these.
+A request that is done or dropped is not named.
+Only `next` prints them, on stdout; `_step`, the lead's Stop hook and the drive never do.
+They change neither `next`'s other lines nor its exit, and the read writes nothing and asks GitHub nothing.
+
 **`next` prints its front lines first.**
 Before its step, and before any read of herdr or gh, `swarm.sh next` reads the board, its board state and the tab records in `.swarm/state`, and prints these lines, so no time limit on a later read can cut them:
 
@@ -194,7 +210,7 @@ The front lines are worked out before `next` starts conductors for ready work, s
 
 In a session that the lead file (`.swarm/lead/leads.tsv`) marks superseded, `next` prints only `superseded: another lead took over at <time>, exit: end this session` and exits 0.
 `<time>` is when the row that superseded it was written, in UTC.
-It prints no front lines, no step and no `no-wait:` line, starts no conductor and reads nothing else.
+It prints no request line, no front lines, no step and no `no-wait:` line, starts no conductor and reads nothing else.
 A session is its `CLAUDE_CODE_SESSION_ID` and its `CLAUDE_PID` with that process's start: an id the file marks superseded is still the lead when its `CLAUDE_PID` and start are the current lead row's, as after a `/clear`.
 `next` reads ps for that only when the id is marked, so with no id, no lead file or an id not marked it starts no process and prints what it printed before.
 When that `ps` read fails or takes over 5 seconds, a session whose `CLAUDE_PID` is the lead row's pid is still the lead; `board-pr`, `finish`, `drop` and `merge` read it the same way.
