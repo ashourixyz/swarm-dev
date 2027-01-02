@@ -1976,6 +1976,14 @@ A removal that fails is a warning on stderr, and the exit code stays the same.
 Like the rest of `tidy --yes` it needs herdr, so outside herdr these files stay.
 Plain `tidy` leaves them and does not list them.
 
+Next, `tidy --yes` removes each of the user's requests in the store that was done or dropped 30 days or longer ago.
+It counts from when the request ended, so an open one stays, however old it is.
+It prints `requests: removed <n> that ended 30 days ago or more`, and nothing when none was due.
+The store overwrites what it deletes, so a removed request's words cannot be read from its file.
+A failure, such as a store that is locked or damaged, is a warning on stderr, and the exit code stays the same.
+It leaves a damaged store where it is, and removes nothing from it.
+It makes no store, and plain `tidy` removes no request.
+
 In swarm-dev's own repo, `tidy --yes` ends by trimming Go's build cache once it is over `go_cache_gb`, or while under 10 GB of disk is free ([reference-models.md § Settings](reference-models.md#settings)).
 It prints `go cache: ` with what it freed and logs a `go-cache-trim` line, or prints nothing when there was no cause to trim.
 Plain `tidy`, and `tidy --yes` in any other project, leave the cache alone.
