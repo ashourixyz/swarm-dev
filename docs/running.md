@@ -140,6 +140,33 @@ It changes nothing. [reference-lead.md § Commands](reference-lead.md#commands) 
 The other commands are ones the lead runs. [reference.md § Commands](reference.md#commands)
 links to the Commands section at the end of each reference file.
 
+## What you asked for
+
+The lead can record what you ask for, so that a restart, a `/clear` or a new lead does not lose it.
+It writes your request as one line to a file and runs `swarm.sh request add <file>`, which prints the request's id.
+Only the lead's own session may do this; an agent is refused.
+The requests are in `.swarm/store.db`, a SQLite file on this machine that only you can read and that git ignores.
+
+On a full disk, or when another process has the store locked, the command says that nothing was stored, and the lead still has the text in its file.
+
+When the store is damaged, the next command that writes to it moves it aside as `.swarm/store.db.damaged-<UTC time>` and starts a new one.
+It leaves the lead a note that names the moved file.
+The new store starts empty, with its ids at 1 again.
+To get your open requests back, run this from the project's root, with the file the note names:
+
+```bash
+sqlite3 <the file the note names> "SELECT id, line FROM requests WHERE ended IS NULL"
+```
+
+Then have the lead record each one again.
+How much it prints depends on the damage: where SQLite cannot read the file, those requests are gone.
+`swarm.sh tidy --yes`, which the lead runs by itself, removes the moved file after 30 days.
+
+When you go back to an older version, it refuses a store that a newer version has changed, and leaves it as it is.
+It says which version to install, so `swarm.sh update` puts it right.
+
+[reference-lead.md § Commands](reference-lead.md#commands) has the command's full entry.
+
 ## Notifications
 
 While `swarm.sh wait --lead` runs, it shows you a desktop notification when something new waits on you, so you need not watch the lead's pane.

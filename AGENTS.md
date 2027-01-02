@@ -182,6 +182,7 @@ The chain:
 - `swarm.sh doctor`: checks this machine for everything a first run needs, and prints the command that installs or fixes each missing piece.
 - `swarm.sh doctor --asked-file <file>`: records that the user saw doctor's test notification, with their words in `<file>`; the lead runs it, never an agent ([doctor](docs/running.md#doctor)).
 - `swarm.sh next`: the next step, without doing it (also `release`, `retro v<x.y.z>`, `stage v<T>` and `idle:` lines).
+- `swarm.sh next` also names each open request of the user's, before any other line, by its id and its age and never by its words.
 - `swarm.sh lead`: this Claude session takes the board's lead file, or learns it leads already or was superseded.
 - `swarm.sh lead --take-back`: the user types it, never the swarm or a `/loop` tick, to take the lead back from the session that superseded this one.
 - `/swarm-dev:swarm`: runs the chain from wherever it stands; run it again after each user decision.
@@ -201,6 +202,7 @@ Watching:
 - `swarm.sh tidy [--yes]`: close empty panes, retired agents' panes and done agents' panes whose story or epic left the board, and remove the worktrees whose story left the board and that hold nothing uncommitted or unpushed ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy [--yes]` also removes a board or release worktree, and its local branch, once its PR ended at the worktree's HEAD; a plan, scope or stage PR must have merged ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy --yes` also removes a store that was moved aside as damaged, with its journal and its note, once 30 days have passed since the time in its name ([reference-lead.md](docs/reference-lead.md#commands)).
+- `swarm.sh tidy --yes` also removes each request that was done or dropped 30 days ago or longer, and says how many; an open one stays.
 - `swarm.sh tidy --board`: list stale stories and epics for the lead to go through with the user, changing nothing ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy --delete-origin`: the user or the lead types it, never the drive, to delete each `board/*` and `release/v*` branch on origin whose PR merged or closed at its tip and that no open PR is stacked on ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh tidy --stop-old-lead`: the user or the lead types it, never the drive, to send TERM to each `wait --lead` and `watch` still running under a superseded lead; a running merge is left alone ([reference-lead.md](docs/reference-lead.md#commands)).
@@ -212,6 +214,7 @@ Watching:
 - `swarm.sh waits --decisions`: the decisions and questions alone, oldest first, each with what it holds up.
 - `swarm.sh waits --projects`: the same for every project on this machine, which `swarm.sh lead` lists in `$HOME/.swarm/projects` ([reference-building.md](docs/reference-building.md#commands)).
 - `swarm.sh work`: each open story and epic with its owner, what it waits on and when it last moved, the longest quiet first; read-only ([reference-lead.md](docs/reference-lead.md#commands)).
+- `swarm.sh work` also lists what the user asked for, each request with its words, and which session led when; in an agent's session it prints none of this.
 - `swarm.sh watch [--epic <slug>|--backlog] [repo...]`: returns when a story PR needs the lead; with `--epic` or `--backlog` it also returns once when a story PR of theirs opens, and once when one merges.
   It returns too, with a `base-green:` line, when a red base that reviewed PRs waited on takes merges again.
 - `swarm.sh wait-github`: after a command whose last line is `rate limited: ...`, wait in the background until GitHub's GraphQL budget resets, then run that command again; it makes no gh call ([merging](docs/reference-merging.md#merging)).
@@ -236,6 +239,7 @@ Records:
 - `swarm.sh log-finding [--declined <reason> | --filed] <kind> <pr> <text>`: log a finding; `outcomes`' recurring block and `swarm.sh retro`'s recurring list name the kinds fixed on 3+ PRs.
 - `swarm.sh log-finding --stale "<why>" <kind> <pr> <text>`: log a finding the code had already fixed when it was raised.
 - `swarm.sh optimise [--file <n>[,<n>...]]`: what in the repo slows the swarm down, worst first, each with its fix; `--file` files the ones the lead picks as `later` stories in one board PR.
+- `swarm.sh request`: keep what the user asked for in the project's store until it is finished; only the lead's own session may run it, and the words go in a file, never in the command ([reference-lead.md](docs/reference-lead.md#commands)).
 - `swarm.sh outcomes`, `swarm.sh flow [--since YYYY-MM-DD]`: one row per build, and the project's numbers by section.
 - `swarm.sh retro [--since <tag>]`: the release retro's report, read-only.
 - `swarm.sh handover <dir>`: what another machine needs that git does not carry, copying from `.swarm/` only the records it lists.

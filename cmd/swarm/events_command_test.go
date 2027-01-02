@@ -58,7 +58,7 @@ func TestEventsCommandUnwritableLog(t *testing.T) {
 // helpers are not in it.
 func TestEventsCommandLogsEachWriter(t *testing.T) {
 	want := strings.Fields(`agent board-pr close codex-review conduct dialog drop finish handover hold init
-		intervene log-finding merge outside-check plan-unasked reconcile reset restart review review-agent step-up story
+		intervene log-finding merge outside-check plan-unasked reconcile request reset restart review review-agent step-up story
 		tell tidy unblock update upgrade version`)
 	readOnly := readOnlyNames(store.Files{}, readOnlyHome)
 	var got []string

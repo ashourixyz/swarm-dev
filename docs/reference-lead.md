@@ -1239,7 +1239,7 @@ The note's first line gives the new name and what SQLite says is wrong, and neve
 What was stored is in the renamed file, and not in the store made next.
 The note is written before the file moves: when the file it names is missing within 30 days, the repair was cut short, and a later note holds in its place.
 [`swarm.sh tidy --yes`](#commands), which needs herdr, removes the renamed file, its journal and the note once 30 days have passed since the time in the name.
-No command writes to the store yet, so none leaves this note.
+[What you asked for](running.md#what-you-asked-for) says how to get the open requests back from that file.
 
 **A failed step-up wakes the lead too, through a marker file.** A marker is
 `.swarm/briefs/<stem>.<kind>`, where `<stem>` names the agent's brief (the slug for a builder) and
@@ -1805,6 +1805,34 @@ reconcile rewrites the whole file each time GitHub answers for every branch it a
 It leaves the file as it was when there is no such worktree, when git cannot list the worktrees, and when the GitHub call fails, times out, hits the rate limit or gives no answer for one of the branches.
 None of these stops the rest of reconcile.
 The read is part of the call that reads the project's stories, and costs one call of its own when there are none to read.
+
+**`swarm.sh request add [--standing] <file>`**
+Store one line that says what the user asked for in the project's store, `.swarm/store.db`, and print its id: `request 3: recorded`.
+The first request makes the store.
+Each request has the owner `lead` and the time it was recorded.
+`--standing` marks work with no end, such as what stays on the lead's loop.
+
+- Write the line to `.swarm/request.txt` with the Write tool, then run `swarm.sh request add .swarm/request.txt` from the project's root.
+  Git ignores that file, and `swarm.sh handover` does not copy it.
+- Delete the file once the command says that the request is recorded.
+- Never put the words in the command, in a heredoc either: the shell's own argument then holds them, and every user of the machine can read the process list.
+
+The file must be a regular one: a pipe, `/dev/stdin`, a folder and a symlink are refused and never read.
+It holds one line of at most 2000 bytes, with no tab and no other character that does not print.
+No error quotes the line or an argument, and the command's line in `events.tsv` names neither.
+
+Only the session that the lead file (`.swarm/lead/leads.tsv`) names as the lead may run it, and a `/clear` keeps it the lead.
+An agent's session, where `SWARM_AGENT` or `SWARM_GH_CALLER` is set, is refused, and so is any other session.
+This is a check in the command and no wall: a process with your own rights can open the store's file.
+A subagent that the lead starts runs in the lead's own session, so it passes the check.
+
+A run that stores nothing exits 1 and says why, and wrong arguments exit 2 with the usage.
+Once the file has been read, the reason ends `The file still holds the text.`, so nothing is lost: put right what it says and run the command again.
+
+- A full disk gives `the disk is full, and nothing was stored`, with SQLite's words after it.
+- A store that another process holds for 5 seconds gives `the store is locked, and nothing was stored`.
+- A store that a newer swarm-dev wrote is left as it is, and the line names the release to install.
+- A damaged store is no failure: it is moved aside, a note tells the lead where it is, and the request goes in a new store ([§ The lead](#the-lead)).
 
 **`swarm.sh restart <slug>`**
 Start a builder again when its pane is gone.
