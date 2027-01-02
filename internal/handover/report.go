@@ -29,6 +29,13 @@ const reportOwnerEnter = 0o100
 // reportTempPattern names the temp folder of the board patch, as mktemp -d's handover.XXXXXX does.
 const reportTempPattern = "handover.*"
 
+// The line Report adds on the store, and what the reason of a store that cannot be copied ends with.
+const (
+	reportStoreCopied = "handover: " + outSwarm + "/" + StoreDB + " is a whole copy of the store, with the lead's request lines in it, and only you can read it"
+	reportNoStore     = "handover: no store to copy, as .swarm/" + StoreDB + " is not made yet"
+	reportStoreFix    = "; for the fix, run swarm.sh doctor"
+)
+
 // The texts Report puts in place of what gh and herdr would have given snapshot.md.
 const (
 	reportNoHerdr     = "not inside a herdr pane, so herdr's agent list was not asked"
@@ -48,13 +55,16 @@ type ReportDeps struct {
 	// BoardPaths are board_paths' lines: the board's own paths in the project's repo, none for a board
 	// outside it.
 	BoardPaths []string
-	HerdrEnv   string        // HERDR_ENV: herdr is asked only when it is 1
-	Bound      time.Duration // HANDOVER_WAIT: how long each git, gh and herdr call may run
-	When       string        // the time snapshot.md and RESTORE.md give, as Deps.When
+	// CopyStore writes a whole copy of the project's store to path, and reports whether there is a store.
+	CopyStore func(path string) (there bool, err error)
+	HerdrEnv  string        // HERDR_ENV: herdr is asked only when it is 1
+	Bound     time.Duration // HANDOVER_WAIT: how long each git, gh and herdr call may run
+	When      string        // the time snapshot.md and RESTORE.md give, as Deps.When
 }
 
-// ReportCopyError is the error for a Write that failed once board.patch was written. Its text is
-// handover_report's; Unwrap gives Write's own error, which the entry prints first, as _handover did.
+// ReportCopyError is the error for a Write, or a copy of the store, that failed once board.patch was
+// written. Its text is handover_report's; Unwrap gives the failure's own error, which the entry prints
+// first, as _handover did.
 type ReportCopyError struct {
 	Out string
 	Err error
@@ -75,9 +85,9 @@ type reportBoard struct {
 
 // Report is handover_report: it writes into the folder args name, a new or empty folder outside the
 // project's repo, the board's repo, .swarm/ and the memory folder, board.patch (the main checkout's
-// uncommitted board edits, untracked files too, against its HEAD), then runs Write. It returns
-// Write's line. Each error's text is the line bash died with; where bash stopped under set -e on a
-// cd or chmod that failed, with that program's message and no line of its own, the error is the os
+// uncommitted board edits, untracked files too, against its HEAD), then runs Write and copies the store. It
+// returns Write's line and a line on the store. Each error's text is the line bash died with; where bash
+// stopped under set -e on a cd or chmod that failed, with that program's message and no line of its own, the error is the os
 // error. git's stderr goes to d.Stderr where bash let it through. An out folder it made is removed
 // on a refusal, and one it did not make is kept; past the refusals the folder stays, whatever fails.
 func Report(d ReportDeps, args []string) (string, error) {
@@ -264,7 +274,8 @@ func reportPatch(d ReportDeps, b reportBoard, out string) error {
 
 // reportCopy reads gh's open PRs and herdr's agents, then runs Write with them as the HANDOVER_
 // values. Write's project is the board's checkout again when the board is in the project's repo, so
-// RESTORE.md names a board repo of its own only when there is one.
+// RESTORE.md names a board repo of its own only when there is one. Last it copies the store, which is no
+// plain file to read, beside the records Write copied.
 func reportCopy(d ReportDeps, b reportBoard, out, memory string) (string, error) {
 	env := map[string]string{"HANDOVER_BOARD": b.dir}
 	env["HANDOVER_PRS"], env["HANDOVER_PRS_ERR"] = reportPRs(d)
@@ -278,7 +289,14 @@ func reportCopy(d ReportDeps, b reportBoard, out, memory string) (string, error)
 	if err != nil {
 		return "", &ReportCopyError{Out: out, Err: err}
 	}
-	return line, nil
+	there, err := d.CopyStore(pyJoin(pyJoin(out, outSwarm), StoreDB))
+	switch {
+	case err != nil:
+		return "", &ReportCopyError{Out: out, Err: fmt.Errorf("%w%s", err, reportStoreFix)}
+	case !there:
+		return line + "\n" + reportNoStore, nil
+	}
+	return line + "\n" + reportStoreCopied, nil
 }
 
 // reportPRs is gh pr list's JSON of the open PRs, or why it is missing.

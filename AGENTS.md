@@ -237,6 +237,7 @@ Records:
 - `swarm.sh outcomes`, `swarm.sh flow [--since YYYY-MM-DD]`: one row per build, and the project's numbers by section.
 - `swarm.sh retro [--since <tag>]`: the release retro's report, read-only.
 - `swarm.sh handover <dir>`: what another machine needs that git does not carry, copying from `.swarm/` only the records it lists.
+  It also makes a whole copy of the store, `.swarm/store.db`, that only its owner can read.
 - `swarm.sh dataset`: one JSON line per merged story, its plan beside what the build took.
 
 Never run `flow`, `outcomes`, `retro` or `dataset` against the real repo in a loop: see [Working on this repository](#working-on-this-repository).

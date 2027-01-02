@@ -46,7 +46,7 @@ func restoreRun(t *testing.T, out, clone string) {
 
 // TestRestoreBlocks hands over a project with a changed, a new and a deleted story, a .swarm/ and a memory
 // folder, then runs RESTORE.md's own blocks in a fresh clone. The clone gets the same board, .swarm/ and
-// notes, and each file keeps its time, so an old conductor report still reads as old. If a block's command,
+// notes, the store's copy only its owner can read, and each file keeps its time, so an old conductor report still reads as old. If a block's command,
 // its path or its order breaks, a new machine cannot take over, and this goes red.
 func TestRestoreBlocks(t *testing.T) {
 	root, err := filepath.EvalSymlinks(t.TempDir())
@@ -82,12 +82,19 @@ func TestRestoreBlocks(t *testing.T) {
 		}
 	}
 	if _, err := Report(ReportDeps{Repo: git.Repo{}, Store: store.Files{}, Host: reportHost{log: &reportLog{t: t}, out: "[]"},
-		Stderr: io.Discard, Board: filepath.Join(proj, "docs"), Project: proj, BoardPaths: []string{"docs/stories/"},
+		CopyStore: reportStore(true, nil), Stderr: io.Discard, Board: filepath.Join(proj, "docs"), Project: proj, BoardPaths: []string{"docs/stories/"},
 		Bound: reportTestBound, When: "2026-01-02 03:04 UTC"}, []string{out, "--memory", mem}); err != nil {
 		t.Fatal(err)
 	}
 	slugsGitStep(t, root, []string{"clone", "-q", proj, clone})
 	restoreRun(t, out, clone)
+
+	restored := filepath.Join(clone, ".swarm", StoreDB)
+	if info, err := os.Stat(restored); err != nil || info.Mode() != 0o600 {
+		t.Errorf("the store was restored as %v (%v), want a file at 0600, its copy's mode", info, err)
+	} else if err := os.Remove(restored); err != nil { // proj's .swarm/, compared below, has no store
+		t.Fatal(err)
+	}
 
 	memory := filepath.Join(projects, regexp.MustCompile(`[^A-Za-z0-9]`).ReplaceAllString(clone, "-"), "memory")
 	for _, c := range []struct{ what, from, to string }{
