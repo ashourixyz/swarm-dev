@@ -1,0 +1,2 @@
+safe: it only reads, and the project, its origin and its programs are the test's own
+args: rule

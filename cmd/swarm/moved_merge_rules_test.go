@@ -219,7 +219,7 @@ func movedMergeRulesRelease(t *testing.T, linux string) (w *movedMergeAfterWorld
 	w.put("plugin.json", version("1.2.0"))
 	w.put("plugin.json."+movedMergeAfterHead, version("1.3.0"))
 	var assets []string
-	for _, a := range strings.Fields(linux + " swarm-darwin-arm64 swarm-darwin-amd64 swarm-linux-arm64 ghshim-darwin-arm64 ghshim-darwin-amd64 ghshim-linux-arm64 ghshim-linux-amd64 SHA256SUMS") {
+	for _, a := range strings.Fields(linux + " swarm-darwin-arm64 swarm-darwin-amd64 swarm-linux-arm64 ghshim-darwin-arm64 ghshim-darwin-amd64 ghshim-linux-arm64 ghshim-linux-amd64 SHA256SUMS THIRD-PARTY-LICENSES") {
 		assets = append(assets, `{"name":"`+a+`","state":"uploaded"}`)
 	}
 	w.put("release", `{"draft":false,"assets":[`+strings.Join(assets, ",")+`]}`)

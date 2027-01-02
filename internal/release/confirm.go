@@ -395,8 +395,8 @@ func confirmPrint(v any) string {
 }
 
 // Files was release_files: the names of the files each release of this copy holds, from build's
-// `--list` (list), the release contract: each asset line's name (its third field) and the sha256
-// checksums line's (its second), in --list's order. build must be a
+// `--list` (list), the release contract: each asset line's name (its third field), the sha256
+// checksums line's and a licences line's (each its second), in --list's order. build must be a
 // file, and --list must run and have exactly one sha256 checksums line and at least one asset line, every
 // name matching confirmBinaryName. Else the error says why, naming build. It reads no network.
 func (d Deps) Files(build string, list func() (string, bool)) ([]string, error) {
@@ -421,6 +421,8 @@ func (d Deps) Files(build string, list func() (string, bool)) ([]string, error) 
 			name = f[2]
 		case f[0] == "checksums" && f[2] == confirmSums:
 			nSums++
+			name = f[1]
+		case f[0] == "licences":
 			name = f[1]
 		default:
 			continue

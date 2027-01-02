@@ -97,13 +97,15 @@ func answersEmpty(text []byte) bool { return len(bytes.TrimSpace(text)) == 0 }
 // --- The build contract -------------------------------------------------------------------------
 
 // The line kinds of scripts/build.sh --list, and how many tab-separated fields each line has, its
-// kind included: asset<TAB><os>/<arch><TAB><name>, checksums<TAB><name><TAB><algorithm> and
-// signer<TAB><workflow path>.
+// kind included: asset<TAB><os>/<arch><TAB><name>, checksums<TAB><name><TAB><algorithm>,
+// licences<TAB><name> and signer<TAB><workflow path>.
 const (
 	answersAssetKind       = "asset"
 	answersAssetFields     = 3
 	answersChecksumsKind   = "checksums"
 	answersChecksumsFields = 3
+	answersLicencesKind    = "licences"
+	answersLicencesFields  = 2
 	answersSignerKind      = "signer"
 	answersSignerFields    = 2
 )
@@ -124,6 +126,7 @@ var answersWorkflowExts = []string{".yml", ".yaml"}
 type Contract struct {
 	Assets    []ContractAsset // one per program and platform, in the contract's order; never empty
 	Checksums string          // the checksum file's name, a file in sha256sum's format
+	Licences  string          // the name of the file that holds the licences of the modules the binaries link
 	Signer    string          // the workflow that signs each binary's attestation, a path in the repo
 }
 
@@ -133,16 +136,16 @@ type ContractAsset struct {
 	Name     string // the binary's file name in the release
 }
 
-// ParseContract reads scripts/build.sh --list. Every line must be one of the three kinds with its
+// ParseContract reads scripts/build.sh --list. Every line must be one of the four kinds with its
 // fields, and every name a plain file name that no other line names. A platform has at most one asset
 // of each program, the part of a name before its first -, as swarm-linux-amd64 and ghshim-linux-amd64
-// have. It is an error when no asset line, or other than one checksums line or one signer line, is there.
+// have. It is an error when no asset line, or other than one line of each other kind, is there.
 func ParseContract(text []byte) (Contract, error) {
 	if answersEmpty(text) {
 		return Contract{}, answersFail(ContractAnswer, answersWhole+" is empty")
 	}
 	var c Contract
-	sums, signers := 0, 0
+	sums, licences, signers := 0, 0, 0
 	names, builds := map[string]bool{}, map[string]bool{}
 	for n, line := range answersLines(text) {
 		f := strings.Split(line, "\t")
@@ -154,6 +157,9 @@ func ParseContract(text []byte) (Contract, error) {
 		case answersChecksumsKind:
 			sums++
 			err = answersContractSums(&c, f, where, names)
+		case answersLicencesKind:
+			licences++
+			err = answersContractLicences(&c, f, where, names)
 		case answersSignerKind:
 			signers++
 			err = answersContractSigner(&c, f, where)
@@ -171,6 +177,8 @@ func ParseContract(text []byte) (Contract, error) {
 		return Contract{}, answersFail(ContractAnswer, "it has "+strconv.Itoa(sums)+" checksums lines, not one")
 	case signers != 1:
 		return Contract{}, answersFail(ContractAnswer, "it has "+strconv.Itoa(signers)+" signer lines, not one")
+	case licences != 1:
+		return Contract{}, answersFail(ContractAnswer, "it has "+strconv.Itoa(licences)+" licences lines, not one")
 	}
 	return c, nil
 }
@@ -233,6 +241,18 @@ func answersContractSums(c *Contract, f []string, where string, names map[string
 		return err
 	}
 	c.Checksums = f[1]
+	return nil
+}
+
+// answersContractLicences sets c's licences file from licences line f.
+func answersContractLicences(c *Contract, f []string, where string, names map[string]bool) error {
+	if err := answersFields(f, answersLicencesFields, where); err != nil {
+		return err
+	}
+	if err := answersName(f[1], where, names); err != nil {
+		return err
+	}
+	c.Licences = f[1]
 	return nil
 }
 

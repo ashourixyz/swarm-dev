@@ -1,0 +1,5 @@
+safe: it only reads, and the project, its origin and its programs are the test's own
+args: ${P}/.swarm/findings.tsv ${P}/docs ${P}/.swarm/events.tsv
+env: SWARM_META=
+env: SWARM_ROWS=
+env: SWARM_FINDING_REVIEWERS=codex
