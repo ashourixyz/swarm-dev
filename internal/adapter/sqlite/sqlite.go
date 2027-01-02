@@ -4,7 +4,6 @@
 package sqlite
 
 import (
-	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -13,6 +12,7 @@ import (
 	"io/fs"
 	"net/url"
 	"strconv"
+	"syscall"
 	"time"
 
 	"modernc.org/sqlite" // registers driverName
@@ -27,7 +27,7 @@ const File = ".swarm/store.db"
 // driverName is the name modernc.org/sqlite registers itself under.
 const driverName = "sqlite"
 
-// lockWait is how long a connection waits for a lock that another holds.
+// lockWait is how long a read, or all of one write, waits for locks that others hold.
 const lockWait = 5 * time.Second
 
 // primaryCode masks the primary code out of one of SQLite's extended error codes.
@@ -37,9 +37,10 @@ const primaryCode = 0xff
 type Record struct {
 	Project string        // the project's root, an absolute path
 	Files   iface.Store   // reads files, such as whether the store is there
-	Wait    time.Duration // how long a connection waits for a lock; 0 is lockWait
+	Wait    time.Duration // how long a read, or all of one write, waits for locks; 0 is lockWait
 	Notices io.Writer     // gets a line for the user when a call changes more than it was asked to
 	steps   fs.FS         // holds stepsDir; nil is stepsBuiltIn, and a test gives its own
+	until   time.Time     // when the waits of the write under way end; lockLimited sets it
 }
 
 var _ iface.Record = Record{}
@@ -121,8 +122,10 @@ func (r Record) read(do func(*sql.Conn) error) (there bool, err error) {
 // The transaction first brings the store's tables up to this binary's steps, so the tables and do's rows
 // land together or not at all, and a store it moved on from an older number gets a line in Notices.
 // An error from do stores nothing, and is returned as it is: SQLite rolls back a transaction that is
-// still open when its connection closes. A lock that is not free in time gives iface.ErrRecordBusy.
+// still open when its connection closes. A lock that is not free in time gives iface.ErrRecordBusy: the
+// waits for the store's lock, for BEGIN and for COMMIT share the one limit, Wait.
 func (r Record) write(do func(*sql.Conn) error) error {
+	r = r.lockLimited()
 	files := r.steps
 	if files == nil {
 		files = stepsBuiltIn
@@ -155,19 +158,28 @@ func (r Record) write(do func(*sql.Conn) error) error {
 }
 
 // writeLocked runs statement, which waits for a lock: BEGIN IMMEDIATE for another write to end, and COMMIT
-// for each read under way.
+// for each read under way. It waits for what is left of r's limit.
 func (r Record) writeLocked(conn *sql.Conn, statement string) error {
+	if _, err := conn.ExecContext(context.Background(), fmt.Sprintf("PRAGMA busy_timeout = %d", r.lockLeft().Milliseconds())); err != nil {
+		return err
+	}
 	_, err := conn.ExecContext(context.Background(), statement)
 	var failed *sqlite.Error
 	if errors.As(err, &failed) && failed.Code()&primaryCode == sqlite3.SQLITE_BUSY {
-		return fmt.Errorf("%w: waited %s for the lock", iface.ErrRecordBusy, cmp.Or(r.Wait, lockWait))
+		return r.lockBusy()
 	}
 	return err
 }
 
-// connect runs do on one connection to the store, then closes it.
+// connect runs do on one connection to the store, then closes it. It holds the store's lock shared from
+// before the open until after the close, so no process moves the file under an open connection.
 // The connection can write, so it makes the store's file when there is none.
 func (r Record) connect(do func(*sql.Conn) error) error {
+	free, err := r.lockTake(syscall.LOCK_SH)
+	if err != nil {
+		return err
+	}
+	defer free()
 	db, err := r.open(openWrite)
 	if err != nil {
 		return err
