@@ -9,6 +9,8 @@ A logged command whose output nobody reads any more, as in `swarm.sh close <agen
 Only the read-only commands are exempt (`readOnly` in `cmd/swarm/readonly.go`: `status`, `next`, `config`, `policy`, `grants`, `cost`, `outcomes`, `flow`, `dataset`, `retro`, `review-yield`, `features`, `lessons`, `findings`, `dropped-lines`, `where`, `swarms`, the `wait`, `wait-pr` and `watch` that conductors and the lead run all the time, `base`, and `tidy` without `--yes`), so a new command is logged until someone names it read-only.
 A command is read-only too when `bin/readonly/` holds a file named after it, whose one line says what it writes, if anything.
 A new read-only command goes there, so stories that each add one never edit the shared list.
+It also needs a file of its name in `cmd/swarm/testdata/store_reads/`, with the arguments and stub answers a test runs it with.
+`TestMovedStoreReadsChangeNothing` runs every read-only command with and without a store in `.swarm/`, and fails on one that has no such file, changes the store or exits differently beside one.
 `tidy --stop-old-lead` writes no line either, though it sends signals: nothing would read one.
 `tidy --delete-origin` writes none for the same reason, though it deletes branches on origin.
 The exception is `wait`, `wait --lead`, `wait-pr` and a conductor's `watch`, whose lines are below.

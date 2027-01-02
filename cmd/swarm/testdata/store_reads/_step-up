@@ -1,0 +1,3 @@
+safe: the agents it may close and start are a stub herdr's, and its worktree is the project's own
+args: s ci-red-2
+setup: printf 'escalate_ladder = sonnet,opus\n' >> .claude/swarm/config
